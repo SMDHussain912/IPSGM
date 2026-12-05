@@ -1,14 +1,16 @@
-# IPSGM Regional Student Registration
+# IPSGM Institutional Registration
 
-Student registration portal for the 29th Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
+Student and eligible staff registration portal for the 29th Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
+
+## Competition stages
+- **Institutional Level:** 14 and 19 December 2026 (current pilot)
+- **Regional Level:** 28 December 2026 to 2 January 2027 (to be opened separately)
+- **State Level:** 27 to 29 January 2027 (to be opened separately)
+
+The current portal accepts Institutional Level registrations only. It stores student and staff entries in separate PostgreSQL tables. Institutional-level fees are not specified in the IPSGM guidelines. The ₹500 per-event staff fee applies to Regional and State levels.
 
 ## Stack
 Node.js, Express.js, EJS and PostgreSQL using the native `pg` package. No Prisma or ORM is used.
-
-## Eligibility
-The first two digits of the Polytechnic PIN represent the joining year. A student is eligible during the joining year and the following two academic years. For IPSGM 2026–27, PIN prefixes 26, 25 and 24 are eligible. The PIN format is `YYCCC-BB-NNN`, for example `26010-CM-001`.
-
-This portal currently accepts **Regional registrations only**. The Regional fee is ₹400. State registration is not available on this website.
 
 ## Run in Termux
 1. Install Node.js and PostgreSQL in Termux.

@@ -80,7 +80,10 @@ app.post("/register",async(req,res,next)=>{try{
   ?await supabase.from("registrations").update(payload).eq("reference",editRef)
   :await supabase.from("registrations").insert({reference,...payload});
  if(insertError){if(insertError.code==="23505")return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
- const details=[["Full Name",b.fullName.trim()],["PIN Number",pin],["Date of Birth",b.dateOfBirth],["Gender",gender],["Mobile",b.mobile],["College",b.institutionName.trim()],["District",b.district.trim()],["Branch",b.branch.trim()],["Selected Events",events.map(e=>e.category+": "+e.name)]];
+ const dob=new Date(b.dateOfBirth+"T00:00:00Z"),refDate=new Date("2026-06-01T00:00:00Z");
+ let age=refDate.getUTCFullYear()-dob.getUTCFullYear();
+ if(refDate.getUTCMonth()<dob.getUTCMonth()||(refDate.getUTCMonth()===dob.getUTCMonth()&&refDate.getUTCDate()<dob.getUTCDate()))age--;
+ const details=[["Full Name",b.fullName.trim()],["PIN Number",pin],["Date of Birth",b.dateOfBirth],["Age",age+" years"],["Gender",gender],["Mobile",b.mobile],["College",b.institutionName.trim()],["District",b.district.trim()],["Branch",b.branch.trim()],["Selected Events",events.map(e=>e.category+": "+e.name)]];
  if(hasKabaddi)details.push(["Body Weight (kg)",b.bodyWeightKg]);
  res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee,bodyWeightKg:hasKabaddi?b.bodyWeightKg:"",status:editRef?"Updated & Submitted":"Eligible & Submitted",details}});
  }catch(err){next(err)}

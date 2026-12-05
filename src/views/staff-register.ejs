@@ -9,7 +9,7 @@
 <label>Designation *<input name="designation" required maxlength="100" placeholder="e.g. Lecturer / Physical Director" value="<%= p.designation || '' %>"></label>
 <label>Mobile number *<input name="mobile" required type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= p.mobile || '' %>"></label>
 <div class="search-select"><label for="staffCollegeSearch">College / Institution name *</label><input id="staffCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required value="<%= p.institution_name || '' %>"><input type="hidden" name="institutionName" id="staffInstitutionName" value="<%= p.institution_name || '' %>"><div class="search-options" id="staffCollegeOptions" role="listbox"></div></div>
-<label>District *<input name="district" id="staffDistrict" required maxlength="100" value="<%= p.district || '' %>"></label>
+<label class="wide">District *<input name="district" id="staffDistrict" required maxlength="100" value="<%= p.district || '' %>"></label>
 <div class="wide"><b>Select staff event(s) *</b><div id="staffEvents" class="events">Choose gender first.</div></div>
 <p class="wide hint">Men: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles), Cricket. Women: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles).</p>
 <label class="wide agree"><input type="checkbox" name="eligibilityConfirmed" required> I confirm that I am staff belonging to an eligible Department of Higher Education category specified in the IPSGM guidelines.</label>

@@ -162,3 +162,18 @@ footer{background:#f1f5f9;border-top:1px solid #cbd5e1}
 /* Event chips on success summary */
 .event-chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#e2e8f0}
 .event-chip{padding:6px 12px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12px;font-weight:700}
+
+/* Background color refresh only (no layout/position changes) */
+:root{background:#dbe4f0}
+body{background:radial-gradient(ellipse at 50% -10%,#c7d5e8 0,transparent 55%),#dbe4f0}
+header,footer{background:#eef2f7eb}
+.hero{background:linear-gradient(135deg,#0b132b 0%,#162447 55%,#1d4ed8 100%);border-color:#334155}
+.stat{background:#ffffff14;border-color:#ffffff29}
+
+/* Fix checkbox + label alignment inside .grid */
+.grid>label.agree{flex-direction:row;align-items:flex-start;gap:11px;font-weight:500;margin:0}
+.grid>label.agree input{margin-top:3px;flex:0 0 auto}
+
+/* Consistent grid spacing and heading margins */
+.grid>.hint{margin:0}
+.registration-card h3{margin:16px 0 6px}

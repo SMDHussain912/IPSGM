@@ -90,7 +90,7 @@ app.post("/register",async(req,res,next)=>{try{
  const hasKabaddi=events.some(e=>e.category==="GAMES"&&e.name==="Kabaddi");
  if(hasKabaddi&&(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
- if(categories.includes("ATHLETICS")){const track=new Set(["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay"]),ath=events.filter(e=>e.category==="ATHLETICS"),t=ath.filter(e=>track.has(e.name)).length,f=ath.length-t,valid=gender==="BOYS"?ath.length===5&&t===3&&f===2:ath.length===4&&t===2&&f===2;if(!valid)return reject(gender==="BOYS"?"Boys athletics selection must be exactly 3 track + 2 field events (5 total).":"Girls athletics selection must be exactly 2 track + 2 field events (4 total).");}
+ const athleticsCount=events.filter(e=>e.category==="ATHLETICS").length,gamesCount=events.filter(e=>e.category==="GAMES").length,athleticsLimit=gender==="BOYS"?3:2,gamesLimit=2;if(athleticsCount>athleticsLimit||gamesCount>gamesLimit)return reject(gender==="BOYS"?"Boys may select up to 3 Athletics events and 2 Games events.":"Girls may select up to 2 Athletics events and 2 Games events.");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
  const client=await pool.connect();
  try{

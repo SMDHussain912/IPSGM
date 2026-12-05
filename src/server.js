@@ -41,6 +41,7 @@ CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON staff_registra
 `;
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
+app.get("/register-choice",(req,res)=>res.render("register-choice"));
 app.get("/register",(req,res)=>res.render("register",{error:null,athletics,games,competitionYear}));
 app.get("/staff-register",(req,res)=>res.render("staff-register",{error:null,staffGames}));
 app.post("/staff-register",async(req,res,next)=>{try{

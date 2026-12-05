@@ -16,30 +16,43 @@ const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badmin
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
 app.get("/register-choice",(req,res)=>res.render("register-choice"));
-app.get("/register",(req,res)=>res.render("register",{error:null,athletics,games,competitionYear}));
-app.get("/staff-register",(req,res)=>res.render("staff-register",{error:null,staffGames}));
+app.get("/register",async(req,res,next)=>{try{
+ let prefill=null;
+ if(req.query.edit){const {data,error}=await supabase.from("registrations").select("*").eq("reference",String(req.query.edit)).maybeSingle();if(error)throw error;prefill=data?{...data,body_weight_kg:req.query.w||data.body_weight_kg||""}:null;}
+ res.render("register",{error:null,athletics,games,competitionYear,prefill});
+}catch(err){next(err)}});
+app.get("/staff-register",async(req,res,next)=>{try{
+ let prefill=null;
+ if(req.query.edit){const {data,error}=await supabase.from("staff_registrations").select("*").eq("reference",String(req.query.edit)).maybeSingle();if(error)throw error;prefill=data;}
+ res.render("staff-register",{error:null,staffGames,prefill});
+}catch(err){next(err)}});
 app.post("/staff-register",async(req,res,next)=>{try{
- const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender;
- const reject=reason=>res.status(400).render("staff-register",{error:reason,staffGames});
+ const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender,editRef=(b.editReference||"").trim();
+ const reject=reason=>res.status(400).render("staff-register",{error:reason,staffGames,prefill:null});
  const allowed=staffGames[gender];
  if(!/^[0-9]{8}$/.test(b.cfmsId||""))return reject("Enter your 8-digit CFMS ID.");
  if(!b.fullName?.trim()||!allowed||!events.length||events.some(e=>!allowed.includes(e)))return reject("Complete all required fields and select valid staff events.");
  if(!b.designation?.trim()||!b.institutionName?.trim()||!b.district?.trim())return reject("Enter your designation, college/institution and district.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||""))return reject("Enter a valid 10-digit mobile number.");
  if(b.eligibilityConfirmed!=="on")return reject("Confirm that you belong to an eligible Department of Higher Education staff category.");
- const fee=events.length*50000,reference="ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
- const {data:existing,error:lookupError}=await supabase.from("staff_registrations").select("id").eq("cfms_id",b.cfmsId).maybeSingle();
+ const fee=events.length*50000,reference=editRef||"ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
+ let lookup=supabase.from("staff_registrations").select("id").eq("cfms_id",b.cfmsId);
+ if(editRef)lookup=lookup.neq("reference",editRef);
+ const {data:existing,error:lookupError}=await lookup.maybeSingle();
  if(lookupError)throw lookupError;
  if(existing)return reject("This CFMS ID has already been registered. Contact the organising college if you need to correct your entry.");
- const {error:insertError}=await supabase.from("staff_registrations").insert({reference,cfms_id:b.cfmsId,full_name:b.fullName.trim(),gender,designation:b.designation.trim(),mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),selected_events:events,fee_amount_paise:fee,eligibility_confirmed:true});
+ const payload={cfms_id:b.cfmsId,full_name:b.fullName.trim(),gender,designation:b.designation.trim(),mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),selected_events:events,fee_amount_paise:fee,eligibility_confirmed:true};
+ const {error:insertError}=editRef
+  ?await supabase.from("staff_registrations").update(payload).eq("reference",editRef)
+  :await supabase.from("staff_registrations").insert({reference,...payload});
  if(insertError){if(insertError.code==="23505")return reject("This CFMS ID has already been registered.");throw insertError;}
- res.render("success",{registration:{reference,stage:"STAFF",feeAmountPaise:fee}});
+ res.render("success",{registration:{reference,stage:"STAFF",feeAmountPaise:fee,status:editRef?"Updated & Submitted":"Eligible & Submitted",details:[["CFMS ID",b.cfmsId],["Full Name",b.fullName.trim()],["Gender",gender],["Designation",b.designation.trim()],["Mobile",b.mobile],["College / Institution",b.institutionName.trim()],["District",b.district.trim()],["Selected Events",events]]}});
  }catch(err){next(err)}
 });
 app.post("/register",async(req,res,next)=>{try{
- const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase();
+ const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase(),editRef=(b.editReference||"").trim();
  const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
- const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear});
+ const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear,prefill:null});
  const validEvent=e=>e.category==="ATHLETICS"?athletics[gender]?.includes(e.name):e.category==="GAMES"?games[gender]?.includes(e.name):false;
  if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!events.length||events.some(e=>!validEvent(e)))return reject("Complete all required fields and select valid Athletics/Games events.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||""))return reject("Enter a valid 10-digit mobile number.");
@@ -56,13 +69,20 @@ app.post("/register",async(req,res,next)=>{try{
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
  const athleticsCount=events.filter(e=>e.category==="ATHLETICS").length,gamesCount=events.filter(e=>e.category==="GAMES").length,athleticsLimit=gender==="BOYS"?3:2,gamesLimit=2;if(athleticsCount>athleticsLimit||gamesCount>gamesLimit)return reject(gender==="BOYS"?"Boys may select up to 3 Athletics events and 2 Games events.":"Girls may select up to 2 Athletics events and 2 Games events.");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
- const fee=40000,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
- const {data:existing,error:lookupError}=await supabase.from("registrations").select("id").eq("pin_no",pin).eq("stage","REGIONAL").maybeSingle();
+ const fee=40000,reference=editRef||"AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
+ let lookup=supabase.from("registrations").select("id").eq("pin_no",pin).eq("stage","REGIONAL");
+ if(editRef)lookup=lookup.neq("reference",editRef);
+ const {data:existing,error:lookupError}=await lookup.maybeSingle();
  if(lookupError)throw lookupError;
  if(existing)return reject("This PIN number is already registered for the Regional meet.");
- const {error:insertError}=await supabase.from("registrations").insert({reference,full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,stage:"REGIONAL",sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),fee_amount_paise:fee,terms_accepted:true,is_regular_student:true});
+ const payload={full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,stage:"REGIONAL",sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),body_weight_kg:hasKabaddi?Number(b.bodyWeightKg):null,fee_amount_paise:fee,terms_accepted:true,is_regular_student:true};
+ const {error:insertError}=editRef
+  ?await supabase.from("registrations").update(payload).eq("reference",editRef)
+  :await supabase.from("registrations").insert({reference,...payload});
  if(insertError){if(insertError.code==="23505")return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
- res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee}});
+ const details=[["Full Name",b.fullName.trim()],["PIN Number",pin],["Date of Birth",b.dateOfBirth],["Gender",gender],["Mobile",b.mobile],["College",b.institutionName.trim()],["District",b.district.trim()],["Branch",b.branch.trim()],["Selected Events",events.map(e=>e.category+": "+e.name)]];
+ if(hasKabaddi)details.push(["Body Weight (kg)",b.bodyWeightKg]);
+ res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee,bodyWeightKg:hasKabaddi?b.bodyWeightKg:"",status:editRef?"Updated & Submitted":"Eligible & Submitted",details}});
  }catch(err){next(err)}
 });
 app.use((err,req,res,next)=>{console.error(err);res.status(500).send("Registration could not be saved. Check the database connection and try again.");});

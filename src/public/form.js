@@ -14,3 +14,18 @@ branchInput.addEventListener("input",()=>{branchName.value="";branchCode.value="
 function selectFromPin(){const match=pin.value.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);if(!match)return;const college=catalog.colleges.find(o=>o.code===match[2]),branch=catalog.branches.find(o=>o.code===match[3]);if(college){collegeInput.value=college.name;institution.value=college.name;collegeCode.value=college.code;district.value=college.district||"";}if(branch){branchInput.value=branch.name;branchName.value=branch.name;branchCode.value=branch.code;}}
 pin.addEventListener("input",()=>{const v=pin.value.replace(/[^0-9a-z]/gi,"").toUpperCase();pin.value=v.length>8?v.slice(0,5)+"-"+v.slice(5,-3)+"-"+v.slice(-3):v.length>5?v.slice(0,5)+"-"+v.slice(5):v;selectFromPin();});
 document.querySelector("form").addEventListener("submit",e=>{const selected=[...document.querySelectorAll('input[name="selectedEvents"]:checked')].map(x=>x.value),aCount=selected.filter(x=>x.startsWith("ATHLETICS|")).length,gCount=selected.filter(x=>x.startsWith("GAMES|")).length,aLimit=gender.value==="BOYS"?3:2;if(aCount>aLimit||gCount>2){e.preventDefault();alert("Your selection exceeds the allowed Athletics or Games limit.");return;}if(!selected.length){e.preventDefault();alert("Select at least one Athletics or Games event.");return;}if(!institution.value||!collegeCode.value||!branchName.value||!branchCode.value){e.preventDefault();alert("Choose your Polytechnic and diploma branch from the searchable dropdown lists.");return;}const m=pin.value.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);if(!m||m[2]!==collegeCode.value||m[3]!==branchCode.value){e.preventDefault();alert("Your selected Polytechnic and branch must match the college and branch codes in your PIN number.");}});
+
+(() => {
+  const form = document.querySelector("form[data-selected-events]");
+  if (!form) return;
+  if (pin.value) selectFromPin();
+  if (gender.value) {
+    drawEvents();
+    const saved = JSON.parse(form.dataset.selectedEvents || "[]");
+    document.querySelectorAll('input[name="selectedEvents"]').forEach(cb => {
+      if (saved.includes(cb.value)) cb.checked = true;
+    });
+    updateEventLimits();
+    updateWeight();
+  }
+})();

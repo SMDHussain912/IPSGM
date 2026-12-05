@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS public.registrations (
  stage VARCHAR(12) NOT NULL DEFAULT 'REGIONAL' CHECK(stage IN ('REGIONAL','STATE')),
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL,
+ body_weight_kg NUMERIC(5,2),
  fee_amount_paise INTEGER NOT NULL,
  terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE,

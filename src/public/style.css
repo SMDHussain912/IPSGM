@@ -151,3 +151,14 @@ footer{background:#f1f5f9;border-top:1px solid #cbd5e1}
 .registration-card .feature{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
 @media(max-width:760px){.registration-card .feature-grid .feature:last-child{grid-column:auto}}
 @media(max-width:560px){.registration-card .feature-grid{grid-template-columns:1fr}}
+
+/* Status dialog & read-only summary form on success page */
+.status-dialog{display:flex;flex-direction:column;gap:6px;margin:18px auto;padding:16px 20px;border-radius:12px;background:#dcfce7;border:1px solid #16a34a;color:#14532d;text-align:center}
+.status-dialog strong{font-size:16px}
+.status-dialog span{font-size:13px}
+.summary-form{text-align:left;margin:20px 0}
+.summary-form input[readonly]{background:#e2e8f0;color:#0f172a;cursor:default}
+
+/* Event chips on success summary */
+.event-chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#e2e8f0}
+.event-chip{padding:6px 12px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12px;font-weight:700}

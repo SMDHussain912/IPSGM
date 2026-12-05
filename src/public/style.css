@@ -94,3 +94,5 @@ button,input,select,textarea{font:inherit}
 .search-option small{flex:0 0 auto;color:var(--muted);font-size:10px}
 .search-empty{padding:12px;color:var(--muted);font-size:12px;margin:0}
 @media(max-width:560px){.search-select>input[type=text]{height:50px;font-size:16px}.search-options{max-height:240px}.search-option{padding:12px 10px}}
+
+.event:has(input:disabled){opacity:.45;cursor:not-allowed}.event input:disabled{cursor:not-allowed}

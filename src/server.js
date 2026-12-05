@@ -13,7 +13,7 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
  date_of_birth DATE NOT NULL, gender VARCHAR(10) NOT NULL CHECK(gender IN ('BOYS','GIRLS')),
  mobile VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL, branch VARCHAR(100) NOT NULL, pin_no VARCHAR(20) NOT NULL,
- stage VARCHAR(12) NOT NULL DEFAULT 'INSTITUTION' CHECK(stage IN ('INSTITUTION','REGIONAL','STATE')),
+ stage VARCHAR(12) NOT NULL DEFAULT 'DISTRICT' CHECK(stage IN ('DISTRICT','REGIONAL','STATE')),
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL, fee_amount_paise INTEGER NOT NULL, terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -21,9 +21,9 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pin_no VARCHAR(20);
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS sports_categories TEXT[] NOT NULL DEFAULT ARRAY['ATHLETICS']::TEXT[];
 ALTER TABLE registrations DROP COLUMN IF EXISTS sports_category;
-ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'INSTITUTION';
+ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'DISTRICT';
 ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_stage_check;
-ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('INSTITUTION','REGIONAL','STATE'));
+ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('DISTRICT','REGIONAL','STATE'));
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_number;
 ALTER TABLE registrations DROP COLUMN IF EXISTS academic_year;
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_date;
@@ -93,14 +93,14 @@ app.post("/register",async(req,res,next)=>{try{
  const client=await pool.connect();
  try{
   await client.query("BEGIN");await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[pin]);
-  const existing=await client.query("SELECT id FROM registrations WHERE pin_no=$1 AND stage='INSTITUTION' LIMIT 1",[pin]);
-  if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the Institutional meet.");}
+  const existing=await client.query("SELECT id FROM registrations WHERE pin_no=$1 AND stage='DISTRICT' LIMIT 1",[pin]);
+  if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the District meet.");}
   const fee=0,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_categories,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'INSTITUTION',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,categories,events.map(e=>e.category+'|'+e.name),fee]);
-  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"INSTITUTION",feeAmountPaise:fee}});
+  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_categories,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DISTRICT',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,categories,events.map(e=>e.category+'|'+e.name),fee]);
+  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"DISTRICT",feeAmountPaise:fee}});
  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }catch(err){next(err)}
 });
 app.use((err,req,res,next)=>{console.error(err);res.status(500).send("Registration could not be saved. Check the database connection and try again.");});
-async function start(){await pool.query(createTableSql);const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM Institutional registration running"));async function stop(){srv.close(async()=>{await pool.end();process.exit(0)})}process.on("SIGTERM",stop);process.on("SIGINT",stop);}
+async function start(){await pool.query(createTableSql);const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM District registration running"));async function stop(){srv.close(async()=>{await pool.end();process.exit(0)})}process.on("SIGTERM",stop);process.on("SIGINT",stop);}
 start().catch(e=>{console.error("Unable to connect to PostgreSQL:",e.message);process.exit(1)});

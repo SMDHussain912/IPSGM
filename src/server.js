@@ -20,9 +20,11 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
 );
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pin_no VARCHAR(20);
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS sports_categories TEXT[] NOT NULL DEFAULT ARRAY['ATHLETICS']::TEXT[];
+DO $ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registrations' AND column_name='sports_category') THEN EXECUTE 'UPDATE registrations SET sports_categories=ARRAY[sports_category] WHERE sports_category IN (''ATHLETICS'',''GAMES'')'; END IF; END $;
 ALTER TABLE registrations DROP COLUMN IF EXISTS sports_category;
 ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'DISTRICT';
 ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_stage_check;
+UPDATE registrations SET stage='DISTRICT' WHERE stage='INSTITUTION';
 ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('DISTRICT','REGIONAL','STATE'));
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_number;
 ALTER TABLE registrations DROP COLUMN IF EXISTS academic_year;

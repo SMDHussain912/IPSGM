@@ -1,0 +1,23 @@
+<%- include("partials/head",{title:"Staff Registration | IPSGM"}) %>
+<section class="card registration-card"><p class="tag">IPSGM 2026–27 · STAFF</p><h1>Staff Registration</h1><p class="hint">Staff games are separate from student events. Staff participation fee is ₹500 per selected event.</p>
+<% if(error){ %><p class="error" role="alert"><%= error %></p><% } %>
+<form method="post" action="/staff-register" class="grid">
+<label>CFMS ID *<input name="cfmsId" required inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="8-digit CFMS ID"><small>Enter your 8-digit Andhra Pradesh government employee CFMS ID. This form checks its format, not government records.</small></label>
+<label>Full name *<input name="fullName" required maxlength="100"></label>
+<label>Gender *<select name="gender" id="staffGender" required><option value="">Select</option><option value="MEN">Men</option><option value="WOMEN">Women</option></select></label>
+<label>Designation *<input name="designation" required maxlength="100" placeholder="e.g. Lecturer / Physical Director"></label>
+<label>Mobile number *<input name="mobile" required type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10"></label>
+<label>Email *<input name="email" required type="email"></label>
+<label>College / Institution name *<input name="institutionName" required maxlength="160"></label>
+<label>District *<input name="district" required maxlength="100"></label>
+<div class="wide"><b>Select staff event(s) *</b><div id="staffEvents" class="events">Choose gender first.</div></div>
+<p class="wide hint">Men: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles), Cricket. Women: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles). ₹500 per selected event.</p>
+<label class="wide agree"><input type="checkbox" name="eligibilityConfirmed" required> I confirm that I am staff belonging to an eligible Department of Higher Education category specified in the IPSGM guidelines.</label>
+<button class="btn wide" type="submit">Submit Staff Registration</button>
+</form></section>
+<script>
+const staffEvents={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
+const gender=document.querySelector("#staffGender"),box=document.querySelector("#staffEvents");
+gender.addEventListener("change",()=>{box.replaceChildren();if(!gender.value){box.textContent="Choose gender first.";return;}staffEvents[gender.value].forEach(event=>{const label=document.createElement("label");label.className="event";const input=document.createElement("input");input.type="checkbox";input.name="selectedEvents";input.value=event;const span=document.createElement("span");span.textContent=event;label.append(input,span);box.append(label);});});
+</script>
+<%- include("partials/foot") %>

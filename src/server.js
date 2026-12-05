@@ -38,9 +38,10 @@ app.post("/register",async(req,res,next)=>{try{
  const allowed=category==="ATHLETICS"?athletics[gender]:category==="GAMES"?games[gender]:null;
  if(!b.fullName?.trim()||!b.dateOfBirth||![ "BOYS","GIRLS" ].includes(gender)||!allowed||!events.length||events.some(e=>!allowed.includes(e)))return reject("Complete all required fields and select valid events.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
- if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim())return reject("Complete all institution details.");
- const pinMatch=pin.match(/^(\d{2})\d{3}-[A-Z]{2}-\d{3}$/);
+ if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim()||!b.collegeCode?.trim()||!b.branchCode?.trim())return reject("Select your Polytechnic and branch from the searchable lists.");
+ const pinMatch=pin.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);
  if(!pinMatch)return reject("Enter a valid PIN number in the format 26010-CM-001.");
+ if(pinMatch[2]!==b.collegeCode||pinMatch[3]!==b.branchCode)return reject("The selected Polytechnic and branch must match the college and branch codes in your PIN number.");
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");

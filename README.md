@@ -1,13 +1,13 @@
-# IPSGM Institutional Registration
+# IPSGM District Registration
 
 Student and eligible staff registration portal for the Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
 
 ## Competition stages
-- **Institutional Level:** 14 and 19 December 2026 (current pilot)
+- **District Level: current registration stage (event date to be announced)
 - **Regional Level:** 28 December 2026 to 2 January 2027 (to be opened separately)
 - **State Level:** 27 to 29 January 2027 (to be opened separately)
 
-The current portal accepts Institutional Level registrations only. It stores student and staff entries in separate PostgreSQL tables. Institutional-level fees are not specified in the IPSGM guidelines. The ₹500 per-event staff fee applies to Regional and State levels.
+The current portal accepts District Level registrations only. It stores student and staff entries in separate PostgreSQL tables. District-level fees are not specified in the IPSGM guidelines. The ₹500 per-event staff fee applies to Regional and State levels.
 
 ## Stack
 Node.js, Express.js, EJS and PostgreSQL using the native `pg` package. No Prisma or ORM is used.

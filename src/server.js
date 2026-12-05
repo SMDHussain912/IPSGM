@@ -13,6 +13,7 @@ const athletics={BOYS:["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x
 const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Kho-Kho"]};
 const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
 
+app.get("/favicon.ico",(req,res)=>res.redirect(301,"/favicon.svg"));
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
 app.get("/register-choice",(req,res)=>res.render("register-choice"));

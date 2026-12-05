@@ -8,7 +8,7 @@ if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SECRET_KEY)throw new Error("
 const supabase=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 app.set("trust proxy",1);app.set("view engine","ejs");app.set("views",path.join(__dirname,"views"));
 app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
-app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80,validate:{forwardedHeader:false}}));
+app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:150,skip:req=>req.method!=="POST",validate:{forwardedHeader:false}}));
 const athletics={BOYS:["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw","Javelin Throw"],GIRLS:["100m","200m","400m","800m","4 x 100m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw"]};
 const trackEvents=new Set(["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay"]);
 const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis (Singles)","Table Tennis (Doubles)","Badminton (Singles)","Badminton (Doubles)","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis (Singles)","Table Tennis (Doubles)","Badminton (Singles)","Badminton (Doubles)","Kho-Kho"]};

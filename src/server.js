@@ -1,24 +1,23 @@
 require("dotenv").config();
 const express=require("express"),path=require("node:path"),helmet=require("helmet"),rateLimit=require("express-rate-limit");
-const {createClient}=require("@supabase/supabase-js"),crypto=require("node:crypto");
+const crypto=require("node:crypto");
+const supabasePromise=import("@supabase/server/core").then(({createAdminClient})=>createAdminClient());
 const competitionYear=Number(process.env.IPSGM_YEAR||2026);
 const app=express();
-const supabaseUrl=process.env.SUPABASE_URL;
-const supabaseKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
-if(!supabaseUrl||!supabaseKey)throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured.");
-const supabase=createClient(supabaseUrl,supabaseKey,{auth:{persistSession:false,autoRefreshToken:false}});
-app.set("view engine","ejs");app.set("views",path.join(__dirname,"views"));
+if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SECRET_KEY)throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.");
+app.set("trust proxy",1);app.set("view engine","ejs");app.set("views",path.join(__dirname,"views"));
 app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80}));
 const athletics={BOYS:["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw","Javelin Throw"],GIRLS:["100m","200m","400m","800m","4 x 100m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw"]};
 const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Kho-Kho"]};
 const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
-app.use((req,res,next)=>next());
+
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
 app.get("/register-choice",(req,res)=>res.render("register-choice"));
 app.get("/register",(req,res)=>res.render("register",{error:null,athletics,games,competitionYear}));
 app.get("/staff-register",(req,res)=>res.render("staff-register",{error:null,staffGames}));
 app.post("/staff-register",async(req,res,next)=>{try{
+ const supabase=await supabasePromise;
  const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender;
  const reject=reason=>res.status(400).render("staff-register",{error:reason,staffGames});
  const allowed=staffGames[gender];
@@ -37,6 +36,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
  }catch(err){next(err)}
 });
 app.post("/register",async(req,res,next)=>{try{
+ const supabase=await supabasePromise;
  const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase();
  const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
  const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear});
@@ -50,7 +50,7 @@ app.post("/register",async(req,res,next)=>{try{
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
- if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2005-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 21 years of age as of 1 June 2026.");
+ if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2001-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 25 years of age as of 1 June 2026.");
  const hasKabaddi=events.some(e=>e.category==="GAMES"&&e.name==="Kabaddi");
  if(hasKabaddi&&(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");

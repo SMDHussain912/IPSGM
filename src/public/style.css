@@ -258,3 +258,32 @@ header,footer{background:#dce4efeb;border-color:#94a3b8}
 .terms-card>ol{padding-left:22px;margin-bottom:18px}
 .success{max-width:960px}
 .success .status-dialog{border-radius:16px;padding:18px 22px}
+
+/* Header nav pill & Participants table UI */
+.header-right{display:flex;align-items:center;gap:14px}
+.nav-pill{font:700 12px 'DM Sans',sans-serif!important;letter-spacing:.3px!important;padding:8px 14px;border-radius:999px;background:#dbeafe;color:#1d4ed8!important;border:1px solid #60a5fa}
+.nav-pill:hover{background:#2563eb;color:#ffffff!important;border-color:#2563eb}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:18px 0 8px}
+.toolbar input[type=search]{flex:1;min-width:240px;height:44px;border:1px solid #94a3b8;border-radius:10px;padding:0 14px;background:#e2e8f0;color:#0f172a}
+.toolbar-actions{display:flex;flex-wrap:wrap;gap:10px}
+.section-heading{margin:26px 0 10px;font-size:18px;color:#0f172a}
+.table-wrap{overflow-x:auto;border:1px solid #94a3b8;border-radius:14px;background:#e2e8f0}
+.data-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.data-table th,.data-table td{padding:11px 12px;border-bottom:1px solid #cbd5e1;vertical-align:top}
+.data-table th{background:#d5e0ec;color:#0f172a;font-weight:800;white-space:nowrap}
+.data-table tr:last-child td{border-bottom:0}
+.row-actions{display:flex;gap:6px;white-space:nowrap}
+.btn.sm{min-height:32px;padding:6px 12px;font-size:12px;margin-top:0;border-radius:8px;box-shadow:none}
+.btn.danger{background:#dc2626;color:#ffffff}
+.btn.danger:hover{background:#b91c1c}
+
+/* Match .tag and .bento-tag to .nav-pill colors */
+.tag,.bento-tag{background:#dbeafe;color:#1d4ed8;border:1px solid #60a5fa}
+
+/* College filter below search bar */
+.filter-bar{margin:6px 0 12px}
+.filter-select{max-width:340px}
+.filter-select>input[type=text]{height:38px;font-size:13px;background:#e2e8f0;border-color:#94a3b8;color:#0f172a}
+
+/* Inline field validation message */
+.field-err{color:#dc2626!important;font-weight:700!important;font-size:12px!important}

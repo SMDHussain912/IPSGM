@@ -1,0 +1,133 @@
+<%- include("partials/head",{title:"Participants | IPSGM 2026–27"}) %>
+<section class="card">
+  <p class="tag">IPSGM 2026–27 · PARTICIPANTS</p>
+  <h1>Registered Participants</h1>
+  <p class="hint">View, search, edit, remove, or export student and staff registrations to Excel (CSV).</p>
+
+  <div class="toolbar">
+    <input id="searchParticipants" type="search" placeholder="Search by name, PIN / CFMS ID, college, or district...">
+    <div class="toolbar-actions">
+      <a class="btn sm" href="/participants/export?type=students">Export Students (Excel)</a>
+      <a class="btn sm secondary" style="color:#0f172a;border-color:#94a3b8;background:#e2e8f0" href="/participants/export?type=staff">Export Staff (Excel)</a>
+    </div>
+  </div>
+  <div class="filter-bar">
+    <div class="search-select filter-select" id="collegeFilterWrap">
+      <input id="collegeFilter" type="text" placeholder="Filter by college name or code (All Colleges)..." autocomplete="off" aria-label="Filter by college">
+      <div class="search-options" id="collegeFilterOptions" role="listbox"></div>
+    </div>
+  </div>
+
+  <h2 class="section-heading">Students (<%= students.length %>)</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Ref</th><th>Name</th><th>PIN</th><th>Gender</th><th>Mobile</th><th>College</th><th>Branch</th><th>Events</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% if (!students.length) { %>
+          <tr><td colspan="9" class="hint">No student registrations yet.</td></tr>
+        <% } %>
+        <% students.forEach(s => { %>
+          <tr class="p-row" data-college="<%= s.institution_name %>">
+            <td><b><%= s.reference %></b></td>
+            <td><%= s.full_name %></td>
+            <td><%= s.pin_no %></td>
+            <td><%= s.gender %></td>
+            <td><%= s.mobile %></td>
+            <td><%= s.institution_name %></td>
+            <td><%= s.branch %></td>
+            <td><%= (s.selected_events || []).map(e => e.replace('|', ': ')).join(', ') %><%= s.body_weight_kg ? ' (' + s.body_weight_kg + ' kg)' : '' %></td>
+            <td class="row-actions">
+              <a class="btn sm" href="/register?edit=<%= s.reference %>">Edit</a>
+              <form method="post" action="/participants/delete" class="del-form">
+                <input type="hidden" name="type" value="student">
+                <input type="hidden" name="reference" value="<%= s.reference %>">
+                <button class="btn sm danger" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-heading">Faculty / Staff (<%= staff.length %>)</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Ref</th><th>Name</th><th>CFMS ID</th><th>Gender</th><th>Designation</th><th>Mobile</th><th>College</th><th>Events</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% if (!staff.length) { %>
+          <tr><td colspan="9" class="hint">No staff registrations yet.</td></tr>
+        <% } %>
+        <% staff.forEach(st => { %>
+          <tr class="p-row" data-college="<%= st.institution_name %>">
+            <td><b><%= st.reference %></b></td>
+            <td><%= st.full_name %></td>
+            <td><%= st.cfms_id %></td>
+            <td><%= st.gender %></td>
+            <td><%= st.designation %></td>
+            <td><%= st.mobile %></td>
+            <td><%= st.institution_name %></td>
+            <td><%= (st.selected_events || []).join(', ') %></td>
+            <td class="row-actions">
+              <a class="btn sm" href="/staff-register?edit=<%= st.reference %>">Edit</a>
+              <form method="post" action="/participants/delete" class="del-form">
+                <input type="hidden" name="type" value="staff">
+                <input type="hidden" name="reference" value="<%= st.reference %>">
+                <button class="btn sm danger" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<script src="/catalog.js"></script>
+<script>
+const q = document.getElementById("searchParticipants"), cf = document.getElementById("collegeFilter"), cfOpts = document.getElementById("collegeFilterOptions"), cols = window.IPSGM_CATALOG?.colleges || [];
+let selectedCollege = "";
+function drawCollegeFilter() {
+  const term = cf.value.toLowerCase().trim();
+  const items = cols.filter(c => (c.name + " " + c.code).toLowerCase().includes(term)).slice(0, 12);
+  cfOpts.replaceChildren();
+  const allBtn = document.createElement("button");
+  allBtn.type = "button"; allBtn.className = "search-option";
+  allBtn.innerHTML = "<span>All Colleges</span><small>Reset</small>";
+  allBtn.addEventListener("mousedown", e => e.preventDefault());
+  allBtn.addEventListener("click", () => { cf.value = ""; selectedCollege = ""; cfOpts.classList.remove("open"); filterRows(); });
+  cfOpts.append(allBtn);
+  items.forEach(c => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "search-option";
+    const n = document.createElement("span"); n.textContent = c.name;
+    const m = document.createElement("small"); m.textContent = c.code;
+    b.append(n, m);
+    b.addEventListener("mousedown", e => e.preventDefault());
+    b.addEventListener("click", () => { cf.value = c.name; selectedCollege = c.name; cfOpts.classList.remove("open"); filterRows(); });
+    cfOpts.append(b);
+  });
+  cfOpts.classList.add("open");
+}
+cf.addEventListener("focus", drawCollegeFilter);
+cf.addEventListener("input", () => { selectedCollege = cf.value.trim(); drawCollegeFilter(); filterRows(); });
+document.addEventListener("pointerdown", e => { if (!cf.parentElement.contains(e.target)) cfOpts.classList.remove("open"); });
+function filterRows() {
+  const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();
+  document.querySelectorAll(".p-row").forEach(tr => {
+    const matchText = !term || tr.textContent.toLowerCase().includes(term);
+    const matchCol = !col || tr.dataset.college.toLowerCase().includes(col);
+    tr.hidden = !(matchText && matchCol);
+  });
+}
+q.addEventListener("input", filterRows);
+document.querySelectorAll(".del-form").forEach(f => {
+  f.addEventListener("submit", e => {
+    if (!confirm("Remove this registration permanently?")) e.preventDefault();
+  });
+});
+</script>
+<%- include("partials/foot") %>

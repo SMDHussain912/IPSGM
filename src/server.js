@@ -14,6 +14,40 @@ const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Ba
 const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
 
 app.get("/favicon.ico",(req,res)=>res.redirect(301,"/favicon.svg"));
+const csvCell=v=>{const s=String(v??""),safe=/^[=+\-@]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';};
+app.get("/participants",async(req,res,next)=>{try{
+ const [{data:students,error:e1},{data:staff,error:e2}]=await Promise.all([
+  supabase.from("registrations").select("*").order("created_at",{ascending:false}),
+  supabase.from("staff_registrations").select("*").order("created_at",{ascending:false})
+ ]);
+ if(e1)throw e1;if(e2)throw e2;
+ res.render("participants",{students:students||[],staff:staff||[]});
+}catch(err){next(err)}});
+app.post("/participants/delete",async(req,res,next)=>{try{
+ const {type,reference}=req.body,table=type==="staff"?"staff_registrations":"registrations";
+ if(reference){const {error}=await supabase.from(table).delete().eq("reference",String(reference));if(error)throw error;}
+ res.redirect("/participants");
+}catch(err){next(err)}});
+app.get("/participants/export",async(req,res,next)=>{try{
+ const isStaff=req.query.type==="staff";
+ const {data,error}=await supabase.from(isStaff?"staff_registrations":"registrations").select("*").order("created_at",{ascending:false});
+ if(error)throw error;
+ const rows=data||[];
+ const headers=isStaff
+  ?["Reference","CFMS ID","Full Name","Gender","Designation","Mobile","College","District","Events","Fee (INR)","Created At"]
+  :["Reference","PIN Number","Full Name","Date of Birth","Gender","Mobile","College","District","Branch","Events","Body Weight (kg)","Fee (INR)","Created At"];
+ const lines=[headers.map(csvCell).join(",")];
+ for(const r of rows){
+  const ev=(r.selected_events||[]).join("; "),fee=((r.fee_amount_paise||0)/100).toFixed(2);
+  lines.push((isStaff
+   ?[r.reference,r.cfms_id,r.full_name,r.gender,r.designation,r.mobile,r.institution_name,r.district,ev,fee,r.created_at]
+   :[r.reference,r.pin_no,r.full_name,r.date_of_birth,r.gender,r.mobile,r.institution_name,r.district,r.branch,ev,r.body_weight_kg??"",fee,r.created_at]
+  ).map(csvCell).join(","));
+ }
+ res.setHeader("Content-Type","text/csv; charset=utf-8");
+ res.setHeader("Content-Disposition",`attachment; filename="ipsgm-${isStaff?"staff":"students"}.csv"`);
+ res.send("\uFEFF"+lines.join("\r\n"));
+}catch(err){next(err)}});
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
 app.get("/register-choice",(req,res)=>res.render("register-choice"));

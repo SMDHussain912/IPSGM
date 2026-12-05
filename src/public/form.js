@@ -29,3 +29,39 @@ document.querySelector("form").addEventListener("submit",e=>{const selected=[...
     updateWeight();
   }
 })();
+
+/* Numeric-only enforcement & inline condition feedback */
+(() => {
+  const showMsg = (el, msg) => {
+    el.setCustomValidity(msg);
+    let hint = el.parentElement.querySelector(".field-err");
+    if (!hint) { hint = document.createElement("small"); hint.className = "field-err"; el.parentElement.append(hint); }
+    hint.textContent = msg;
+    hint.hidden = !msg;
+  };
+  const mob = document.querySelector('input[name="mobile"]');
+  if (mob) {
+    mob.addEventListener("input", () => {
+      mob.value = mob.value.replace(/\D/g, "").slice(0, 10);
+      showMsg(mob, mob.value && !/^[6-9][0-9]{9}$/.test(mob.value) ? "Enter a valid 10-digit mobile number starting with 6–9." : "");
+    });
+  }
+  const dob = document.querySelector('input[name="dateOfBirth"]');
+  if (dob) {
+    dob.addEventListener("change", () => {
+      if (!dob.value) return showMsg(dob, "");
+      const d = new Date(dob.value + "T00:00:00Z");
+      const msg = d <= new Date("2001-06-01T00:00:00Z")
+        ? "Not eligible: participant must be under 25 years as of 1 June 2026."
+        : d >= new Date("2026-06-01T00:00:00Z") ? "Enter a valid date of birth." : "";
+      showMsg(dob, msg);
+    });
+  }
+  if (weightInput) {
+    weightInput.addEventListener("input", () => {
+      if (!weightInput.value) return showMsg(weightInput, "");
+      const w = Number(weightInput.value);
+      showMsg(weightInput, w > 80 || w <= 0 ? "Kabaddi body weight must be between 1 and 80 kg." : "");
+    });
+  }
+})();

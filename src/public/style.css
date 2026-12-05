@@ -96,3 +96,43 @@ button,input,select,textarea{font:inherit}
 @media(max-width:560px){.search-select>input[type=text]{height:50px;font-size:16px}.search-options{max-height:240px}.search-option{padding:12px 10px}}
 
 .event:has(input:disabled){opacity:.45;cursor:not-allowed}.event input:disabled{cursor:not-allowed}
+
+/* Collegiate light theme */
+:root{color:#0f172a;background:#f4f7fb;--lime:#f59e0b;--orange:#1d4ed8;--muted:#475569;--line:#cbd5e1}
+body{background:radial-gradient(ellipse at 50% -10%,#dbeafe 0,transparent 55%),#f4f7fb;color:#0f172a}
+header{background:#ffffffeb;border-bottom:1px solid #e2e8f0}
+header a{color:#1d4ed8}
+header small{color:#0f172a}
+.hero{background:linear-gradient(125deg,#0f172a 0%,#1e3a8a 60%,#1d4ed8 100%);border-color:#1e40af;color:#fff;box-shadow:0 24px 60px #0f172a26}
+.hero:before{border-color:#f59e0b40;box-shadow:0 0 0 28px #f59e0b12,0 0 0 58px #f59e0b0a}
+.hero:after{background:#f59e0b;opacity:.22}
+.hero>p:not(.tag){color:#dbeafe}
+.btn{background:#f59e0b;color:#0f172a}
+.btn.secondary{background:#ffffff1a;color:#fff;border-color:#ffffff40}
+.stat{background:#ffffff14;border-color:#ffffff29}
+.stat span{color:#cbd5e1}
+.section-kicker{color:#1d4ed8}
+.feature,.card{background:#fff;border-color:#e2e8f0;box-shadow:0 12px 32px #0f172a0d}
+.card h1{color:#0f172a}
+.card ol,.agree{color:#334155}
+.fee{background:#fef3c7;border-color:#f59e0b66;color:#78350f}
+.fee b{color:#b45309}
+.grid>label,.search-select>label{color:#0f172a}
+.grid input:not([type=checkbox]),.grid select,.search-select>input[type=text]{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
+.grid input[type=date]{color-scheme:light}
+.grid select option{background:#fff;color:#0f172a}
+.event{background:#f8fafc;border-color:#cbd5e1;color:#0f172a}
+.event:has(input:checked){background:#fef3c7;border-color:#f59e0b}
+.search-options{background:#fff;border-color:#cbd5e1;box-shadow:0 16px 36px #0f172a1a}
+.search-option{color:#0f172a}
+.search-option:hover,.search-option[aria-selected=true]{background:#fef3c7;color:#b45309}
+.reference{background:#f8fafc;border-color:#cbd5e1}
+.reference b{color:#1d4ed8}
+footer{background:#fff;border-top:1px solid #e2e8f0}
+
+/* Compact, accessible hero & focus polish */
+main{padding:24px 20px 44px}
+.hero{min-height:auto;padding:clamp(28px,5vw,56px) clamp(22px,5vw,56px)}
+.hero h1{font-size:clamp(34px,5.5vw,64px);line-height:1.02;margin:12px 0}
+.hero-stats{margin-top:24px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}

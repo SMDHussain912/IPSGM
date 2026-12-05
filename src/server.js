@@ -14,11 +14,13 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
  mobile VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL, branch VARCHAR(100) NOT NULL, pin_no VARCHAR(20) NOT NULL,
  stage VARCHAR(12) NOT NULL DEFAULT 'INSTITUTION' CHECK(stage IN ('INSTITUTION','REGIONAL','STATE')),
- sports_category VARCHAR(12) NOT NULL CHECK(sports_category IN ('ATHLETICS','GAMES')),
+ sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL, fee_amount_paise INTEGER NOT NULL, terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pin_no VARCHAR(20);
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS sports_categories TEXT[] NOT NULL DEFAULT ARRAY['ATHLETICS']::TEXT[];
+ALTER TABLE registrations DROP COLUMN IF EXISTS sports_category;
 ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'INSTITUTION';
 ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_stage_check;
 ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('INSTITUTION','REGIONAL','STATE'));
@@ -69,10 +71,11 @@ app.post("/staff-register",async(req,res,next)=>{try{
  }catch(err){next(err)}
 });
 app.post("/register",async(req,res,next)=>{try{
- const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender,category=b.sportsCategory,pin=(b.pinNo||"").trim().toUpperCase();
+ const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase();
+ const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
  const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear});
- const allowed=category==="ATHLETICS"?athletics[gender]:category==="GAMES"?games[gender]:null;
- if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!allowed||!events.length||events.some(e=>!allowed.includes(e)))return reject("Complete all required fields and select valid events.");
+ const validEvent=e=>e.category==="ATHLETICS"?athletics[gender]?.includes(e.name):e.category==="GAMES"?games[gender]?.includes(e.name):false;
+ if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!events.length||events.some(e=>!validEvent(e)))return reject("Complete all required fields and select valid Athletics/Games events.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
  if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim()||!b.collegeCode?.trim()||!b.branchCode?.trim())return reject("Select your College and branch from the searchable lists.");
  const pinMatch=pin.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);
@@ -81,8 +84,11 @@ app.post("/register",async(req,res,next)=>{try{
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
+ if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2005-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 21 years of age as of 1 June 2026.");
+ const hasKabaddi=events.some(e=>e.category==="GAMES"&&e.name==="Kabaddi");
+ if(hasKabaddi&&(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
- if(category==="ATHLETICS"){const track=new Set(["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay"]),t=events.filter(e=>track.has(e)).length,f=events.length-t,valid=gender==="BOYS"?events.length<=5&&((t===3&&f===2)||(t===2&&f===3)):events.length<=4&&((t===2&&f===2)||(t===3&&f===1));if(!valid)return reject("Not eligible: athletics selection exceeds the permitted event combination for your category.");}
+ if(categories.includes("ATHLETICS")){const track=new Set(["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay"]),ath=events.filter(e=>e.category==="ATHLETICS"),t=ath.filter(e=>track.has(e.name)).length,f=ath.length-t,valid=gender==="BOYS"?ath.length===5&&t===3&&f===2:ath.length===4&&t===2&&f===2;if(!valid)return reject(gender==="BOYS"?"Boys athletics selection must be exactly 3 track + 2 field events (5 total).":"Girls athletics selection must be exactly 2 track + 2 field events (4 total).");}
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
  const client=await pool.connect();
  try{
@@ -90,7 +96,7 @@ app.post("/register",async(req,res,next)=>{try{
   const existing=await client.query("SELECT id FROM registrations WHERE pin_no=$1 AND stage='INSTITUTION' LIMIT 1",[pin]);
   if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the Institutional meet.");}
   const fee=0,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_category,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'INSTITUTION',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,category,events,fee]);
+  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_categories,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'INSTITUTION',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,categories,events.map(e=>e.category+'|'+e.name),fee]);
   await client.query("COMMIT");res.render("success",{registration:{reference,stage:"INSTITUTION",feeAmountPaise:fee}});
  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }catch(err){next(err)}

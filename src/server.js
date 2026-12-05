@@ -13,12 +13,15 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
  date_of_birth DATE NOT NULL, gender VARCHAR(10) NOT NULL CHECK(gender IN ('BOYS','GIRLS')),
  mobile VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL, branch VARCHAR(100) NOT NULL, pin_no VARCHAR(20) NOT NULL,
- stage VARCHAR(12) NOT NULL DEFAULT 'REGIONAL' CHECK(stage IN ('REGIONAL')),
+ stage VARCHAR(12) NOT NULL DEFAULT 'INSTITUTION' CHECK(stage IN ('INSTITUTION','REGIONAL','STATE')),
  sports_category VARCHAR(12) NOT NULL CHECK(sports_category IN ('ATHLETICS','GAMES')),
  selected_events TEXT[] NOT NULL, fee_amount_paise INTEGER NOT NULL, terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pin_no VARCHAR(20);
+ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'INSTITUTION';
+ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_stage_check;
+ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('INSTITUTION','REGIONAL','STATE'));
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_number;
 ALTER TABLE registrations DROP COLUMN IF EXISTS academic_year;
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_date;
@@ -58,7 +61,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
   await client.query("BEGIN");
   const existing=await client.query("SELECT id FROM staff_registrations WHERE cfms_id=$1 LIMIT 1",[b.cfmsId]);
   if(existing.rowCount){await client.query("ROLLBACK");return reject("This CFMS ID has already been registered. Contact the organising college if you need to correct your entry.");}
-  const fee=events.length*50000,reference="ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  const fee=0,reference="ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
   await client.query("INSERT INTO staff_registrations(reference,cfms_id,full_name,gender,designation,mobile,email,institution_name,district,selected_events,fee_amount_paise,eligibility_confirmed) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE)",[reference,b.cfmsId,b.fullName.trim(),gender,b.designation.trim(),b.mobile,b.email,b.institutionName.trim(),b.district.trim(),events,fee]);
   await client.query("COMMIT");
   res.render("success",{registration:{reference,stage:"STAFF",feeAmountPaise:fee}});
@@ -84,14 +87,14 @@ app.post("/register",async(req,res,next)=>{try{
  const client=await pool.connect();
  try{
   await client.query("BEGIN");await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[pin]);
-  const existing=await client.query("SELECT id FROM registrations WHERE pin_no=$1 AND stage='REGIONAL' LIMIT 1",[pin]);
-  if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the Regional meet.");}
-  const fee=40000,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_category,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'REGIONAL',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,category,events,fee]);
-  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee}});
+  const existing=await client.query("SELECT id FROM registrations WHERE pin_no=$1 AND stage='INSTITUTION' LIMIT 1",[pin]);
+  if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the Institutional meet.");}
+  const fee=0,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_category,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'INSTITUTION',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,category,events,fee]);
+  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"INSTITUTION",feeAmountPaise:fee}});
  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }catch(err){next(err)}
 });
 app.use((err,req,res,next)=>{console.error(err);res.status(500).send("Registration could not be saved. Check the database connection and try again.");});
-async function start(){await pool.query(createTableSql);const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM registration running"));async function stop(){srv.close(async()=>{await pool.end();process.exit(0)})}process.on("SIGTERM",stop);process.on("SIGINT",stop);}
+async function start(){await pool.query(createTableSql);const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM Institutional registration running"));async function stop(){srv.close(async()=>{await pool.end();process.exit(0)})}process.on("SIGTERM",stop);process.on("SIGINT",stop);}
 start().catch(e=>{console.error("Unable to connect to PostgreSQL:",e.message);process.exit(1)});

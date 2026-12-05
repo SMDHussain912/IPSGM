@@ -1,1 +1,24 @@
-{"name":"ipsgm-registration","version":"1.0.0","private":true,"main":"src/server.js","scripts":{"start":"node src/server.js","dev":"nodemon src/server.js"},"engines":{"node":">=18"},"dependencies":{"dotenv":"^16.4.7","ejs":"^3.1.10","express":"^5.1.0","express-rate-limit":"^8.2.1","helmet":"^8.1.0","pg":"^8.16.3"},"devDependencies":{"nodemon":"^3.1.10"}}
+{
+  "name": "ipsgm-registration",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "@supabase/supabase-js": "^2.57.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

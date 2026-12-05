@@ -1,12 +1,14 @@
 require("dotenv").config();
-const express=require("express"),path=require("node:path"),helmet=require("helmet"),rateLimit=require("express-rate-limit");
+const express=require("express"),path=require("node:path"),helmet=require("helmet"),rateLimit=require("express-rate-limit"),morgan=require("morgan");
 const crypto=require("node:crypto");
-const supabasePromise=import("@supabase/server/core").then(({createAdminClient})=>createAdminClient());
+const {createClient}=require("@supabase/supabase-js");
 const competitionYear=Number(process.env.IPSGM_YEAR||2026);
 const app=express();
 if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SECRET_KEY)throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.");
+const supabase=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 app.set("trust proxy",1);app.set("view engine","ejs");app.set("views",path.join(__dirname,"views"));
-app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80}));
+app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
+app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80,validate:{forwardedHeader:false}}));
 const athletics={BOYS:["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw","Javelin Throw"],GIRLS:["100m","200m","400m","800m","4 x 100m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw"]};
 const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Kho-Kho"]};
 const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
@@ -17,7 +19,6 @@ app.get("/register-choice",(req,res)=>res.render("register-choice"));
 app.get("/register",(req,res)=>res.render("register",{error:null,athletics,games,competitionYear}));
 app.get("/staff-register",(req,res)=>res.render("staff-register",{error:null,staffGames}));
 app.post("/staff-register",async(req,res,next)=>{try{
- const supabase=await supabasePromise;
  const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender;
  const reject=reason=>res.status(400).render("staff-register",{error:reason,staffGames});
  const allowed=staffGames[gender];
@@ -36,7 +37,6 @@ app.post("/staff-register",async(req,res,next)=>{try{
  }catch(err){next(err)}
 });
 app.post("/register",async(req,res,next)=>{try{
- const supabase=await supabasePromise;
  const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase();
  const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
  const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear});

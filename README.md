@@ -1,6 +1,6 @@
 # IPSGM Institutional Registration
 
-Student and eligible staff registration portal for the 29th Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
+Student and eligible staff registration portal for the Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
 
 ## Competition stages
 - **Institutional Level:** 14 and 19 December 2026 (current pilot)

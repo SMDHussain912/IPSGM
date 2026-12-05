@@ -1,5 +1,5 @@
 <%- include("partials/head",{title:"Staff Registration | IPSGM"}) %>
-<section class="card registration-card"><p class="tag">IPSGM 2026–27 · STAFF</p><h1>Staff Registration</h1><p class="hint">Staff games are separate from student events. Staff participation fee is ₹500 per selected event.</p>
+<section class="card registration-card"><p class="tag">IPSGM 2026–27 · INSTITUTIONAL LEVEL · STAFF</p><h1>Staff Registration</h1><p class="hint"><strong>Institutional Level · 14 and 19 December 2026</strong><br>Staff games are separate from student events. <strong>Institutional-level fee: Not specified in the IPSGM guidelines.</strong> The ₹500 per-event staff fee applies to Regional and State levels.</p>
 <% if(error){ %><p class="error" role="alert"><%= error %></p><% } %>
 <form method="post" action="/staff-register" class="grid">
 <label>CFMS ID *<input name="cfmsId" required inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="8-digit CFMS ID"><small>Enter your 8-digit Andhra Pradesh government employee CFMS ID. This form checks its format, not government records.</small></label>
@@ -11,9 +11,9 @@
 <label>College / Institution name *<input name="institutionName" required maxlength="160"></label>
 <label>District *<input name="district" required maxlength="100"></label>
 <div class="wide"><b>Select staff event(s) *</b><div id="staffEvents" class="events">Choose gender first.</div></div>
-<p class="wide hint">Men: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles), Cricket. Women: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles). ₹500 per selected event.</p>
+<p class="wide hint">Men: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles), Cricket. Women: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles).<br><strong>Institutional Level fee: Not specified.</strong> Regional/State fee: ₹500 per event.</p>
 <label class="wide agree"><input type="checkbox" name="eligibilityConfirmed" required> I confirm that I am staff belonging to an eligible Department of Higher Education category specified in the IPSGM guidelines.</label>
-<button class="btn wide" type="submit">Submit Staff Registration</button>
+<div class="wide fee"><strong>Fee payable now: Not specified for Institutional Level</strong><br><small>Do not use the ₹500 Regional/State fee for this institutional pilot.</small></div><button class="btn wide" type="submit">Submit Staff Registration</button>
 </form></section>
 <script>
 const staffEvents={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};

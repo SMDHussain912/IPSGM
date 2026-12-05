@@ -18,10 +18,20 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE registrations ADD COLUMN IF NOT EXISTS pin_no VARCHAR(20);
-ALTER TABLE registrations ALTER COLUMN admission_number DROP NOT NULL;
-ALTER TABLE registrations ALTER COLUMN admission_date DROP NOT NULL;
-ALTER TABLE registrations ALTER COLUMN parent_name DROP NOT NULL;
-ALTER TABLE registrations ALTER COLUMN parent_mobile DROP NOT NULL;
+DO $ BEGIN
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registrations' AND column_name='admission_number') THEN
+  ALTER TABLE registrations ALTER COLUMN admission_number DROP NOT NULL;
+ END IF;
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registrations' AND column_name='admission_date') THEN
+  ALTER TABLE registrations ALTER COLUMN admission_date DROP NOT NULL;
+ END IF;
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registrations' AND column_name='parent_name') THEN
+  ALTER TABLE registrations ALTER COLUMN parent_name DROP NOT NULL;
+ END IF;
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registrations' AND column_name='parent_mobile') THEN
+  ALTER TABLE registrations ALTER COLUMN parent_mobile DROP NOT NULL;
+ END IF;
+END $;
 CREATE UNIQUE INDEX IF NOT EXISTS registrations_pin_stage_unique ON registrations(pin_no,stage) WHERE pin_no IS NOT NULL;
 CREATE INDEX IF NOT EXISTS registrations_institution_idx ON registrations(institution_name);
 CREATE INDEX IF NOT EXISTS registrations_district_idx ON registrations(district);

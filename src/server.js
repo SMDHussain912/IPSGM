@@ -1,10 +1,11 @@
 require("dotenv").config();
 const express=require("express"),path=require("node:path"),helmet=require("helmet"),rateLimit=require("express-rate-limit"),morgan=require("morgan");
 const crypto=require("node:crypto");
-const supabasePromise=import("@supabase/server/core").then(({createAdminClient})=>createAdminClient());
+const {createClient}=require("@supabase/supabase-js");
 const competitionYear=Number(process.env.IPSGM_YEAR||2026);
 const app=express();
 if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SECRET_KEY)throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.");
+const supabase=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 app.set("trust proxy",1);app.set("view engine","ejs");app.set("views",path.join(__dirname,"views"));
 app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
 app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80,validate:{forwardedHeader:false}}));
@@ -18,14 +19,13 @@ app.get("/register-choice",(req,res)=>res.render("register-choice"));
 app.get("/register",(req,res)=>res.render("register",{error:null,athletics,games,competitionYear}));
 app.get("/staff-register",(req,res)=>res.render("staff-register",{error:null,staffGames}));
 app.post("/staff-register",async(req,res,next)=>{try{
- const supabase=await supabasePromise;
  const b=req.body,events=[].concat(b.selectedEvents||[]),gender=b.gender;
  const reject=reason=>res.status(400).render("staff-register",{error:reason,staffGames});
  const allowed=staffGames[gender];
  if(!/^[0-9]{8}$/.test(b.cfmsId||""))return reject("Enter your 8-digit CFMS ID.");
  if(!b.fullName?.trim()||!allowed||!events.length||events.some(e=>!allowed.includes(e)))return reject("Complete all required fields and select valid staff events.");
  if(!b.designation?.trim()||!b.institutionName?.trim()||!b.district?.trim())return reject("Enter your designation, college/institution and district.");
- if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
+ if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
  if(b.eligibilityConfirmed!=="on")return reject("Confirm that you belong to an eligible Department of Higher Education staff category.");
  const fee=events.length*50000,reference="ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
  const {data:existing,error:lookupError}=await supabase.from("staff_registrations").select("id").eq("cfms_id",b.cfmsId).maybeSingle();
@@ -37,23 +37,22 @@ app.post("/staff-register",async(req,res,next)=>{try{
  }catch(err){next(err)}
 });
 app.post("/register",async(req,res,next)=>{try{
- const supabase=await supabasePromise;
  const b=req.body,rawEvents=[].concat(b.selectedEvents||[]),gender=b.gender,pin=(b.pinNo||"").trim().toUpperCase();
  const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
  const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear});
  const validEvent=e=>e.category==="ATHLETICS"?athletics[gender]?.includes(e.name):e.category==="GAMES"?games[gender]?.includes(e.name):false;
  if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!events.length||events.some(e=>!validEvent(e)))return reject("Complete all required fields and select valid Athletics/Games events.");
- if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
+ if(!/^[6-9][0-9]{9}$/.test(b.mobile||"")||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email||""))return reject("Enter a valid mobile number and email address.");
  if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim()||!b.collegeCode?.trim()||!b.branchCode?.trim())return reject("Select your College and branch from the searchable lists.");
- const pinMatch=pin.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);
+ const pinMatch=pin.match(/^(\\d{2})(\\d{3})-([A-Z]{1,3})-(\\d{3})$/);
  if(!pinMatch)return reject("Enter a valid PIN number in the format 26010-CM-001.");
  if(pinMatch[2]!==b.collegeCode||pinMatch[3]!==b.branchCode)return reject("The selected College and branch must match the college and branch codes in your PIN number.");
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
- if(!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
  if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2001-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 25 years of age as of 1 June 2026.");
  const hasKabaddi=events.some(e=>e.category==="GAMES"&&e.name==="Kabaddi");
- if(hasKabaddi&&(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
+ if(hasKabaddi&&(!b.bodyWeightKg||!/^\\d{1,3}(\\.\\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
  const athleticsCount=events.filter(e=>e.category==="ATHLETICS").length,gamesCount=events.filter(e=>e.category==="GAMES").length,athleticsLimit=gender==="BOYS"?3:2,gamesLimit=2;if(athleticsCount>athleticsLimit||gamesCount>gamesLimit)return reject(gender==="BOYS"?"Boys may select up to 3 Athletics events and 2 Games events.":"Girls may select up to 2 Athletics events and 2 Games events.");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");

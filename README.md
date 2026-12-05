@@ -1,22 +1,19 @@
 # IPSGM Student Registration
 
-Student registration website for the 29th Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
-
-## Flow
-College landing page → terms and conditions → student registration → fee display → registration confirmation.
+Student registration portal for the 29th Inter Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
 
 ## Stack
-Node.js, Express.js, EJS, PostgreSQL and Prisma.
+Node.js, Express.js, EJS and PostgreSQL using the native `pg` package. No Prisma or ORM is used.
 
-## Setup
-- Node.js 20+
-- PostgreSQL
-- `npm install`
-- Copy `.env.example` to `.env` and configure `DATABASE_URL`
-- `npx prisma generate`
-- `npx prisma migrate dev --name init`
-- `npm run dev`
+## Run in Termux
+1. Install Node.js and PostgreSQL in Termux.
+2. Start PostgreSQL and create a database named `ipsgm`.
+3. Copy `.env.example` to `.env` and configure `DATABASE_URL`.
+4. Run `npm install`.
+5. Run `npm run dev` or `npm start`.
 
-The site records the applicable fee (Regional ₹400 / State ₹600). It does not collect online payments. Registration data is stored in PostgreSQL for a separate future reporting server.
+The app creates its `registrations` table and indexes automatically on startup. The SQL definition is in `sql/schema.sql`.
 
-Set `COLLEGE_NAME=Andhra Polytechnic, Kakinada` in the environment.
+Regional fee: ₹400. State fee: ₹600. The app records the applicable fee; it does not collect online payments.
+
+Registration data is stored in PostgreSQL for a separate future admin/reporting application.

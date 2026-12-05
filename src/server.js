@@ -13,7 +13,7 @@ const createTableSql=`CREATE TABLE IF NOT EXISTS registrations (
  date_of_birth DATE NOT NULL, gender VARCHAR(10) NOT NULL CHECK(gender IN ('BOYS','GIRLS')),
  mobile VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL, branch VARCHAR(100) NOT NULL, pin_no VARCHAR(20) NOT NULL,
- stage VARCHAR(12) NOT NULL DEFAULT 'REGIONAL' CHECK(stage IN ('REGIONAL','REGIONAL','STATE')),
+ stage VARCHAR(12) NOT NULL DEFAULT 'REGIONAL' CHECK(stage IN ('REGIONAL','STATE')),
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL, fee_amount_paise INTEGER NOT NULL, terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
  is_regular_student BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -24,8 +24,8 @@ DO $migration$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE t
 ALTER TABLE registrations DROP COLUMN IF EXISTS sports_category;
 ALTER TABLE registrations ALTER COLUMN stage SET DEFAULT 'REGIONAL';
 ALTER TABLE registrations DROP CONSTRAINT IF EXISTS registrations_stage_check;
-UPDATE registrations SET stage='REGIONAL' WHERE stage='REGIONAL';
-ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('REGIONAL','REGIONAL','STATE'));
+UPDATE registrations SET stage='REGIONAL' WHERE stage IN ('INSTITUTION','DISTRICT');
+ALTER TABLE registrations ADD CONSTRAINT registrations_stage_check CHECK(stage IN ('REGIONAL','STATE'));
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_number;
 ALTER TABLE registrations DROP COLUMN IF EXISTS academic_year;
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_date;
@@ -99,7 +99,7 @@ app.post("/register",async(req,res,next)=>{try{
   if(existing.rowCount){await client.query("ROLLBACK");return reject("This PIN number is already registered for the Regional meet.");}
   const fee=40000,reference="AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
   await client.query("INSERT INTO registrations(reference,full_name,date_of_birth,gender,mobile,email,institution_name,district,branch,pin_no,stage,sports_categories,selected_events,fee_amount_paise,terms_accepted,is_regular_student) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'REGIONAL',$11,$12,$13,TRUE,TRUE)",[reference,b.fullName.trim(),b.dateOfBirth,gender,b.mobile,b.email,b.institutionName.trim(),b.district.trim(),b.branch.trim(),pin,categories,events.map(e=>e.category+'|'+e.name),fee]);
-  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"DISTRICT",feeAmountPaise:fee}});
+  await client.query("COMMIT");res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee}});
  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
  }catch(err){next(err)}
 });

@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS staff_registrations (
 );
 CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON staff_registrations(institution_name);
 `;
+let schemaPromise;
+function ensureSchema(){
+ if(!schemaPromise)schemaPromise=pool.query(createTableSql).catch(error=>{schemaPromise=null;throw error;});
+ return schemaPromise;
+}
+app.use(async(req,res,next)=>{try{await ensureSchema();next();}catch(error){next(error);}});
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
 app.get("/terms",(req,res)=>res.render("terms"));
 app.get("/register-choice",(req,res)=>res.render("register-choice"));
@@ -104,5 +110,15 @@ app.post("/register",async(req,res,next)=>{try{
  }catch(err){next(err)}
 });
 app.use((err,req,res,next)=>{console.error(err);res.status(500).send("Registration could not be saved. Check the database connection and try again.");});
-async function start(){await pool.query(createTableSql);const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM Regional registration running"));async function stop(){srv.close(async()=>{await pool.end();process.exit(0)})}process.on("SIGTERM",stop);process.on("SIGINT",stop);}
-start().catch(e=>{console.error("Unable to connect to PostgreSQL:",e.message);process.exit(1)});
+module.exports=app;
+if(require.main===module){
+ async function start(){
+  try{
+   await ensureSchema();
+   const srv=app.listen(process.env.PORT||3000,()=>console.log("IPSGM Regional registration running"));
+   async function stop(){srv.close(async()=>{await pool.end();process.exit(0);});}
+   process.on("SIGTERM",stop);process.on("SIGINT",stop);
+  }catch(error){console.error("Unable to connect to PostgreSQL:",error.message);process.exit(1);}
+ }
+ start();
+}

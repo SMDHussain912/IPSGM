@@ -241,8 +241,8 @@ header,footer{background:#dce4efeb;border-color:#94a3b8}
 .registration-card .feature:first-child{background:#dbeafe;border-color:#60a5fa}
 .registration-card .feature:last-child{background:#fef3c7;border-color:#f59e0b}
 .feature .number{color:#0f172a}
-.fee{background:#0f172a;border-color:#1e293b;color:#f8fafc}
-.fee b{color:#fbbf24}
+.fee{background:#dbeafe;border-color:#60a5fa;color:#0f172a}
+.fee b{color:#1d4ed8}
 .grid input:not([type=checkbox]),.grid select,.search-select>input[type=text],.event{background:#f1f5f9;border-color:#94a3b8;color:#0f172a}
 .grid input:focus,.grid select:focus,.search-select>input[type=text]:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb24}
 .event:has(input:checked){background:#dbeafe;border-color:#2563eb}
@@ -287,3 +287,14 @@ header,footer{background:#dce4efeb;border-color:#94a3b8}
 
 /* Inline field validation message */
 .field-err{color:#dc2626!important;font-weight:700!important;font-size:12px!important}
+
+/* Compact event chips inside Participants table */
+.cell-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:160px}
+.cell-chip{padding:3px 9px;border-radius:999px;background:#dbeafe;color:#1d4ed8;border:1px solid #60a5fa;font-size:11px;font-weight:700;white-space:nowrap}
+
+/* Fit Participants table without horizontal scrolling on desktop */
+main:has(.participants-card){max-width:1360px}
+.participants-card{max-width:100%}
+.participants-card .data-table{font-size:12px}
+.participants-card .data-table th,.participants-card .data-table td{padding:8px 9px}
+.participants-card .cell-chips{min-width:0}

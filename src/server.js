@@ -10,7 +10,8 @@ app.set("trust proxy",1);app.set("view engine","ejs");app.set("views",path.join(
 app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
 app.use(helmet({contentSecurityPolicy:false}));app.use(express.urlencoded({extended:true,limit:"30kb"}));app.use(express.static(path.join(__dirname,"public")));app.use(rateLimit({windowMs:15*60*1000,limit:80,validate:{forwardedHeader:false}}));
 const athletics={BOYS:["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw","Javelin Throw"],GIRLS:["100m","200m","400m","800m","4 x 100m Relay","High Jump","Long Jump","Triple Jump","Shot Put","Discus Throw"]};
-const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis","Badminton","Kho-Kho"]};
+const trackEvents=new Set(["100m","200m","400m","800m","1500m","4 x 100m Relay","4 x 400m Relay"]);
+const games={BOYS:["Chess","Volleyball","Kabaddi","Table Tennis (Singles)","Table Tennis (Doubles)","Badminton (Singles)","Badminton (Doubles)","Ball Badminton","Kho-Kho","Cricket"],GIRLS:["Chess","Volleyball","Kabaddi","Table Tennis (Singles)","Table Tennis (Doubles)","Badminton (Singles)","Badminton (Doubles)","Kho-Kho"]};
 const staffGames={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
 
 app.get("/favicon.ico",(req,res)=>res.redirect(301,"/favicon.svg"));
@@ -29,23 +30,53 @@ app.post("/participants/delete",async(req,res,next)=>{try{
  res.redirect("/participants");
 }catch(err){next(err)}});
 app.get("/participants/export",async(req,res,next)=>{try{
- const isStaff=req.query.type==="staff";
- const {data,error}=await supabase.from(isStaff?"staff_registrations":"registrations").select("*").order("created_at",{ascending:false});
+ const isStaff=req.query.type==="staff",college=String(req.query.college||"").trim();
+ let query=supabase.from(isStaff?"staff_registrations":"registrations").select("*").order("created_at",{ascending:false});
+ if(college)query=query.eq("institution_name",college);
+ const {data,error}=await query;
  if(error)throw error;
  const rows=data||[];
  const headers=isStaff
-  ?["Reference","CFMS ID","Full Name","Gender","Designation","Mobile","College","District","Events","Fee (INR)","Created At"]
-  :["Reference","PIN Number","Full Name","Date of Birth","Gender","Mobile","College","District","Branch","Events","Body Weight (kg)","Fee (INR)","Created At"];
+  ?["CFMS ID","Full Name","Gender","Designation","Mobile","College","District","Events","Fee"]
+  :["PIN Number","Full Name","Date of Birth","Gender","Mobile","College","District","Branch","Body Weight (kg)","Athletics","Games","Fee"];
  const lines=[headers.map(csvCell).join(",")];
- for(const r of rows){
-  const ev=(r.selected_events||[]).join("; "),fee=((r.fee_amount_paise||0)/100).toFixed(2);
+ let totalFee=0;
+ const feeIdx=headers.indexOf("Fee");
+ const fmtDob=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")?d.split("-").reverse().join("-"):(d||"");
+ const fmtGender=g=>g==="BOYS"?"BOY":g==="GIRLS"?"GIRL":g;
+ const pushRow=r=>{
+  const list=r.selected_events||[],fee=Math.round((r.fee_amount_paise||0)/100);
+  const ath=list.filter(e=>e.startsWith("ATHLETICS|")).map(e=>e.slice(10)).join(", ");
+  const gam=list.filter(e=>e.startsWith("GAMES|")).map(e=>e.slice(6)).join(", ");
+  totalFee+=fee;
   lines.push((isStaff
-   ?[r.reference,r.cfms_id,r.full_name,r.gender,r.designation,r.mobile,r.institution_name,r.district,ev,fee,r.created_at]
-   :[r.reference,r.pin_no,r.full_name,r.date_of_birth,r.gender,r.mobile,r.institution_name,r.district,r.branch,ev,r.body_weight_kg??"",fee,r.created_at]
+   ?[r.cfms_id,r.full_name,fmtGender(r.gender),r.designation,r.mobile,r.institution_name,r.district,list.join(", "),fee]
+   :[r.pin_no,r.full_name,fmtDob(r.date_of_birth),fmtGender(r.gender),r.mobile,r.institution_name,r.district,r.branch,r.body_weight_kg??"",ath,gam,fee]
   ).map(csvCell).join(","));
+  return fee;
+ };
+ if(college){
+  rows.forEach(pushRow);
+  const totalRow=new Array(headers.length).fill("");
+  totalRow[feeIdx-1]="Total Fee";totalRow[feeIdx]=totalFee;
+  lines.push("",totalRow.map(csvCell).join(","));
+ }else{
+  const byCol=new Map();
+  for(const r of rows){const k=r.institution_name||"Unknown";if(!byCol.has(k))byCol.set(k,[]);byCol.get(k).push(r);}
+  for(const colName of [...byCol.keys()].sort()){
+   let colTotal=0;
+   for(const r of byCol.get(colName))colTotal+=pushRow(r);
+   const sub=new Array(headers.length).fill("");
+   sub[feeIdx-1]="Total Fee ("+colName+")";sub[feeIdx]=colTotal;
+   lines.push(sub.map(csvCell).join(","),"");
+  }
+  const grand=new Array(headers.length).fill("");
+  grand[feeIdx-1]="Grand Total";grand[feeIdx]=totalFee;
+  lines.push(grand.map(csvCell).join(","));
  }
+ const slug=college?("-"+college.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"").slice(0,40)):"";
  res.setHeader("Content-Type","text/csv; charset=utf-8");
- res.setHeader("Content-Disposition",`attachment; filename="ipsgm-${isStaff?"staff":"students"}.csv"`);
+ res.setHeader("Content-Disposition",`attachment; filename="ipsgm-${isStaff?"staff":"students"}${slug}.csv"`);
  res.send("\uFEFF"+lines.join("\r\n"));
 }catch(err){next(err)}});
 app.get("/",(req,res)=>res.render("home",{college:"Andhra Polytechnic, Kakinada"}));
@@ -89,6 +120,7 @@ app.post("/register",async(req,res,next)=>{try{
  const events=rawEvents.map(v=>{const i=v.indexOf("|");return i<0?{category:"",name:v}:{category:v.slice(0,i),name:v.slice(i+1)}}),categories=[...new Set(events.map(e=>e.category))];
  const reject=reason=>res.status(400).render("register",{error:reason,athletics,games,competitionYear,prefill:null});
  const validEvent=e=>e.category==="ATHLETICS"?athletics[gender]?.includes(e.name):e.category==="GAMES"?games[gender]?.includes(e.name):false;
+ if(!editRef&&new Date()>new Date("2026-12-23T17:00:00+05:30"))return reject("Regional level registration closed on 23 December 2026 at 5:00 PM.");
  if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!events.length||events.some(e=>!validEvent(e)))return reject("Complete all required fields and select valid Athletics/Games events.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||""))return reject("Enter a valid 10-digit mobile number.");
  if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim()||!b.collegeCode?.trim()||!b.branchCode?.trim())return reject("Select your College and branch from the searchable lists.");
@@ -98,11 +130,14 @@ app.post("/register",async(req,res,next)=>{try{
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
- if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2001-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 25 years of age as of 1 June 2026.");
+ if(new Date(b.dateOfBirth+"T00:00:00Z")<=new Date("2005-06-01T00:00:00Z"))return reject("Not eligible: participants must be under 21 years of age as of 1 June 2026.");
  const hasKabaddi=events.some(e=>e.category==="GAMES"&&e.name==="Kabaddi");
- if(hasKabaddi&&(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)>80||Number(b.bodyWeightKg)<=0))return reject("For Kabaddi, enter your body weight. The maximum permitted weight is 80 kg.");
+ if(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)<=0||Number(b.bodyWeightKg)>200)return reject("Enter a valid body weight in kg.");
+ if(hasKabaddi&&Number(b.bodyWeightKg)>80)return reject("For Kabaddi, the maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
- const athleticsCount=events.filter(e=>e.category==="ATHLETICS").length,gamesCount=events.filter(e=>e.category==="GAMES").length,athleticsLimit=gender==="BOYS"?3:2,gamesLimit=2;if(athleticsCount>athleticsLimit||gamesCount>gamesLimit)return reject(gender==="BOYS"?"Boys may select up to 3 Athletics events and 2 Games events.":"Girls may select up to 2 Athletics events and 2 Games events.");
+ const athEvents=events.filter(e=>e.category==="ATHLETICS"),tCount=athEvents.filter(e=>trackEvents.has(e.name)).length,fCount=athEvents.length-tCount,gamesCount=events.filter(e=>e.category==="GAMES").length;
+ const athOk=gender==="BOYS"?(athEvents.length<=5&&Math.max(tCount,fCount)<=3&&Math.min(tCount,fCount)<=2):(athEvents.length<=4&&tCount<=2&&fCount<=2);
+ if(!athOk||gamesCount>2)return reject(gender==="BOYS"?"Boys may select up to 5 Athletics events (3 Track + 2 Field or 2 Track + 3 Field) and up to 2 Games.":"Girls may select up to 4 Athletics events (2 Track + 2 Field) and up to 2 Games.");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
  const fee=40000,reference=editRef||"AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
  let lookup=supabase.from("registrations").select("id").eq("pin_no",pin).eq("stage","REGIONAL");
@@ -110,7 +145,7 @@ app.post("/register",async(req,res,next)=>{try{
  const {data:existing,error:lookupError}=await lookup.maybeSingle();
  if(lookupError)throw lookupError;
  if(existing)return reject("This PIN number is already registered for the Regional meet.");
- const payload={full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,stage:"REGIONAL",sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),body_weight_kg:hasKabaddi?Number(b.bodyWeightKg):null,fee_amount_paise:fee,terms_accepted:true,is_regular_student:true};
+ const payload={full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,stage:"REGIONAL",sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),body_weight_kg:Number(b.bodyWeightKg),fee_amount_paise:fee,terms_accepted:true,is_regular_student:true};
  const {error:insertError}=editRef
   ?await supabase.from("registrations").update(payload).eq("reference",editRef)
   :await supabase.from("registrations").insert({reference,...payload});
@@ -118,9 +153,8 @@ app.post("/register",async(req,res,next)=>{try{
  const dob=new Date(b.dateOfBirth+"T00:00:00Z"),refDate=new Date("2026-06-01T00:00:00Z");
  let age=refDate.getUTCFullYear()-dob.getUTCFullYear();
  if(refDate.getUTCMonth()<dob.getUTCMonth()||(refDate.getUTCMonth()===dob.getUTCMonth()&&refDate.getUTCDate()<dob.getUTCDate()))age--;
- const details=[["Full Name",b.fullName.trim()],["PIN Number",pin],["Date of Birth",b.dateOfBirth],["Age",age+" years"],["Gender",gender],["Mobile",b.mobile],["College",b.institutionName.trim()],["District",b.district.trim()],["Branch",b.branch.trim()],["Selected Events",events.map(e=>e.category+": "+e.name)]];
- if(hasKabaddi)details.push(["Body Weight (kg)",b.bodyWeightKg]);
- res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee,bodyWeightKg:hasKabaddi?b.bodyWeightKg:"",status:editRef?"Updated & Submitted":"Eligible & Submitted",details}});
+ const details=[["Full Name",b.fullName.trim()],["PIN Number",pin],["Date of Birth",b.dateOfBirth],["Age",age+" years"],["Gender",gender],["Mobile",b.mobile],["College",b.institutionName.trim()],["District",b.district.trim()],["Branch",b.branch.trim()],["Body Weight (kg)",b.bodyWeightKg],["Selected Events",events.map(e=>e.category+": "+e.name)]];
+ res.render("success",{registration:{reference,stage:"REGIONAL",feeAmountPaise:fee,bodyWeightKg:b.bodyWeightKg,status:editRef?"Updated & Submitted":"Eligible & Submitted",details}});
  }catch(err){next(err)}
 });
 app.use((err,req,res,next)=>{console.error(err);res.status(500).send("Registration could not be saved. Check the database connection and try again.");});

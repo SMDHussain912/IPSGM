@@ -1,5 +1,5 @@
 <%- include("partials/head",{title:"Participants | IPSGM 2026–27"}) %>
-<section class="card">
+<section class="card participants-card">
   <p class="tag">IPSGM 2026–27 · PARTICIPANTS</p>
   <h1>Registered Participants</h1>
   <p class="hint">View, search, edit, remove, or export student and staff registrations to Excel (CSV).</p>
@@ -7,8 +7,8 @@
   <div class="toolbar">
     <input id="searchParticipants" type="search" placeholder="Search by name, PIN / CFMS ID, college, or district...">
     <div class="toolbar-actions">
-      <a class="btn sm" href="/participants/export?type=students">Export Students (Excel)</a>
-      <a class="btn sm secondary" style="color:#0f172a;border-color:#94a3b8;background:#e2e8f0" href="/participants/export?type=staff">Export Staff (Excel)</a>
+      <a class="btn sm" id="exportStudents" href="/participants/export?type=students">Export Students (Excel)</a>
+      <a class="btn sm secondary" id="exportStaff" style="color:#0f172a;border-color:#94a3b8;background:#e2e8f0" href="/participants/export?type=staff">Export Staff (Excel)</a>
     </div>
   </div>
   <div class="filter-bar">
@@ -22,11 +22,11 @@
   <div class="table-wrap">
     <table class="data-table">
       <thead>
-        <tr><th>Ref</th><th>Name</th><th>PIN</th><th>Gender</th><th>Mobile</th><th>College</th><th>Branch</th><th>Events</th><th>Actions</th></tr>
+        <tr><th>Ref</th><th>Name</th><th>PIN</th><th>Gender</th><th>Mobile</th><th>College</th><th>Branch</th><th>Weight</th><th>Events</th><th>Actions</th></tr>
       </thead>
       <tbody>
         <% if (!students.length) { %>
-          <tr><td colspan="9" class="hint">No student registrations yet.</td></tr>
+          <tr><td colspan="10" class="hint">No student registrations yet.</td></tr>
         <% } %>
         <% students.forEach(s => { %>
           <tr class="p-row" data-college="<%= s.institution_name %>">
@@ -37,7 +37,8 @@
             <td><%= s.mobile %></td>
             <td><%= s.institution_name %></td>
             <td><%= s.branch %></td>
-            <td><%= (s.selected_events || []).map(e => e.replace('|', ': ')).join(', ') %><%= s.body_weight_kg ? ' (' + s.body_weight_kg + ' kg)' : '' %></td>
+            <td><%= s.body_weight_kg ? s.body_weight_kg + ' kg' : '—' %></td>
+            <td><div class="cell-chips"><% (s.selected_events || []).forEach(e => { %><span class="cell-chip"><%= e.replace('|', ': ') %></span><% }) %></div></td>
             <td class="row-actions">
               <a class="btn sm" href="/register?edit=<%= s.reference %>">Edit</a>
               <form method="post" action="/participants/delete" class="del-form">
@@ -71,7 +72,7 @@
             <td><%= st.designation %></td>
             <td><%= st.mobile %></td>
             <td><%= st.institution_name %></td>
-            <td><%= (st.selected_events || []).join(', ') %></td>
+            <td><div class="cell-chips"><% (st.selected_events || []).forEach(e => { %><span class="cell-chip"><%= e %></span><% }) %></div></td>
             <td class="row-actions">
               <a class="btn sm" href="/staff-register?edit=<%= st.reference %>">Edit</a>
               <form method="post" action="/participants/delete" class="del-form">
@@ -92,7 +93,7 @@ const q = document.getElementById("searchParticipants"), cf = document.getElemen
 let selectedCollege = "";
 function drawCollegeFilter() {
   const term = cf.value.toLowerCase().trim();
-  const items = cols.filter(c => (c.name + " " + c.code).toLowerCase().includes(term)).slice(0, 12);
+  const items = cols.filter(c => (c.name + " " + c.code).toLowerCase().includes(term));
   cfOpts.replaceChildren();
   const allBtn = document.createElement("button");
   allBtn.type = "button"; allBtn.className = "search-option";
@@ -122,6 +123,9 @@ function filterRows() {
     const matchCol = !col || tr.dataset.college.toLowerCase().includes(col);
     tr.hidden = !(matchText && matchCol);
   });
+  const qs = selectedCollege ? "&college=" + encodeURIComponent(selectedCollege) : "";
+  document.getElementById("exportStudents").href = "/participants/export?type=students" + qs;
+  document.getElementById("exportStaff").href = "/participants/export?type=staff" + qs;
 }
 q.addEventListener("input", filterRows);
 document.querySelectorAll(".del-form").forEach(f => {

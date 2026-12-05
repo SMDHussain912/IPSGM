@@ -31,7 +31,8 @@ await client.query("BEGIN");
 await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[b.admissionNumber.trim().toLowerCase()]);
 const existing=await client.query("SELECT institution_name, COUNT(*)::int AS participation_count, BOOL_OR(stage=$2) AS already_registered_for_stage, MIN(previous_participations)::int AS declared_previous_participations FROM registrations WHERE LOWER(admission_number)=LOWER($1) GROUP BY institution_name",[b.admissionNumber.trim(),stage]);
 if(existing.rows.some(r=>r.institution_name.toLowerCase()!==b.institutionName.trim().toLowerCase())){await client.query("ROLLBACK");return reject("Not eligible: this admission number is already registered under a different institution. Institution details cannot be changed.");}
-if(existing.rows.some(r=>r.declared_previous_participations!==previous)){await client.query("ROLLBACK");return reject("Your declared previous IPSGM participation count differs from an earlier registration. Contact the organising team to correct your record.");}\nconst priorCount=existing.rows.reduce((n,r)=>n+r.participation_count,0);
+if(existing.rows.some(r=>r.declared_previous_participations!==previous)){await client.query("ROLLBACK");return reject("Your declared previous IPSGM participation count differs from an earlier registration. Contact the organising team to correct your record.");}
+const priorCount=existing.rows.reduce((n,r)=>n+r.participation_count,0);
 if(existing.rows.some(r=>r.already_registered_for_stage)){await client.query("ROLLBACK");return reject("This student already has a registration for this competition stage. Duplicate registration is not allowed.");}
 const totalParticipation=previous+priorCount+1;
 if(totalParticipation>participationLimit){await client.query("ROLLBACK");return reject("Not eligible: your participation limit for "+year.toLowerCase()+" year is "+participationLimit+". Your declared previous participations plus this registration would be "+totalParticipation+".");}

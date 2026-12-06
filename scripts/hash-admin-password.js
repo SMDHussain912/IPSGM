@@ -5,7 +5,7 @@ if (!process.stdin.isTTY || typeof process.stdin.setRawMode !== "function") {
   process.exit(1);
 }
 
-process.stdout.write("New admin password (minimum 12 characters): ");
+process.stdout.write("New admin password (12–72 bytes): ");
 process.stdin.setRawMode(true);
 process.stdin.resume();
 let password = "";
@@ -14,8 +14,8 @@ function finish() {
   process.stdin.setRawMode(false);
   process.stdin.pause();
   process.stdout.write("\n");
-  if (password.length < 12) {
-    console.error("Use at least 12 characters.");
+  if (password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+    console.error("Use at least 12 characters and no more than 72 UTF-8 bytes (bcrypt limit).");
     process.exitCode = 1;
     return;
   }

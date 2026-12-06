@@ -77,15 +77,10 @@ const athletics = {
 const games = {
   BOYS: [
     "Chess",
-    "Volleyball",
-    "Kabaddi",
     "Table Tennis (Singles)",
     "Table Tennis (Doubles)",
     "Badminton (Singles)",
     "Badminton (Doubles)",
-    "Ball Badminton",
-    "Kho-Kho",
-    "Cricket",
   ],
   GIRLS: [
     "Chess",

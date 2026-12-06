@@ -118,8 +118,6 @@ const staffGames = {
 // Events that require a team entry. Individual-only events stay in /register.
 const teamEvents = {
   BOYS: [
-    "4 x 100m Relay",
-    "4 x 400m Relay",
     "Volleyball",
     "Kabaddi",
     "Table Tennis (Doubles)",
@@ -129,7 +127,6 @@ const teamEvents = {
     "Cricket",
   ],
   GIRLS: [
-    "4 x 100m Relay",
     "Volleyball",
     "Kabaddi",
     "Table Tennis (Doubles)",
@@ -141,8 +138,6 @@ const teamEvents = {
 // Official IPSGM 2026-27 roster limits from the supplied guidelines (page 14).
 // Relay entry forms specify four participants per relay (pages 16-18).
 const teamRosterRules = {
-  "4 x 100m Relay": { playing: 4, substitutes: 0 },
-  "4 x 400m Relay": { playing: 4, substitutes: 0 },
   "Volleyball": { playing: 6, substitutes: 6 },
   "Kabaddi": { playing: 7, substitutes: 5 },
   "Ball Badminton": { playing: 5, substitutes: 5 },

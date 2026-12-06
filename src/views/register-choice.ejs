@@ -1,9 +1,9 @@
 <%- include("partials/head",{title:"Choose Registration | IPSGM"}) %>
-<section class="card registration-card"><p class="tag">IPSGM 2026–27</p><h1>Choose Registration</h1><p class="hint">Select a default college (optional) and the registration category that applies to you.</p>
+<section class="card registration-card"><p class="tag">IPSGM 2026–27</p><h1>Choose Registration</h1><p class="hint">Select your college / institution and the registration category that applies to you.</p>
 <div class="choice-college">
  <div class="search-select" id="defaultCollegeSelect">
-  <label for="defaultCollegeSearch">Default College / Institution</label>
-  <input id="defaultCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off">
+  <label for="defaultCollegeSearch">College / Institution *</label>
+  <input id="defaultCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required>
   <div class="search-options" id="defaultCollegeOptions" role="listbox"></div>
  </div>
 </div>
@@ -24,10 +24,26 @@
   } catch {}
   const picker = window.IPSGM_SEARCH_SELECT({
     input, list, options: cols,
-    onChoose: c => localStorage.setItem(KEY, JSON.stringify({ name: c.name, code: c.code, district: c.district || "" })),
-    onClear: () => { if (!input.value.trim()) localStorage.removeItem(KEY); }
+    onChoose: c => {
+      input.setCustomValidity("");
+      localStorage.setItem(KEY, JSON.stringify({ name: c.name, code: c.code, district: c.district || "" }));
+    },
+    onClear: () => {
+      input.setCustomValidity("");
+      localStorage.removeItem(KEY);
+    }
   });
-  document.querySelectorAll(".feature a.btn").forEach(a => a.addEventListener("click", () => picker.commitIfTyped()));
+  document.querySelectorAll('.feature a.btn, a.nav-pill[href="/participants"]').forEach(a => a.addEventListener("click", e => {
+    picker.commitIfTyped();
+    let hasCollege = false;
+    try { hasCollege = !!JSON.parse(localStorage.getItem(KEY) || "null")?.name; } catch {}
+    if (!hasCollege) {
+      e.preventDefault();
+      input.setCustomValidity("Please select your college/institution from the list.");
+      input.reportValidity();
+      input.focus();
+    }
+  }));
 })();
 </script>
 <%- include("partials/foot") %>

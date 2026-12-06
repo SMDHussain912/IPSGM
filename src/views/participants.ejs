@@ -18,16 +18,14 @@
     </div>
   </div>
 
-  <h2 class="section-heading">Students (<%= students.length %>)</h2>
+  <h2 class="section-heading">Students (<span id="studentsCount"><%= students.length %></span>)</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Students registrations">
     <table class="data-table">
       <thead>
         <tr><th scope="col">Ref</th><th scope="col">Name</th><th scope="col">PIN</th><th scope="col">Gender</th><th scope="col">Mobile</th><th scope="col">College</th><th scope="col">Branch</th><th scope="col">Weight</th><th scope="col">Events</th><th scope="col">Fee</th><th scope="col">Actions</th></tr>
       </thead>
       <tbody id="studentsBody">
-        <% if (!students.length) { %>
-          <tr><td colspan="11" class="hint">No student registrations yet.</td></tr>
-        <% } %>
+        <tr id="studentsEmptyRow" <%= students.length ? 'hidden' : '' %>><td colspan="11" class="hint">No student registrations found.</td></tr>
         <% let studentTotalFee = 0; %>
         <% students.forEach(s => { const sFee = Math.round((s.fee_amount_paise || 0) / 100); studentTotalFee += sFee; %>
           <tr class="p-row" data-list="students" data-college="<%= s.institution_name %>" data-fee="<%= sFee %>">
@@ -59,16 +57,14 @@
     <strong id="studentsTotalFee">₹<%= studentTotalFee.toLocaleString("en-IN") %></strong>
   </div>
 
-  <h2 class="section-heading">Faculty / Staff (<%= staff.length %>)</h2>
+  <h2 class="section-heading">Faculty / Staff (<span id="staffCount"><%= staff.length %></span>)</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Faculty and staff registrations">
     <table class="data-table">
       <thead>
         <tr><th scope="col">Ref</th><th scope="col">Name</th><th scope="col">CFMS ID</th><th scope="col">Gender</th><th scope="col">Designation</th><th scope="col">Mobile</th><th scope="col">College</th><th scope="col">Events</th><th scope="col">Fee</th><th scope="col">Actions</th></tr>
       </thead>
       <tbody id="staffBody">
-        <% if (!staff.length) { %>
-          <tr><td colspan="10" class="hint">No staff registrations yet.</td></tr>
-        <% } %>
+        <tr id="staffEmptyRow" <%= staff.length ? 'hidden' : '' %>><td colspan="10" class="hint">No staff registrations found.</td></tr>
         <% let staffTotalFee = 0; %>
         <%# shortcut: flat 500 per staff person ignores old per-event fee_amount_paise rows; read fee_amount_paise after DB backfill %>
         <% staff.forEach(st => { const stFee = 500; staffTotalFee += stFee; %>
@@ -104,31 +100,45 @@
 <script>
 const q = document.getElementById("searchParticipants"), cf = document.getElementById("collegeFilter"), cfOpts = document.getElementById("collegeFilterOptions"), cols = window.IPSGM_CATALOG?.colleges || [];
 let selectedCollege = "";
+let exactCollegeMatch = false;
 try {
   const def = JSON.parse(localStorage.getItem("ipsgm_default_college") || "null");
-  if (def?.name) { cf.value = def.name; selectedCollege = def.name; }
+  if (def?.name) {
+    cf.value = def.name;
+    selectedCollege = def.name;
+    exactCollegeMatch = true;
+    cf.readOnly = true;
+    cf.setAttribute("aria-readonly", "true");
+  }
 } catch {}
 window.IPSGM_SEARCH_SELECT({
   input: cf,
   list: cfOpts,
   options: cols,
   prependAll: true,
-  onChoose: c => { selectedCollege = c.isAll ? "" : c.name; filterRows(); },
-  onClear: () => { selectedCollege = cf.value.trim(); filterRows(); }
+  onChoose: c => { selectedCollege = c.isAll ? "" : c.name; exactCollegeMatch = !c.isAll; filterRows(); },
+  onClear: () => { selectedCollege = cf.value.trim(); exactCollegeMatch = false; filterRows(); }
 });
 function filterRows() {
-  const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();
+  const term = q.value.toLowerCase().trim(), col = selectedCollege.trim().toLowerCase();
   const totals = { students: 0, staff: 0 };
+  const counts = { students: 0, staff: 0 };
   document.querySelectorAll(".p-row").forEach(tr => {
     const matchText = !term || tr.textContent.toLowerCase().includes(term);
-    const matchCol = !col || tr.dataset.college.toLowerCase().includes(col);
+    const rowCol = (tr.dataset.college || "").trim().toLowerCase();
+    const matchCol = !col || (exactCollegeMatch ? rowCol === col : rowCol.includes(col));
     const visible = matchText && matchCol;
     tr.hidden = !visible;
     if (visible) {
       const list = tr.dataset.list;
+      counts[list] = (counts[list] || 0) + 1;
       totals[list] = (totals[list] || 0) + Number(tr.dataset.fee || 0);
     }
   });
+  document.getElementById("studentsCount").textContent = counts.students;
+  document.getElementById("staffCount").textContent = counts.staff;
+  document.getElementById("studentsEmptyRow").hidden = counts.students > 0;
+  document.getElementById("staffEmptyRow").hidden = counts.staff > 0;
   const scope = (selectedCollege || "All Colleges") + (term ? " · Filtered" : "");
   document.getElementById("studentsTotalLabel").textContent = `Total Student Fee (${scope})`;
   document.getElementById("studentsTotalFee").textContent = "₹" + totals.students.toLocaleString("en-IN");

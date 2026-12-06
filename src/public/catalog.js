@@ -77,6 +77,7 @@ window.IPSGM_SEARCH_SELECT = function ({ input, list, options, onChoose, onClear
   }
 
   function commitIfTyped() {
+    if (input.readOnly) return true;
     if (!chosen && input.value.trim() && filtered.length) {
       return pick(active >= 0 ? active : 0);
     }
@@ -84,15 +85,18 @@ window.IPSGM_SEARCH_SELECT = function ({ input, list, options, onChoose, onClear
   }
 
   input.addEventListener("focus", () => {
+    if (input.readOnly) return;
     chosen = false;
     render();
   });
   input.addEventListener("input", () => {
+    if (input.readOnly) return;
     chosen = false;
     if (onClear) onClear();
     render();
   });
   input.addEventListener("keydown", e => {
+    if (input.readOnly) return;
     const isOpen = list.classList.contains("open");
     if (e.key === "ArrowDown") {
       e.preventDefault();

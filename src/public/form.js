@@ -10,25 +10,31 @@ const collegeInput=document.querySelector("#collegeSearch"),collegeList=document
 const institution=document.querySelector("#institutionName"),collegeCode=document.querySelector("#collegeCode"),district=document.querySelector("#district"),branchName=document.querySelector("#branchName"),branchCode=document.querySelector("#branchCode");
 const collegePicker=searchableSelect({input:collegeInput,list:collegeList,options:catalog.colleges,onChoose:o=>{institution.value=o.name;collegeCode.value=o.code;district.value=o.district||"";},onClear:()=>{institution.value="";collegeCode.value="";}});
 const branchPicker=searchableSelect({input:branchInput,list:branchList,options:catalog.branches,onChoose:o=>{branchName.value=o.name;branchCode.value=o.code;},onClear:()=>{branchName.value="";branchCode.value="";}});
-function selectFromPin(){const match=pin.value.trim().toUpperCase().match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);if(!match)return;const college=catalog.colleges.find(o=>o.code===match[2]),branch=catalog.branches.find(o=>o.code===match[3]);if(college){collegeInput.value=college.name;institution.value=college.name;collegeCode.value=college.code;district.value=college.district||"";}if(branch){branchInput.value=branch.name;branchName.value=branch.name;branchCode.value=branch.code;}}
+function selectFromPin(){const match=pin.value.trim().toUpperCase().match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);if(!match)return;const college=catalog.colleges.find(o=>o.code===match[2]),branch=catalog.branches.find(o=>o.code===match[3]);if(college&&!collegeInput.readOnly){collegeInput.value=college.name;institution.value=college.name;collegeCode.value=college.code;district.value=college.district||"";}if(branch){branchInput.value=branch.name;branchName.value=branch.name;branchCode.value=branch.code;}}
 pin.addEventListener("input",selectFromPin);
 document.querySelector("form").addEventListener("submit",e=>{collegePicker.commitIfTyped();branchPicker.commitIfTyped();const selected=[...document.querySelectorAll('input[name="selectedEvents"]:checked')].map(x=>x.value),aSel=selected.filter(x=>x.startsWith("ATHLETICS|")),gCount=selected.filter(x=>x.startsWith("GAMES|")).length,aLimit=gender.value==="GIRLS"?2:3;if(!aSel.length&&!gCount){e.preventDefault();alert("Select at least 1 Athletics event or 1 Game.");athBox.querySelector("input")?.focus();return;}if(aSel.length>aLimit||gCount>2){e.preventDefault();alert(gender.value==="GIRLS"?"Girls may select up to 2 Athletics events and up to 2 Games.":"Boys may select up to 3 Athletics events and up to 2 Games.");athBox.querySelector("input")?.focus();return;}if(!institution.value||!collegeCode.value){e.preventDefault();alert("Choose your Polytechnic from the searchable dropdown list.");collegeInput.focus();return;}if(!branchName.value||!branchCode.value){e.preventDefault();alert("Choose your diploma branch from the searchable dropdown list.");branchInput.focus();return;}const m=pin.value.trim().toUpperCase().match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);if(!m||m[2]!==collegeCode.value||m[3]!==branchCode.value){e.preventDefault();alert("Your selected Polytechnic and branch must match the college and branch codes in your PIN number.");pin.focus();}});
 
 (() => {
   const form = document.querySelector("form[data-selected-events]");
   if (!form) return;
-  if (pin.value) selectFromPin();
-  if (!collegeInput.value && !institution.value) {
-    try {
-      const def = JSON.parse(localStorage.getItem("ipsgm_default_college") || "null");
-      if (def?.name) {
-        collegeInput.value = def.name;
-        institution.value = def.name;
-        collegeCode.value = def.code || "";
-        if (def.district && !district.value) district.value = def.district;
+  try {
+    const def = JSON.parse(localStorage.getItem("ipsgm_default_college") || "null");
+    if (def?.name) {
+      const matched = catalog.colleges.find(c => c.name === def.name) || def;
+      if (!collegeInput.value && !institution.value) {
+        collegeInput.value = matched.name;
+        institution.value = matched.name;
+        collegeCode.value = matched.code || "";
+        if (matched.district && !district.value) district.value = matched.district;
       }
-    } catch {}
-  }
+      if (institution.value === matched.name) {
+        if (!collegeCode.value && matched.code) collegeCode.value = matched.code;
+        collegeInput.readOnly = true;
+        collegeInput.setAttribute("aria-readonly", "true");
+      }
+    }
+  } catch {}
+  if (pin.value) selectFromPin();
   if (gender.value) {
     drawEvents();
     const saved = JSON.parse(form.dataset.selectedEvents || "[]");

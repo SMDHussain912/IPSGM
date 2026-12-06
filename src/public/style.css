@@ -35,7 +35,7 @@ button,input,select,textarea{font:inherit}
 @media(max-width:560px){
   header{padding:12px 15px}
   header a{font-size:21px}
-  header small{font-size:9px;letter-spacing:1.5px}
+  header small{font-size:11px;letter-spacing:1px}
   main{padding:12px 10px 32px}
   .hero{padding:36px 19px 26px;border-radius:15px}
   .hero:before{width:210px;height:210px;right:-120px;top:18px;box-shadow:0 0 0 18px #c7f36b0b,0 0 0 38px #c7f36b08}
@@ -102,7 +102,7 @@ button,input,select,textarea{font:inherit}
 body{background:radial-gradient(ellipse at 50% -10%,#dbeafe 0,transparent 55%),#f4f7fb;color:#0f172a}
 header{background:#ffffffeb;border-bottom:1px solid #e2e8f0}
 header a{color:#1d4ed8}
-header small{color:#0f172a}
+header small{color:#475569;font-size:12px;letter-spacing:1.5px;text-transform:uppercase}
 .hero{background:linear-gradient(125deg,#0f172a 0%,#1e3a8a 60%,#1d4ed8 100%);border-color:#1e40af;color:#fff;box-shadow:0 24px 60px #0f172a26}
 .hero:before{border-color:#f59e0b40;box-shadow:0 0 0 28px #f59e0b12,0 0 0 58px #f59e0b0a}
 .hero:after{background:#f59e0b;opacity:.22}
@@ -207,13 +207,14 @@ header,footer{background:#eef2f7eb}
 
 /* Clean editorial landing UI */
 .landing{display:flex;flex-direction:column;gap:36px;padding:18px 0 12px}
-.landing-hero{padding:clamp(24px,5vw,56px) 0 10px;border-bottom:1px solid #cbd5e1}
+.landing-hero{padding:clamp(24px,5vw,56px) 0 10px;border-bottom:1px solid #cbd5e1;text-align:center;display:flex;flex-direction:column;align-items:center}
 .landing-badge{display:inline-flex;align-items:center;gap:9px;font-size:12px;font-weight:700;letter-spacing:1.2px;color:#1e293b;background:#ffffff;border:1px solid #cbd5e1;padding:7px 14px;border-radius:999px;box-shadow:0 2px 8px #0f172a0a}
 .landing-badge .dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px #16a34a26}
-.landing-hero h1{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(48px,8vw,92px);line-height:.94;font-weight:900;letter-spacing:-1px;color:#0f172a;margin:22px 0 14px}
+.landing-badge sup{font-size:.72em;vertical-align:super;line-height:0}
+.landing-hero h1{font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(34px,6vw,74px);line-height:1.02;font-weight:900;letter-spacing:-.5px;color:#0f172a;margin:22px 0 14px}
 .landing-hero h1 span{color:#2563eb}
-.landing-sub{font-size:clamp(15px,2vw,18px);color:#475569;max-width:600px;margin:0 0 28px;line-height:1.6}
-.landing-cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:28px}
+.landing-sub{font-size:clamp(14px,1.8vw,18px);color:#475569;max-width:none;margin:0 auto 28px;line-height:1.6}
+.landing-cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:28px}
 .cta-primary,.cta-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:12px;font-size:15px;font-weight:700;text-decoration:none;transition:transform .15s,background .15s,border-color .15s}
 .cta-primary{background:#2563eb;color:#ffffff;box-shadow:0 10px 24px #2563eb33}
 .cta-primary:hover{background:#1d4ed8;transform:translateY(-2px)}
@@ -250,6 +251,7 @@ header,footer{background:#dce4efeb;border-color:#94a3b8}
 .search-options{background:#f1f5f9;border-color:#94a3b8}
 .search-option:hover,.search-option[aria-selected=true]{background:#dbeafe;color:#1d4ed8}
 .summary-form input[readonly],.event-chips{background:#eef2f7;border-color:#94a3b8}
+.grid input[readonly],.search-select>input[readonly]{background:#e2e8f0;color:#334155;cursor:not-allowed}
 .tick{background:#16a34a;color:#ffffff}
 
 /* Unbundle outer .card box into open Bento sections */

@@ -2,13 +2,12 @@
 <% const p = typeof prefill !== 'undefined' && prefill ? prefill : {}; %>
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27 · REGIONAL LEVEL</p>
-  <h1><%= p.reference ? "Edit Student Registration" : "Student Registration" %></h1>
+  <h1>Student Registration</h1>
   <p class="hint">Enter your Polytechnic PIN number. The first two digits identify your joining year and are used to check eligibility.</p>
   <% if (error) { %>
     <p class="error" role="alert"><%= error %></p>
   <% } %>
   <form method="post" action="/register" class="grid" data-selected-events="<%= JSON.stringify(p.selected_events || []) %>">
-    <input type="hidden" name="editReference" value="<%= p.reference || '' %>">
 
     <label>
       Student full name *

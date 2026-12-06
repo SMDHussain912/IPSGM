@@ -157,7 +157,7 @@
  colleges.forEach((college)=>{const option=document.createElement("option");option.value=college.name;collegeOptions.append(option);});
  function syncCollegeCode(){
   const selected=colleges.find((college)=>college.name.toLowerCase()===collegeInput.value.trim().toLowerCase());
-  collegeCodeInput.value=selected?selected.code:"";
+  collegeCodeInput.value=selected?selected.code:"OTHER";
   return selected;
  }
  collegeInput.addEventListener("input",syncCollegeCode);

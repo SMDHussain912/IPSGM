@@ -1,12 +1,12 @@
 <%- include("partials/head", { title: "Team Registration | IPSGM" }) %>
 <section class="card registration-card team-registration-page">
+  <% const p = prefill || {}; const savedMembers = p.members || []; const savedSubs = p.substitutes || []; %>
   <div class="team-hero">
     <div><p class="tag">IPSGM 2026–27 · TEAM ENTRY</p><h1><%= p.reference ? "Edit Team Registration" : "Team Registration" %></h1>
     <p class="hint">Build your college team with the exact roster required by the official event rules.</p></div>
     <div class="team-hero-mark" aria-hidden="true">TEAM<br>ENTRY</div>
   </div>
   <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
-  <% const p = prefill || {}; const savedMembers = p.members || []; const savedSubs = p.substitutes || []; %>
   <form method="post" action="/team-register" class="team-layout" id="teamForm">
     <input type="hidden" name="editReference" value="<%= p.reference || '' %>">
     <aside class="team-sidebar">

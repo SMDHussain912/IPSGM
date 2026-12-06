@@ -22,7 +22,7 @@ BEGIN
     count(*) FILTER (WHERE event LIKE 'ATHLETICS|%'),
     count(*) FILTER (WHERE event LIKE 'GAMES|%')
   INTO sports_count, games_count
-  FROM unnest(COALESCE(NEW.selected_events, ARRAY[]::TEXT[])) AS event;
+  FROM unnest(COALESCE(NEW.selected_events, ARRAY[]::TEXT[])) AS selected(event);
 
   SELECT count(*)
   INTO team_games_count
@@ -33,7 +33,7 @@ BEGIN
       FROM jsonb_array_elements(
         COALESCE(t.playing_members, '[]'::jsonb) ||
         COALESCE(t.substitutes, '[]'::jsonb)
-      ) AS member
+      ) AS roster(member)
       WHERE upper(regexp_replace(COALESCE(member->>'pin_no', ''), '[^A-Za-z0-9]', '', 'g')) = normalized_pin
     );
 
@@ -71,7 +71,7 @@ BEGIN
     FROM jsonb_array_elements(
       COALESCE(NEW.playing_members, '[]'::jsonb) ||
       COALESCE(NEW.substitutes, '[]'::jsonb)
-    ) AS roster_member
+    ) AS roster(roster_member)
     WHERE COALESCE(roster_member->>'pin_no', '') <> ''
     ORDER BY 1
   LOOP
@@ -83,7 +83,7 @@ BEGIN
     FROM jsonb_array_elements(
       COALESCE(NEW.playing_members, '[]'::jsonb) ||
       COALESCE(NEW.substitutes, '[]'::jsonb)
-    ) AS roster_member
+    ) AS roster(roster_member)
   LOOP
     normalized_pin := upper(regexp_replace(COALESCE(member->>'pin_no', ''), '[^A-Za-z0-9]', '', 'g'));
 
@@ -104,7 +104,7 @@ BEGIN
         FROM jsonb_array_elements(
           COALESCE(t.playing_members, '[]'::jsonb) ||
           COALESCE(t.substitutes, '[]'::jsonb)
-        ) AS existing_member
+        ) AS existing_roster(existing_member)
         WHERE upper(regexp_replace(COALESCE(existing_member->>'pin_no', ''), '[^A-Za-z0-9]', '', 'g')) = normalized_pin
       );
 

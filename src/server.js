@@ -161,7 +161,7 @@ app.get("/college-viewer", async (req, res, next) => {
       if (error) throw error;
 
       students = (data || []).map((student) => {
-        const digits = String(student.mobile || "").replace(/\\D/g, "");
+        const digits = String(student.mobile || "").replace(/\D/g, "");
         return {
           full_name: student.full_name,
           pin_no: student.pin_no,

@@ -155,25 +155,17 @@ const athletics = {
 const games = {
   BOYS: [
     "Chess",
-    "Volleyball",
-    "Kabaddi",
     "Table Tennis (Singles)",
     "Table Tennis (Doubles)",
     "Badminton (Singles)",
     "Badminton (Doubles)",
-    "Ball Badminton",
-    "Kho-Kho",
-    "Cricket",
   ],
   GIRLS: [
     "Chess",
-    "Volleyball",
-    "Kabaddi",
     "Table Tennis (Singles)",
     "Table Tennis (Doubles)",
     "Badminton (Singles)",
     "Badminton (Doubles)",
-    "Kho-Kho",
   ],
 };
 
@@ -232,6 +224,15 @@ const teamRosterRules = {
   "Table Tennis (Doubles)": { playing: 2, substitutes: 0 },
   "Badminton (Doubles)": { playing: 2, substitutes: 0 },
 };
+
+// Student event limits are shared across individual and team registrations.
+const normalizePin = (value) => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function getTeamEntriesForPin(pin) {
+  const { data, error } = await supabase.from("team_registrations").select("reference, gender, event_name, playing_members, substitutes").eq("participation_type", "TEAM");
+  if (error) throw error;
+  const key = normalizePin(pin);
+  return (data || []).filter((team) => [...(team.playing_members || []), ...(team.substitutes || [])].some((member) => normalizePin(member.pin_no) === key));
+}
 
 const pinBranchAliases = {
   CIV: ["C"],
@@ -663,7 +664,18 @@ app.get("/", (req, res) =>
   res.render("home", { college: "Andhra Polytechnic, Kakinada" })
 );
 app.get("/terms", (req, res) => res.render("terms"));
-app.get("/register-choice", (req, res) => res.render("register-choice"));
+app.get("/register-choice", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "college" });
+});
+app.get("/register-choice/type", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "type" });
+});
+app.get("/register-choice/category", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "category" });
+});
 
 app.get("/register", requireAdminForEdit, async (req, res, next) => {
   try {
@@ -784,6 +796,23 @@ app.post("/team-register", async (req, res, next) => {
       }
       seenPins.add(member.pin_no);
     }
+    // Count individual selections and team memberships together for every student.
+    if (!isStaffTeam) {
+      const { data: individualRows, error: individualError } = await supabase.from("registrations").select("pin_no, gender, selected_events");
+      if (individualError) throw individualError;
+      const { data: existingTeams, error: teamsError } = await supabase.from("team_registrations").select("reference, gender, event_name, playing_members, substitutes").eq("participation_type", "TEAM");
+      if (teamsError) throw teamsError;
+      for (const member of [...members, ...substitutes]) {
+        const key = normalizePin(member.pin_no);
+        const individual = (individualRows || []).find((row) => normalizePin(row.pin_no) === key);
+        const memberships = (existingTeams || []).filter((team) => [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
+        const sportsCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("ATHLETICS|")).length;
+        const gamesCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("GAMES|")).length + memberships.length;
+        const sportsLimit = gender === "GIRLS" ? 2 : 3;
+        if (sportsCount > sportsLimit || gamesCount + 1 > 2) return reject(member.full_name + " (" + member.pin_no + ") has reached the event limit. Combined individual + team limit: " + sportsLimit + " sports and 2 games.");
+      }
+    }
+
     if ((!isStaffTeam && b.regularStudent !== "on") || (isStaffTeam && b.staffEligibility !== "on") || b.termsAccepted !== "on") {
       return reject(isStaffTeam ? "Confirm that all listed members are eligible Department of Higher Education staff and accept the registration conditions." : "Confirm that all listed members are bonafide regular students and accept the registration conditions.");
     }
@@ -1105,6 +1134,9 @@ app.post("/register", requireAdminForEditPost, requireSameOrigin, async (req, re
           : "Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games)."
       );
     }
+    // Team-game entries also consume the participant's shared Games allowance.
+    const teamEntries = await getTeamEntriesForPin(pin);
+    if (gamesCount + teamEntries.length > 2) return reject("Your individual and team registrations together may include at most 2 Games. You already have " + teamEntries.length + " team game(s) registered.");
     if (b.termsAccepted !== "on") {
       return reject("Accept the terms and conditions to continue.");
     }

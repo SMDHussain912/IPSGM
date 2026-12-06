@@ -11,12 +11,8 @@
     <aside class="team-sidebar">
       <div class="team-panel">
         <p class="step-kicker">STEP 01</p><h2>Entry details</h2>
-        <label>Registration category *
-          <select name="participationType" id="participationType" required>
-            <option value="TEAM" <%= p.participation_type !== 'STAFF_TEAM' ? 'selected' : '' %>>Student Team</option>
-            <option value="STAFF_TEAM" <%= p.participation_type === 'STAFF_TEAM' ? 'selected' : '' %>>Staff Team</option>
-          </select>
-        </label>
+        <input type="hidden" name="participationType" id="participationType" value="<%= p.participation_type === 'STAFF_TEAM' ? 'STAFF_TEAM' : 'TEAM' %>">
+        <div class="team-category-note"><span>SELECTED CATEGORY</span><strong><%= p.participation_type === 'STAFF_TEAM' ? 'Staff Team' : 'Student Team' %></strong></div>
         <label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>" placeholder="Enter team name"></label>
         <label>Gender / Category *
           <select name="gender" id="teamGender" required><option value="">Select category</option>
@@ -51,7 +47,11 @@
         <label class="agree student-confirm"><input type="checkbox" name="regularStudent" required>I confirm all listed players and substitutes are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
         <label class="agree staff-confirm"><input type="checkbox" name="staffEligibility" required>I confirm all listed members are eligible Department of Higher Education staff.</label>
         <label class="agree"><input type="checkbox" name="termsAccepted" required>I confirm the information is correct and accept the IPSGM registration conditions.</label>
+        <button class="btn preview-team-btn" type="button" id="previewTeamBtn">Preview Team Registration</button>
         <button class="btn submit-team-btn" type="submit">Submit Team Registration <span aria-hidden="true">→</span></button>
+        <div class="team-preview-backdrop" id="teamPreview" hidden role="dialog" aria-modal="true" aria-labelledby="teamPreviewTitle">
+          <section class="team-preview-card"><div class="team-preview-head"><div><p class="step-kicker">REGISTRATION REVIEW</p><h2 id="teamPreviewTitle">Team registration preview</h2></div><button type="button" class="preview-close" id="closeTeamPreview" aria-label="Close preview">×</button></div><div id="teamPreviewContent"></div><button type="button" class="btn" id="editTeamDetails">Back to edit</button></section>
+        </div>
       </div>
     </div>
   </form>
@@ -69,6 +69,24 @@
  const savedSubs=<%- JSON.stringify(savedSubs) %>;
  const type=document.getElementById("participationType"),gender=document.getElementById("teamGender"),eventSelect=document.getElementById("teamEvent");
  const summary=document.getElementById("rosterSummary"),membersRoot=document.getElementById("teamMembers"),subsRoot=document.getElementById("teamSubstitutes");
+ const previewBtn=document.getElementById("previewTeamBtn"),previewLayer=document.getElementById("teamPreview"),previewContent=document.getElementById("teamPreviewContent");
+ function previewValue(name){return document.querySelector('[name="'+name+'"]')?.value?.trim()||"—";}
+ function addPreviewSection(title,items){const section=document.createElement("section");section.className="preview-section";const h=document.createElement("h3");h.textContent=title;section.append(h);const ul=document.createElement("ul");items.forEach((item)=>{const li=document.createElement("li");li.textContent=item;ul.append(li);});section.append(ul);previewContent.append(section);}
+ function showTeamPreview(){
+  const rule=catalog().rules[eventSelect.value];
+  if(!previewValue("teamName")||!gender.value||!eventSelect.value||!previewValue("institutionName")||!previewValue("district")||!rule){alert("Complete the team name, category, event and institution details first.");return;}
+  const missing=[...document.querySelectorAll("#teamMembers input[required],#teamSubstitutes input[required]")].some((input)=>!input.value.trim());
+  if(missing){alert("Complete all playing roster and substitute fields before previewing.");return;}
+  previewContent.replaceChildren();
+  addPreviewSection("Team details",["Team: "+previewValue("teamName"),"Category: "+(staffMode()?"Staff":"Student"),"Gender: "+gender.options[gender.selectedIndex].text,"Event: "+eventSelect.value,"Institution: "+previewValue("institutionName"),"District: "+previewValue("district")]);
+  const collect=(root,title)=>{const people=[...root.querySelectorAll("fieldset")].map((field)=>{const values=[...field.querySelectorAll("input")].map((input)=>input.value.trim());return field.querySelector("legend").textContent+": "+values.join(" · ");});addPreviewSection(title,people.length?people:["None"]);};
+  collect(membersRoot,"Playing roster");collect(subsRoot,"Substitutes");
+  previewLayer.hidden=false;document.body.classList.add("team-preview-open");document.getElementById("closeTeamPreview").focus();
+ }
+ function closeTeamPreview(){previewLayer.hidden=true;document.body.classList.remove("team-preview-open");previewBtn.focus();}
+ previewBtn.addEventListener("click",showTeamPreview);document.getElementById("closeTeamPreview").addEventListener("click",closeTeamPreview);document.getElementById("editTeamDetails").addEventListener("click",closeTeamPreview);
+ previewLayer.addEventListener("click",(event)=>{if(event.target===previewLayer)closeTeamPreview();});
+ document.addEventListener("keydown",(event)=>{if(event.key==="Escape"&&!previewLayer.hidden)closeTeamPreview();});
  const staffMode=()=>type.value==="STAFF_TEAM";
  function catalog(){return staffMode()?{events:staffEvents,rules:staffRules}:{events:studentEvents,rules:studentRules};}
  function setGenderOptions(){
@@ -129,34 +147,42 @@
  eventSelect.addEventListener("change",refreshRoster);
  if(savedType)type.value=savedType;
  refreshType();
- try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
+ try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name){const collegeInput=document.getElementById("teamCollege");if(!collegeInput.value)collegeInput.value=c.name;collegeInput.readOnly=true;collegeInput.setAttribute("aria-readonly","true");collegeInput.title="College was selected on the registration page and cannot be changed here.";const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
 })();
 </script>
 <style>
 .team-registration-page{max-width:1120px!important;padding:clamp(18px,3vw,34px)!important}
-.team-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:4px 0 24px;border-bottom:1px solid var(--line,#28354a);margin-bottom:24px}
-.team-hero h1{font-size:clamp(34px,5vw,54px);margin:8px 0}
-.team-hero-mark{font:900 28px/0.9 'Barlow Condensed',sans-serif;color:#c7f36b;text-align:right;letter-spacing:2px;opacity:.85}
+.team-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:4px 0 24px;border-bottom:1px solid #cbd5e1;margin-bottom:24px}
+.team-hero h1{font-size:clamp(34px,5vw,54px);margin:8px 0;color:#0f172a}
+.team-hero-mark{font:900 28px/.9 'Barlow Condensed',sans-serif;color:#2563eb;text-align:right;letter-spacing:2px;opacity:.85}
 .team-layout{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.5fr);gap:22px;align-items:start}
 .team-sidebar,.team-main{display:grid;gap:18px;min-width:0}
-.team-panel{background:#101b2b;border:1px solid #2a3b53;border-radius:16px;padding:20px;min-width:0}
-.team-panel h2{font:800 23px 'Barlow Condensed',sans-serif;margin:0 0 16px;color:#f7f8f4}
-.step-kicker{font-size:10px;font-weight:900;letter-spacing:2px;color:#c7f36b;margin:0 0 8px}
-.team-panel>label,.team-panel label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#dce5f1;margin:12px 0}
-.team-panel input:not([type=checkbox]),.team-panel select{width:100%;min-width:0;min-height:44px;border:1px solid #42536c;border-radius:9px;background:#0a1422;color:#f7f8f4;padding:10px 12px;font:500 14px 'DM Sans',sans-serif}
-.team-panel input:focus,.team-panel select:focus{outline:2px solid #c7f36b;border-color:transparent}
-.roster-summary{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid #4b6238;background:#c7f36b12;border-radius:12px;color:#eaf5d8;font-size:13px;line-height:1.5;margin-top:14px}
-.roster-summary p{margin:0}.summary-icon{font-size:22px;color:#c7f36b}
-.team-help{border-left:3px solid #ff6b35;padding:8px 14px;color:#a4afbf;font-size:12px;line-height:1.6}.team-help strong{color:#f7f8f4}
-.roster-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.roster-heading h2{margin-bottom:4px}.roster-heading .hint{margin:0}
-.roster-count{white-space:nowrap;padding:7px 10px;border-radius:999px;background:#c7f36b18;color:#c7f36b;font-size:11px;font-weight:800}
+.team-panel{background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:20px;min-width:0;box-shadow:0 8px 24px #0f172a0a}
+.team-panel h2{font:800 23px 'Barlow Condensed',sans-serif;margin:0 0 16px;color:#0f172a}
+.step-kicker{font-size:10px;font-weight:900;letter-spacing:2px;color:#1d4ed8;margin:0 0 8px}
+.team-panel>label,.team-panel label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#334155;margin:12px 0}
+.team-panel input:not([type=checkbox]),.team-panel select{width:100%;min-width:0;min-height:44px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#0f172a;padding:10px 12px;font:500 14px 'DM Sans',sans-serif}
+.team-panel input:focus,.team-panel select:focus{outline:2px solid #2563eb;border-color:transparent}
+.team-category-note{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px 14px;border:1px solid #93c5fd;background:#dbeafe;border-radius:10px;color:#1e3a8a}
+.team-category-note span{font-size:10px;font-weight:800;letter-spacing:1.2px}.team-category-note strong{font-size:13px}
+.roster-summary{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid #93c5fd;background:#eff6ff;border-radius:12px;color:#1e3a8a;font-size:13px;line-height:1.5;margin-top:14px}
+.roster-summary p{margin:0}.summary-icon{font-size:22px;color:#2563eb}
+.team-help{border-left:3px solid #f59e0b;padding:8px 14px;color:#475569;font-size:12px;line-height:1.6}.team-help strong{color:#0f172a}
+.roster-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.roster-heading h2{margin-bottom:4px}.roster-heading .hint{margin:0;color:#64748b}
+.roster-count{white-space:nowrap;padding:7px 10px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:800}
 .roster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.team-member{border:1px solid #31435c;border-radius:12px;padding:12px;min-width:0;margin:0;background:#0b1524}
-.team-member legend{padding:0 7px;color:#c7f36b;font-size:12px;font-weight:800}
+.team-member{border:1px solid #cbd5e1;border-radius:12px;padding:12px;min-width:0;margin:0;background:#fff}
+.team-member legend{padding:0 7px;color:#1d4ed8;font-size:12px;font-weight:800}
 .team-member label{font-size:11px!important;margin:6px 0!important}
 .team-member input{font-size:13px!important}
 .confirmation-panel .agree{display:flex;grid-template-columns:none;align-items:flex-start;gap:10px;line-height:1.5;font-weight:500}
-.confirmation-panel .agree input{margin-top:3px;accent-color:#c7f36b}
+.confirmation-panel .agree input{margin-top:3px;accent-color:#2563eb}
+.preview-team-btn{width:100%;margin-top:18px;min-height:48px;background:#fff!important;color:#1d4ed8!important;border:1px solid #93c5fd!important}
+.team-preview-backdrop{position:fixed;inset:0;z-index:1000;background:#0f172acc;display:grid;place-items:center;padding:16px;overflow:auto}
+.team-preview-backdrop[hidden]{display:none!important}.team-preview-card{width:min(720px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:22px;color:#0f172a;box-shadow:0 24px 80px #0005}
+.team-preview-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.team-preview-head h2{margin:0 0 16px}.preview-close{border:0;background:#e2e8f0;border-radius:50%;width:36px;height:36px;font-size:24px;color:#0f172a;cursor:pointer}
+.preview-section{border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:12px 0}.preview-section h3{font-size:15px;margin:0 0 8px;color:#1d4ed8}.preview-section ul{margin:0;padding-left:20px;line-height:1.7;font-size:13px;overflow-wrap:anywhere}
+body.team-preview-open{overflow:hidden}
 .submit-team-btn{width:100%;margin-top:18px;min-height:52px}
 @media(max-width:850px){.team-layout{grid-template-columns:1fr}.team-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.team-help{grid-column:1/-1}}
 @media(max-width:560px){.team-registration-page{padding:16px!important}.team-hero-mark{display:none}.team-sidebar,.roster-grid{grid-template-columns:1fr}.team-panel{padding:15px}.roster-heading{align-items:flex-start;flex-direction:column}.roster-count{align-self:flex-start}}

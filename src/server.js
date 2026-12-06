@@ -1,7 +1,6 @@
 require("dotenv").config();
 
 const express = require("express");
-const bcrypt = require("bcryptjs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const helmet = require("helmet");

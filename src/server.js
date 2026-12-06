@@ -445,6 +445,7 @@ app.post("/team-register", async (req, res, next) => {
           event_name: eventName,
           gender,
           institution_name: b.institutionName || "",
+          college_code: b.collegeCode || "",
           district: b.district || "",
           members,
           substitutes,
@@ -455,8 +456,8 @@ app.post("/team-register", async (req, res, next) => {
     if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
       return reject("Enter the team name, choose a gender and select a valid team event.");
     }
-    if (!b.institutionName?.trim() || !b.district?.trim()) {
-      return reject("Enter the college/institution and district.");
+    if (!b.institutionName?.trim() || !b.collegeCode?.trim() || !b.district?.trim()) {
+      return reject("Select a college from the searchable list and enter the district.");
     }
     const rosterRule = rosterCatalog[eventName];
     if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
@@ -469,7 +470,7 @@ app.post("/team-register", async (req, res, next) => {
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
       if (isStaffTeam) {
-        if (!/^\\d{8}$/.test(member.cfms_id) || !member.designation) {
+        if (!/^\d{8}$/.test(member.cfms_id) || !member.designation) {
           return reject("Staff member " + (i + 1) + ": enter an 8-digit CFMS ID and designation.");
         }
         if (seenPins.has(member.cfms_id)) {
@@ -478,10 +479,14 @@ app.post("/team-register", async (req, res, next) => {
         seenPins.add(member.cfms_id);
         continue;
       }
-      const pinMatch = member.pin_no.match(/^(\\d{2})(\\d{3})-?([A-Z]{1,3})-?(\\d{3})$/);
+      const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
       if (!pinMatch) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
+      if (b.collegeCode !== "OTHER" && pinMatch[2] !== b.collegeCode) {
+        return reject("Member " + (i + 1) + ": the PIN number does not match the selected college.");
+      }
+      member.pin_no = pinMatch[1] + pinMatch[2] + "-" + pinMatch[3] + "-" + pinMatch[4];
       const joiningYear = 2000 + Number(pinMatch[1]);
       if (competitionYear - joiningYear < 0 || competitionYear - joiningYear > 2) {
         return reject("Member " + (i + 1) + ": only students in their first three academic years are eligible.");

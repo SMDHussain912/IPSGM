@@ -90,10 +90,8 @@
     button.addEventListener("click", () => {
       category=button.dataset.category;
       document.querySelectorAll("[data-category]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
-      hint.textContent=participation==="team" && category==="staff"
-        ? "Team Staff registration is not available yet."
-        : "Your selection is ready.";
-      proceed.disabled=!(participation==="individual" || (participation==="team" && category==="student"));
+      hint.textContent="Your selection is ready.";
+      proceed.disabled=false;
     });
   });
 
@@ -107,7 +105,7 @@
     }
     if(participation==="individual" && category==="student") location.href="/register";
     else if(participation==="individual" && category==="staff") location.href="/staff-register";
-    else if(participation==="team" && category==="student") location.href="/team-register";
+    else if(participation==="team" && (category==="student" || category==="staff")) location.href="/team-register" + (category==="staff" ? "?type=staff" : "");
   });
 })();
 </script>

@@ -394,7 +394,7 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
     const { data: updated, error } = await supabase.from("college_accounts")
       .update({ username, password_hash: "scrypt$" + salt + "$" + hash, must_change_credentials: false, session_version: req.collegeAccount.session_version + 1, credentials_changed_at: new Date().toISOString() })
       .eq("id", req.collegeAccount.id).eq("must_change_credentials", true)
-      .select("id, username, institution_name, must_change_credentials, is_active, session_version").maybeSingle();
+      .select("id, college_id, username, institution_name, must_change_credentials, is_active, session_version").maybeSingle();
     if (error) {
       if (error.code === "23505") return res.status(409).render("college-setup", { error: "That username is already in use. Choose another.", currentUsername: req.collegeAccount.username });
       throw error;

@@ -876,7 +876,10 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       substitutes: substituteMembers,
       captain,
     });
-    if (error) throw error;
+    if (error) {
+      if (error.code === "P0001") return reject(error.message);
+      throw error;
+    }
 
     res.render("success", {
       registration: {
@@ -1218,6 +1221,7 @@ app.post("/register", requireAdmin, requireSameOrigin, async (req, res, next) =>
       : await supabase.from("registrations").insert({ reference, ...payload });
 
     if (insertError) {
+      if (insertError.code === "P0001") return reject(insertError.message);
       if (
         insertError.code === "23505" &&
         (insertError.message?.includes("registrations_pin_unique") ||

@@ -369,7 +369,7 @@ app.post("/registration/login", registrationLoginLimiter, requireSameOrigin, asy
   try {
     const returnTo = safeRegistrationReturnTo(req.body.returnTo) || "/register-choice";
     if (!registrationSessionSecret || registrationSessionSecret.length < 32 ||
-        !registrationUsername || !/^\\$2[aby]\\$12\\$[./A-Za-z0-9]{53}$/.test(registrationPasswordHash)) {
+        !registrationUsername || !/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/.test(registrationPasswordHash)) {
       return res.status(503).render("registration-login", {
         error: "Registration login is not configured on the server.", returnTo
       });

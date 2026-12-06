@@ -174,6 +174,62 @@ const csvCell = (v) => {
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
+app.get("/college-viewer", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const requestedCollege = String(req.query.college || "").trim().slice(0, 180);
+    const { data: collegeRows, error: collegeError } = await supabase
+      .from("registrations")
+      .select("institution_name")
+      .not("institution_name", "is", null)
+      .order("institution_name", { ascending: true })
+      .limit(2000);
+    if (collegeError) throw collegeError;
+
+    const colleges = [...new Set((collegeRows || [])
+      .map((row) => String(row.institution_name || "").trim())
+      .filter(Boolean))];
+    const college = colleges.find((name) => name === requestedCollege) || "";
+    let students = [];
+
+    if (college) {
+      const { data, error } = await supabase
+        .from("registrations")
+        .select("full_name, pin_no, gender, branch, selected_events, mobile")
+        .eq("institution_name", college)
+        .order("full_name", { ascending: true })
+        .limit(500);
+      if (error) throw error;
+
+      students = (data || []).map((student) => {
+        const digits = String(student.mobile || "").replace(/\D/g, "");
+        return {
+          full_name: student.full_name,
+          pin_no: student.pin_no,
+          gender: student.gender,
+          branch: student.branch,
+          selected_events: student.selected_events || [],
+          mobile_last4: digits.length >= 4 ? digits.slice(-4) : "",
+        };
+      });
+    }
+
+    res.render("college-viewer", {
+      colleges,
+      selectedCollege: college,
+      students,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// This read-only version intentionally disables the unrestricted admin participants
+// page, its exports, and its mutation endpoint.
+app.use(["/participants", "/participants/delete", "/participants/export", "/staff-register", "/team-register"], (req, res) =>
+  res.status(404).send("Not found")
+);
+
 app.get("/participants", async (req, res, next) => {
   try {
     const [
@@ -379,18 +435,7 @@ app.get("/register-choice/category", (req, res) => {
 app.get("/register", async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
-    let prefill = null;
-    if (req.query.edit) {
-      const { data, error } = await supabase
-        .from("registrations")
-        .select("*")
-        .eq("reference", String(req.query.edit))
-        .maybeSingle();
-      if (error) throw error;
-      prefill = data
-        ? { ...data, body_weight_kg: req.query.w || data.body_weight_kg || "" }
-        : null;
-    }
+    const prefill = null;
     res.render("register", {
       error: null,
       athletics,
@@ -586,7 +631,7 @@ app.post("/staff-register", async (req, res, next) => {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
     const gender = b.gender;
-    const editRef = (b.editReference || "").trim();
+    const editRef = ""; // Registration Viewer branch is insert-only; edits are disabled server-side.
     const reject = (reason) =>
       res
         .status(400)

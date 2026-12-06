@@ -108,7 +108,7 @@
             <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
             <td><%= t.captain?.full_name || '—' %></td>
             <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= t.participation_type === 'STAFF_TEAM' ? m.cfms_id : m.pin_no %></span><% }) %></div><% if ((t.substitutes || []).length) { %><small class="hint"><%= t.substitutes.length %> substitute(s)</small><% } %></td>
-            <td class="row-actions"><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
+            <td class="row-actions"><a class="btn sm" href="/team-register?edit=<%= encodeURIComponent(t.reference) %>">Edit</a><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
           </tr>
         <% }) %>
       </tbody>

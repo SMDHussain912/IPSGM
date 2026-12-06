@@ -158,14 +158,23 @@ app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
 app.get("/participants", async (req, res, next) => {
   try {
-    const [{ data: students, error: e1 }, { data: staff, error: e2 }] =
-      await Promise.all([
-        supabase.from("registrations").select("*").order("id", { ascending: false }),
-        supabase.from("staff_registrations").select("*").order("id", { ascending: false }),
-      ]);
+    const [
+      { data: students, error: e1 },
+      { data: staff, error: e2 },
+      { data: teams, error: e3 },
+    ] = await Promise.all([
+      supabase.from("registrations").select("*").order("id", { ascending: false }),
+      supabase.from("staff_registrations").select("*").order("id", { ascending: false }),
+      supabase.from("team_registrations").select("*").order("id", { ascending: false }),
+    ]);
     if (e1) throw e1;
     if (e2) throw e2;
-    res.render("participants", { students: students || [], staff: staff || [] });
+    if (e3) throw e3;
+    res.render("participants", {
+      students: students || [],
+      staff: staff || [],
+      teams: teams || [],
+    });
   } catch (err) {
     next(err);
   }
@@ -174,7 +183,7 @@ app.get("/participants", async (req, res, next) => {
 app.post("/participants/delete", async (req, res, next) => {
   try {
     const { type, reference } = req.body;
-    const table = type === "staff" ? "staff_registrations" : "registrations";
+    const table = type === "team" ? "team_registrations" : type === "staff" ? "staff_registrations" : "registrations";
     if (reference) {
       const { error } = await supabase
         .from(table)
@@ -409,7 +418,7 @@ app.post("/team-register", async (req, res, next) => {
       if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
-      if (!/^(\\d{2})(\\d{3})-?([A-Z]{1,3})-?(\\d{3})$/.test(member.pin_no)) {
+      if (!/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/.test(member.pin_no)) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
       if (seenPins.has(member.pin_no)) {

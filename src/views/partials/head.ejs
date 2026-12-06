@@ -29,7 +29,7 @@
           try { hasCollege = !!JSON.parse(sessionStorage.getItem("ipsgm_default_college") || "null")?.name; } catch {}
           if (!hasCollege) {
             e.preventDefault();
-            location.href = "/register-choice?next=participants";s
+            location.href = "/register-choice?next=participants";
           }
         });
         </script>

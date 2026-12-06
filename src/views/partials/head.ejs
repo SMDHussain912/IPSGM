@@ -19,8 +19,11 @@
                 <% if (typeof hideHome === 'undefined' || !hideHome) { %>
                     <a class="nav-pill" href="/">Home</a>
                 <% } %>
-                <% if (typeof hideParticipants === 'undefined' || !hideParticipants) { %>
+                <% if (isAdmin && (typeof hideParticipants === 'undefined' || !hideParticipants)) { %>
                     <a class="nav-pill" href="/participants">Participants</a>
+                    <form method="post" action="/admin/logout" style="display:inline"><button class="nav-pill" type="submit">Logout</button></form>
+                <% } else if (!isAdmin) { %>
+                    <a class="nav-pill" href="/admin/login">Admin Login</a>
                 <% } %>
             </div>
         </header>

@@ -456,7 +456,17 @@ app.post("/team-register", async (req, res, next) => {
       if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
-      const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
+      if (isStaffTeam) {
+        if (!/^\\d{8}$/.test(member.cfms_id) || !member.designation) {
+          return reject("Staff member " + (i + 1) + ": enter an 8-digit CFMS ID and designation.");
+        }
+        if (seenPins.has(member.cfms_id)) {
+          return reject("A CFMS ID cannot appear more than once in the same staff team.");
+        }
+        seenPins.add(member.cfms_id);
+        continue;
+      }
+      const pinMatch = member.pin_no.match(/^(\\d{2})(\\d{3})-?([A-Z]{1,3})-?(\\d{3})$/);
       if (!pinMatch) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
@@ -513,8 +523,8 @@ app.post("/team-register", async (req, res, next) => {
           ["Gender", gender],
           ["College / Institution", b.institutionName.trim()],
           ["District", b.district.trim()],
-          ["Playing Players", members.map((m) => m.full_name + " (" + m.pin_no + ")")],
-          ["Substitutes", substitutes.map((m) => m.full_name + " (" + m.pin_no + ")")],
+          ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
+          ["Substitutes", substitutes.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
         ],
       },
     });

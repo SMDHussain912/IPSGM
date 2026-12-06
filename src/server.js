@@ -111,7 +111,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
  const {error:insertError}=editRef
   ?await supabase.from("staff_registrations").update(payload).eq("reference",editRef)
   :await supabase.from("staff_registrations").insert({reference,...payload});
- if(insertError){if(insertError.code==="23505"&&insertError.message?.includes("staff_registrations_cfms_id"))return reject("This CFMS ID has already been registered.");throw insertError;}
+ if(insertError){if(insertError.code==="23505"&&insertError.message?.includes("staff_registrations_cfms_id_key"))return reject("This CFMS ID has already been registered.");throw insertError;}
  res.render("success",{registration:{reference,stage:"STAFF",feeAmountPaise:fee,status:editRef?"Updated & Submitted":"Eligible & Submitted",details:[["CFMS ID",b.cfmsId],["Full Name",b.fullName.trim()],["Gender",gender],["Designation",b.designation.trim()],["Mobile",b.mobile],["College / Institution",b.institutionName.trim()],["District",b.district.trim()],["Selected Events",events]]}});
  }catch(err){next(err)}
 });

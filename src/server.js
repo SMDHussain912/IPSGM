@@ -7,6 +7,7 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const morgan = require("morgan");
 const { createClient } = require("@supabase/supabase-js");
+const { buildXlsx } = require("./xlsx");
 
 const competitionYear = Number(process.env.IPSGM_YEAR || 2026);
 const app = express();

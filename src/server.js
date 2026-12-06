@@ -83,11 +83,11 @@ function requireAdmin(req, res, next) {
 }
 
 function requireAdminForEdit(req, res, next) {
-  return req.query.edit ? requireAdmin(req, res, next) : next();
+  return requireAdmin(req, res, next);
 }
 
 function requireAdminForEditPost(req, res, next) {
-  return req.body.editReference ? requireAdmin(req, res, next) : next();
+  return requireAdmin(req, res, next);
 }
 
 function requireSameOrigin(req, res, next) {
@@ -471,7 +471,7 @@ app.post("/admin/logout", requireSameOrigin, (req, res) => {
     sameSite: "strict",
     path: "/",
   });
-  res.redirect("/");
+  res.redirect("/admin/login");
 });
 
 
@@ -660,24 +660,25 @@ app.get("/participants/export", requireAdmin, async (req, res, next) => {
   }
 });
 
-app.get("/", (req, res) =>
-  res.render("home", { college: "Andhra Polytechnic, Kakinada" })
-);
+app.get("/", (req, res) => {
+  if (readAdminSession(req)) return res.redirect("/participants");
+  return res.redirect("/admin/login");
+});
 app.get("/terms", (req, res) => res.render("terms"));
-app.get("/register-choice", (req, res) => {
+app.get("/register-choice", requireAdmin, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "college" });
 });
-app.get("/register-choice/type", (req, res) => {
+app.get("/register-choice/type", requireAdmin, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "type" });
 });
-app.get("/register-choice/category", (req, res) => {
+app.get("/register-choice/category", requireAdmin, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "category" });
 });
 
-app.get("/register", requireAdminForEdit, async (req, res, next) => {
+app.get("/register", requireAdmin, async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -704,13 +705,13 @@ app.get("/register", requireAdminForEdit, async (req, res, next) => {
   }
 });
 
-app.get("/team-register", (req, res) => {
+app.get("/team-register", requireAdmin, (req, res) => {
   res.set("Cache-Control", "no-store");
   const prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
   res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
 });
 
-app.post("/team-register", async (req, res, next) => {
+app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const participationType = b.participationType === "STAFF_TEAM" ? "STAFF_TEAM" : "TEAM";
@@ -863,7 +864,7 @@ app.post("/team-register", async (req, res, next) => {
   }
 });
 
-app.get("/staff-register", requireAdminForEdit, async (req, res, next) => {
+app.get("/staff-register", requireAdmin, async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -882,7 +883,7 @@ app.get("/staff-register", requireAdminForEdit, async (req, res, next) => {
   }
 });
 
-app.post("/staff-register", requireAdminForEditPost, requireSameOrigin, async (req, res, next) => {
+app.post("/staff-register", requireAdmin, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
@@ -988,7 +989,7 @@ app.post("/staff-register", requireAdminForEditPost, requireSameOrigin, async (r
   }
 });
 
-app.post("/register", requireAdminForEditPost, requireSameOrigin, async (req, res, next) => {
+app.post("/register", requireAdmin, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const rawEvents = [].concat(b.selectedEvents || []);

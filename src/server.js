@@ -550,8 +550,54 @@ app.post("/participants/delete", requireAdmin, requireSameOrigin, async (req, re
 
 app.get("/participants/export", requireAdmin, async (req, res, next) => {
   try {
-    const isStaff = req.query.type === "staff";
+    const exportType = String(req.query.type || "students");
+    const isStaff = exportType === "staff";
+    const isStudentTeams = exportType === "student-teams";
+    const isStaffTeams = exportType === "staff-teams";
+    const isTeamExport = isStudentTeams || isStaffTeams;
     const college = String(req.query.college || "").trim();
+
+    if (isTeamExport) {
+      let query = supabase
+        .from("team_registrations")
+        .select("*")
+        .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
+        .order("id", { ascending: false });
+      if (college) query = query.eq("institution_name", college);
+      const { data, error } = await query;
+      if (error) throw error;
+      const rows = data || [];
+      const headers = isStaffTeams
+        ? ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain CFMS ID", "Captain Mobile", "Playing Players", "Substitutes"]
+        : ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain PIN", "Captain Mobile", "Playing Players", "Substitutes"];
+      const fmtMember = (m) =>
+        isStaffTeams
+          ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
+          : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
+      const lines = [headers.map(csvCell).join(",")];
+      for (const r of rows) {
+        const cap = r.captain || {};
+        lines.push([
+          r.reference,
+          r.team_name,
+          r.event_name,
+          r.gender,
+          r.institution_name,
+          r.district,
+          cap.full_name || "",
+          isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
+          cap.mobile || "",
+          (r.playing_members || []).map(fmtMember).join("; "),
+          (r.substitutes || []).map(fmtMember).join("; "),
+        ].map(csvCell).join(","));
+      }
+      const slug = college
+        ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
+        : "";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="ipsgm-${exportType}${slug}.csv"`);
+      return res.send("\uFEFF" + lines.join("\r\n"));
+    }
 
     let query = supabase
       .from(isStaff ? "staff_registrations" : "registrations")

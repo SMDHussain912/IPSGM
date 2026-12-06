@@ -897,7 +897,7 @@ app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, ne
           date_of_birth: b.dateOfBirth || "",
           gender: gender || "",
           mobile: b.mobile || "",
-          institution_name: b.institutionName || "",
+          institution_name: req.collegeAccount.institution_name,
           district: b.district || "",
           branch: b.branch || "",
           pin_no: pin,

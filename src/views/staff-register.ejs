@@ -61,8 +61,7 @@
     </div>
 
     <p class="wide hint">
-      Men: Table Tennis (Singles &amp; Doubles), Badminton (Singles &amp; Doubles), Cricket.
-      Women: Table Tennis (Singles &amp; Doubles), Badminton (Singles &amp; Doubles).
+      Men &amp; Women: Table Tennis (Singles), Badminton (Singles). Doubles and Cricket are in Team Registration.
     </p>
 
     <label class="wide agree">
@@ -75,24 +74,32 @@
       <input value="₹500" readonly aria-readonly="true">
     </label>
 
-    <button class="btn wide" type="submit">Submit Staff Registration</button>
+    <div class="wide form-actions">
+      <button class="btn preview-btn" type="button" id="previewStaffBtn">Preview Registration</button>
+      <button class="btn" type="submit">Save and Continue <span aria-hidden="true">→</span></button>
+    </div>
   </form>
+  <div class="team-preview-backdrop" id="staffPreview" hidden role="dialog" aria-modal="true" aria-labelledby="staffPreviewTitle">
+    <section class="team-preview-card">
+      <div class="team-preview-head">
+        <div><p class="step-kicker">REGISTRATION REVIEW</p><h2 id="staffPreviewTitle">Staff registration preview</h2></div>
+        <button type="button" class="preview-close" id="closeStaffPreview" aria-label="Close preview">×</button>
+      </div>
+      <div id="staffPreviewContent"></div>
+      <button type="button" class="btn" id="editStaffDetails">Back to edit</button>
+    </section>
+  </div>
 </section>
 <script src="/catalog.js"></script>
 <script>
 const staffEvents = {
   MEN: [
     "Table Tennis - Singles",
-    "Table Tennis - Doubles",
     "Badminton - Singles",
-    "Badminton - Doubles",
-    "Cricket",
   ],
   WOMEN: [
     "Table Tennis - Singles",
-    "Table Tennis - Doubles",
     "Badminton - Singles",
-    "Badminton - Doubles",
   ],
 };
 
@@ -179,16 +186,86 @@ if (inst.value && !ci.readOnly && !catalog.colleges.some((c) => c.name === inst.
   staffCollegePicker.setManual(true);
 }
 
-document.querySelector("form").addEventListener("submit", (e) => {
+function validateStaffForm() {
   staffCollegePicker.commitIfTyped();
-  if (!inst.value) {
-    e.preventDefault();
-    alert(
-      "Choose your college/institution from the searchable list or enter it under Other."
-    );
-    ci.focus();
+  const form = document.querySelector("form");
+  for (const el of form.querySelectorAll('input:not([type="checkbox"]), select')) {
+    if (!el.checkValidity()) {
+      el.reportValidity();
+      el.focus();
+      return false;
+    }
   }
+  if (!inst.value) {
+    alert("Choose your college/institution from the searchable list or enter it under Other.");
+    ci.focus();
+    return false;
+  }
+  const evs = [...box.querySelectorAll('input[name="selectedEvents"]:checked')];
+  if (!evs.length) {
+    alert("Select at least one staff event.");
+    box.querySelector("input")?.focus();
+    return false;
+  }
+  return true;
+}
+
+document.querySelector("form").addEventListener("submit", (e) => {
+  if (!validateStaffForm()) e.preventDefault();
 });
+
+(() => {
+  const previewBtn = document.getElementById("previewStaffBtn");
+  const layer = document.getElementById("staffPreview");
+  const content = document.getElementById("staffPreviewContent");
+  const val = (name) => document.querySelector(`[name="${name}"]`)?.value?.trim() || "—";
+  const addSection = (title, items) => {
+    const sec = document.createElement("section");
+    sec.className = "preview-section";
+    const h = document.createElement("h3");
+    h.textContent = title;
+    const ul = document.createElement("ul");
+    items.forEach((t) => {
+      const li = document.createElement("li");
+      li.textContent = t;
+      ul.append(li);
+    });
+    sec.append(h, ul);
+    content.append(sec);
+  };
+  const closePreview = () => {
+    layer.hidden = true;
+    document.body.classList.remove("team-preview-open");
+    previewBtn.focus();
+  };
+  previewBtn.addEventListener("click", () => {
+    if (!validateStaffForm()) return;
+    content.replaceChildren();
+    addSection("Staff details", [
+      "CFMS ID: " + val("cfmsId"),
+      "Full name: " + val("fullName"),
+      "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
+      "Designation: " + val("designation"),
+      "Mobile: " + val("mobile"),
+      "College / Institution: " + (inst.value.trim() || "—"),
+      "District: " + val("district"),
+      "Registration fee: ₹500",
+    ]);
+    const events = [...box.querySelectorAll('input[name="selectedEvents"]:checked')].map((x) => x.value);
+    addSection("Selected events", events);
+    layer.hidden = false;
+    document.body.classList.add("team-preview-open");
+    document.getElementById("closeStaffPreview").focus();
+  });
+  document.getElementById("closeStaffPreview").addEventListener("click", closePreview);
+  document.getElementById("editStaffDetails").addEventListener("click", closePreview);
+  layer.addEventListener("click", (e) => {
+    if (e.target === layer) closePreview();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !layer.hidden) closePreview();
+  });
+})();
 
 const showMsg = (el, msg) => {
   el.setCustomValidity(msg);

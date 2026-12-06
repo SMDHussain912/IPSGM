@@ -108,17 +108,10 @@
     <table class="data-table">
       <thead><tr><th scope="col">Ref</th><th scope="col">Team</th><th scope="col">Event</th><th scope="col">Gender</th><th scope="col">College</th><th scope="col">District</th><th scope="col">Captain</th><th scope="col">Roster</th><th scope="col">Actions</th></tr></thead>
       <tbody>
-<<<<<<< HEAD
-        <% if (!teams.length) { %><tr><td colspan="9" class="hint">No team registrations found.</td></tr><% } %>
-        <% teams.forEach(t => { %>
-          <tr class="team-row" data-college="<%= t.institution_name %>">
-            <td><b><%= t.reference %></b></td><td><%= t.team_name %><br><span class="cell-chip"><%= t.participation_type === 'STAFF_TEAM' ? 'STAFF TEAM' : 'STUDENT TEAM' %></span></td><td><%= t.event_name %></td>
-=======
         <tr id="studentTeamsEmptyRow" <%= studentTeams.length ? 'hidden' : '' %>><td colspan="9" class="hint">No student team registrations found.</td></tr>
         <% studentTeams.forEach(t => { %>
           <tr class="team-row" data-team-type="student" data-college="<%= t.institution_name %>">
             <td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td>
->>>>>>> 5d673bd (chinna)
             <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
             <td><%= t.captain?.full_name || '—' %></td>
             <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= m.pin_no %></span><% }) %></div><% if ((t.substitutes || []).length) { %><small class="hint"><%= t.substitutes.length %> substitute(s)</small><% } %></td>
@@ -183,11 +176,6 @@ function filterRows() {
   document.querySelectorAll(".team-row").forEach(tr => {
     const matchText = !term || tr.textContent.toLowerCase().includes(term);
     const rowCol = (tr.dataset.college || "").trim().toLowerCase();
-<<<<<<< HEAD
-    const matchCol = !col || (exactCollegeMatch ? rowCol === col : rowCol.includes(col));
-    tr.hidden = !(matchText && matchCol);
-  });
-=======
     const matchCol = !col || rowCol === col;
     const visible = matchText && matchCol;
     tr.hidden = !visible;
@@ -199,7 +187,6 @@ function filterRows() {
   document.getElementById("staffTeamsCount").textContent = counts.staffTeams;
   document.getElementById("studentTeamsEmptyRow").hidden = counts.studentTeams > 0;
   document.getElementById("staffTeamsEmptyRow").hidden = counts.staffTeams > 0;
->>>>>>> 5d673bd (chinna)
   document.getElementById("studentsCount").textContent = counts.students;
   document.getElementById("staffCount").textContent = counts.staff;
   document.getElementById("studentsEmptyRow").hidden = counts.students > 0;

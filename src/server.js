@@ -416,7 +416,15 @@ app.post("/participants/delete", requireCollegeAuth, requireSameOrigin, async (r
 app.get("/participants/export", requireCollegeAuth, async (req, res, next) => {
   try {
     const exportType = String(req.query.type || "students");
+    const allowedExportTypes = new Set(["students", "staff", "student-teams", "staff-teams", "all"]);
+    if (!allowedExportTypes.has(exportType)) {
+      return res.status(400).send("Invalid export category.");
+    }
+    const requestedCollege = String(req.query.college || "").trim();
     const college = req.collegeAccount.institution_name;
+    if (requestedCollege && requestedCollege !== college) {
+      return res.status(403).send("You can export registrations only for your own college.");
+    }
     const fmtDob = (d) =>
       /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d.split("-").reverse().join("-") : d || "";
     const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);

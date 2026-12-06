@@ -22,7 +22,10 @@
                 <% if (isAdmin && (typeof hideParticipants === 'undefined' || !hideParticipants)) { %>
                     <a class="nav-pill" href="/participants">Participants</a>
                     <form method="post" action="/admin/logout" style="display:inline"><button class="nav-pill" type="submit">Logout</button></form>
+                <% } else if (isCollege) { %>
+                    <a class="nav-pill" href="/college/dashboard">College Portal</a>
                 <% } else if (!isAdmin) { %>
+                    <a class="nav-pill" href="/college/login">College Login</a>
                     <a class="nav-pill" href="/admin/login">Admin Login</a>
                 <% } %>
             </div>

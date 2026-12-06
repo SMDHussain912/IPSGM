@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const bcrypt = require("bcrypt");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const helmet = require("helmet");
@@ -45,13 +46,10 @@ function safeEqual(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-function verifyAdminPassword(password) {
-  const parts = adminPasswordHash.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  const [, salt, expected] = parts;
-  if (!/^[a-f0-9]{32,128}$/i.test(salt) || !/^[a-f0-9]{128}$/i.test(expected)) return false;
-  const actual = crypto.scryptSync(String(password), salt, 64).toString("hex");
-  return safeEqual(actual, expected);
+async function verifyAdminPassword(password) {
+  // bcrypt hashes are self-describing; reject malformed or non-bcrypt hashes.
+  if (!/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/.test(adminPasswordHash)) return false;
+  return bcrypt.compare(String(password), adminPasswordHash);
 }
 
 // RFC 7519 JWT using HS256. The signing secret must be a high-entropy server secret.
@@ -465,14 +463,14 @@ app.get("/admin/login", (req, res) => {
   res.render("admin-login", { error: null });
 });
 
-app.post("/admin/login", adminLoginLimiter, requireSameOrigin, (req, res) => {
+app.post("/admin/login", adminLoginLimiter, requireSameOrigin, async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!sessionSecret || sessionSecret.length < 32 || !adminUsername || !adminPasswordHash) {
     return res.status(503).render("admin-login", { error: "Admin authentication is not configured on the server." });
   }
   const username = String(req.body.username || "");
   const password = String(req.body.password || "");
-  if (!safeEqual(username, adminUsername) || !verifyAdminPassword(password)) {
+  if (!safeEqual(username, adminUsername) || !(await verifyAdminPassword(password))) {
     return res.status(401).render("admin-login", { error: "Invalid username or password." });
   }
   const token = signAdminJwt();

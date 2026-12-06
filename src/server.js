@@ -1,7 +1,6 @@
 require("dotenv").config();
 
 const express = require("express");
-const bcrypt = require("bcrypt");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const helmet = require("helmet");
@@ -32,110 +31,42 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
-const SESSION_COOKIE = "ipsgm_admin_jwt";
-const SESSION_TTL_SECONDS = 60 * 60;
-const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
-const adminUsername = process.env.ADMIN_USERNAME || "";
-const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH || "";
-const ADMIN_JWT_ISSUER = "ipsgm-admin";
-const ADMIN_JWT_AUDIENCE = "ipsgm-admin-portal";
-
-function safeEqual(a, b) {
-  const left = Buffer.from(String(a));
-  const right = Buffer.from(String(b));
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
-
-async function verifyAdminPassword(password) {
-  // bcrypt hashes are self-describing; reject malformed or non-bcrypt hashes.
-  if (!/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/.test(adminPasswordHash)) return false;
-  return bcrypt.compare(String(password), adminPasswordHash);
-}
-
-// RFC 7519 JWT using HS256. The signing secret must be a high-entropy server secret.
-function signAdminJwt() {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({
-    sub: adminUsername,
-    iss: ADMIN_JWT_ISSUER,
-    aud: ADMIN_JWT_AUDIENCE,
-    iat: now,
-    exp: now + SESSION_TTL_SECONDS
-  })).toString("base64url");
-  const signingInput = header + "." + payload;
-  const signature = crypto.createHmac("sha256", sessionSecret).update(signingInput).digest("base64url");
-  return signingInput + "." + signature;
-}
-
-function readAdminSession(req) {
-  if (!sessionSecret || sessionSecret.length < 32) return null;
-  const token = String(req.headers.cookie || "").split(";").map(v => v.trim())
-    .find(v => v.startsWith(SESSION_COOKIE + "="))?.slice(SESSION_COOKIE.length + 1);
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts.some(part => !part)) return null;
-  const [encodedHeader, encodedPayload, signature] = parts;
-  const signingInput = encodedHeader + "." + encodedPayload;
-  const expected = crypto.createHmac("sha256", sessionSecret).update(signingInput).digest("base64url");
-  if (!safeEqual(signature, expected)) return null;
-  try {
-    const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf8"));
-    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
-    const now = Math.floor(Date.now() / 1000);
-    if (header.alg !== "HS256" || header.typ !== "JWT" ||
-        payload.sub !== adminUsername || payload.iss !== ADMIN_JWT_ISSUER ||
-        payload.aud !== ADMIN_JWT_AUDIENCE ||
-        !Number.isInteger(payload.iat) || payload.iat > now + 60 ||
-        !Number.isInteger(payload.exp) || payload.exp <= now ||
-        payload.exp - payload.iat > SESSION_TTL_SECONDS) return null;
-    return payload;
-  } catch { return null; }
-}
-
-function requireAdmin(req, res, next) {
-  if (readAdminSession(req)) {
-    res.set("Cache-Control", "no-store");
-    return next();
-  }
-  if (req.accepts("html")) {
-    const returnTo = req.originalUrl || "/register-choice";
-    return res.redirect("/admin/login?returnTo=" + encodeURIComponent(returnTo));
-  }
-  return res.status(401).send("Authentication required.");
-}
-
-function safeAdminReturnTo(value) {
-  const target = String(value || "");
-  if (!target.startsWith("/") || target.startsWith("//") || target.includes(String.fromCharCode(92))) return null;
-  const pathname = target.split("?")[0].split("#")[0];
-  const allowed = ["/register-choice", "/register", "/team-register", "/staff-register"];
-  return allowed.some(path => pathname === path || pathname.startsWith(path + "/")) ? target : null;
-}
-
-function requireAdminForEdit(req, res, next) {
-  return requireAdmin(req, res, next);
-}
-
-function requireAdminForEditPost(req, res, next) {
-  return requireAdmin(req, res, next);
-}
-
+const sessionSecret = process.env.COLLEGE_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || "";
 function requireSameOrigin(req, res, next) {
-  const origin = req.get("origin");
-  const host = req.get("host");
-  if (!origin || !host) return res.status(403).send("Request origin could not be verified.");
+  const host = String(req.get("host") || "").toLowerCase();
+  const originHeader = String(req.get("origin") || "").trim();
+  const refererHeader = String(req.get("referer") || "").trim();
+  if (!host) return res.status(403).send("Request host could not be verified.");
+
+  let requestUrl;
   try {
-    const parsed = new URL(origin);
-    if (parsed.host !== host || (process.env.NODE_ENV === "production" && parsed.protocol !== "https:")) {
-      return res.status(403).send("Cross-origin request blocked.");
+    // Some Android browsers send the opaque origin "null" for local contexts.
+    // In that case, validate the same-origin Referer instead.
+    if (originHeader && originHeader !== "null") {
+      requestUrl = new URL(originHeader);
+    } else if (refererHeader) {
+      requestUrl = new URL(refererHeader);
+    } else {
+      return res.status(403).send("Request origin could not be verified.");
     }
-  } catch { return res.status(403).send("Invalid request origin."); }
-  next();
+  } catch {
+    return res.status(403).send("Invalid request origin.");
+  }
+
+  if (requestUrl.host.toLowerCase() !== host) {
+    return res.status(403).send("Cross-origin request blocked.");
+  }
+  if (process.env.NODE_ENV === "production" && requestUrl.protocol !== "https:") {
+    return res.status(403).send("HTTPS is required.");
+  }
+  const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    return res.status(403).send("Cross-origin request blocked.");
+  }
+  return next();
 }
 
 app.use((req, res, next) => {
-  res.locals.isAdmin = Boolean(readAdminSession(req));
   res.locals.isCollege = Boolean(readCollegeSession(req));
   next();
 });
@@ -460,303 +391,29 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-const adminLoginLimiter = rateLimit({
-  windowMs: 15 *  60 * 1000,
-  limit: 5,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: "Too many login attempts. Try again in 15 minutes.",
-});
-
-app.get("/admin/login", (req, res) => {
-  const returnTo = safeAdminReturnTo(req.query.returnTo);
-  if (readAdminSession(req)) return res.redirect(returnTo || "/participants");
-  res.set("Cache-Control", "no-store");
-  res.render("admin-login", { error: null, returnTo: returnTo || "" });
-});
-
-app.post("/admin/login", adminLoginLimiter, requireSameOrigin, async (req, res) => {
-  res.set("Cache-Control", "no-store");
-  if (!sessionSecret || sessionSecret.length < 32 || !adminUsername || !adminPasswordHash) {
-    return res.status(503).render("admin-login", { error: "Admin authentication is not configured on the server.", returnTo: safeAdminReturnTo(req.body.returnTo) || "" });
-  }
-  const username = String(req.body.username || "");
-  const password = String(req.body.password || "");
-  if (!safeEqual(username, adminUsername) || !(await verifyAdminPassword(password))) {
-    return res.status(401).render("admin-login", { error: "Invalid username or password.", returnTo: safeAdminReturnTo(req.body.returnTo) || "" });
-  }
-  const token = signAdminJwt();
-  res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS * 1000,
-  });
-  res.redirect(safeAdminReturnTo(req.body.returnTo) || "/participants");
-});
-
-app.post("/admin/logout", requireSameOrigin, (req, res) => {
-  res.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-  });
-  res.redirect("/admin/login");
-});
-
-
-app.get("/participants", requireAdmin, async (req, res, next) => {
-  try {
-    const [
-      { data: students, error: e1 },
-      { data: staff, error: e2 },
-      { data: teams, error: e3 },
-    ] = await Promise.all([
-      supabase.from("registrations").select("*").order("id", { ascending: false }),
-      supabase.from("staff_registrations").select("*").order("id", { ascending: false }),
-      supabase.from("team_registrations").select("*").order("id", { ascending: false }),
-    ]);
-    if (e1) throw e1;
-    if (e2) throw e2;
-    if (e3) throw e3;
-    res.render("participants", {
-      students: students || [],
-      staff: staff || [],
-      teams: teams || [],
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.post("/participants/delete", requireAdmin, requireSameOrigin, async (req, res, next) => {
-  try {
-    const { type, reference } = req.body;
-    const table = type === "team" ? "team_registrations" : type === "staff" ? "staff_registrations" : "registrations";
-    if (reference) {
-      const { error } = await supabase
-        .from(table)
-        .delete()
-        .eq("reference", String(reference));
-      if (error) throw error;
-    }
-    res.redirect("/participants");
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.get("/participants/export", requireAdmin, async (req, res, next) => {
-  try {
-    const exportType = String(req.query.type || "students");
-    const isStaff = exportType === "staff";
-    const isStudentTeams = exportType === "student-teams";
-    const isStaffTeams = exportType === "staff-teams";
-    const isTeamExport = isStudentTeams || isStaffTeams;
-    const college = String(req.query.college || "").trim();
-
-    if (isTeamExport) {
-      let query = supabase
-        .from("team_registrations")
-        .select("*")
-        .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
-        .order("id", { ascending: false });
-      if (college) query = query.eq("institution_name", college);
-      const { data, error } = await query;
-      if (error) throw error;
-      const rows = data || [];
-      const headers = isStaffTeams
-        ? ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain CFMS ID", "Captain Mobile", "Playing Players", "Substitutes"]
-        : ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain PIN", "Captain Mobile", "Playing Players", "Substitutes"];
-      const fmtMember = (m) =>
-        isStaffTeams
-          ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
-          : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
-      const lines = [headers.map(csvCell).join(",")];
-      for (const r of rows) {
-        const cap = r.captain || {};
-        lines.push([
-          r.reference,
-          r.team_name,
-          r.event_name,
-          r.gender,
-          r.institution_name,
-          r.district,
-          cap.full_name || "",
-          isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
-          cap.mobile || "",
-          (r.playing_members || []).map(fmtMember).join("; "),
-          (r.substitutes || []).map(fmtMember).join("; "),
-        ].map(csvCell).join(","));
-      }
-      const slug = college
-        ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
-        : "";
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", `attachment; filename="ipsgm-${exportType}${slug}.csv"`);
-      return res.send("\uFEFF" + lines.join("\r\n"));
-    }
-
-    let query = supabase
-      .from(isStaff ? "staff_registrations" : "registrations")
-      .select("*")
-      .order("id", { ascending: false });
-    if (college) query = query.eq("institution_name", college);
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    const rows = data || [];
-    const headers = isStaff
-      ? [
-          "CFMS ID",
-          "Full Name",
-          "Gender",
-          "Designation",
-          "Mobile",
-          "College",
-          "District",
-          "Events",
-          "Fee",
-        ]
-      : [
-          "PIN Number",
-          "Full Name",
-          "Date of Birth",
-          "Gender",
-          "Mobile",
-          "College",
-          "District",
-          "Branch",
-          "Body Weight (kg)",
-          "Athletics",
-          "Games",
-          "Fee",
-        ];
-
-    const lines = [headers.map(csvCell).join(",")];
-    let totalFee = 0;
-    const feeIdx = headers.indexOf("Fee");
-
-    const fmtDob = (d) =>
-      /^\d{4}-\d{2}-\d{2}$/.test(d || "")
-        ? d.split("-").reverse().join("-")
-        : d || "";
-    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);
-
-    const pushRow = (r) => {
-      const list = r.selected_events || [];
-      const fee = isStaff ? 500 : 400;
-      const ath = list
-        .filter((e) => e.startsWith("ATHLETICS|"))
-        .map((e) => e.slice(10))
-        .join(", ");
-      const gam = list
-        .filter((e) => e.startsWith("GAMES|"))
-        .map((e) => e.slice(6))
-        .join(", ");
-      totalFee += fee;
-      lines.push(
-        (isStaff
-          ? [
-              r.cfms_id,
-              r.full_name,
-              fmtGender(r.gender),
-              r.designation,
-              r.mobile,
-              r.institution_name,
-              r.district,
-              list.join(", "),
-              fee,
-            ]
-          : [
-              r.pin_no,
-              r.full_name,
-              fmtDob(r.date_of_birth),
-              fmtGender(r.gender),
-              r.mobile,
-              r.institution_name,
-              r.district,
-              r.branch,
-              r.body_weight_kg ?? "",
-              ath,
-              gam,
-              fee,
-            ]
-        )
-          .map(csvCell)
-          .join(",")
-      );
-      return fee;
-    };
-
-    if (college) {
-      rows.forEach(pushRow);
-      const totalRow = new Array(headers.length).fill("");
-      totalRow[feeIdx - 1] = "Total Fee";
-      totalRow[feeIdx] = totalFee;
-      lines.push("", totalRow.map(csvCell).join(","));
-    } else {
-      const byCol = new Map();
-      for (const r of rows) {
-        const k = r.institution_name || "Unknown";
-        if (!byCol.has(k)) byCol.set(k, []);
-        byCol.get(k).push(r);
-      }
-      for (const colName of [...byCol.keys()].sort()) {
-        let colTotal = 0;
-        for (const r of byCol.get(colName)) colTotal += pushRow(r);
-        const sub = new Array(headers.length).fill("");
-        sub[feeIdx - 1] = "Total Fee (" + colName + ")";
-        sub[feeIdx] = colTotal;
-        lines.push(sub.map(csvCell).join(","), "");
-      }
-      const grand = new Array(headers.length).fill("");
-      grand[feeIdx - 1] = "Grand Total";
-      grand[feeIdx] = totalFee;
-      lines.push(grand.map(csvCell).join(","));
-    }
-
-    const slug = college
-      ? "-" +
-        college
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/(^-|-$)/g, "")
-          .slice(0, 40)
-      : "";
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="ipsgm-${isStaff ? "staff" : "students"}${slug}.csv"`
-    );
-    res.send("\uFEFF" + lines.join("\r\n"));
-  } catch (err) {
-    next(err);
-  }
-});
+// The legacy admin authentication and participant-management portal has been removed.
+app.use(["/admin", "/participants"], (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {
   res.set("Cache-Control", "no-store");
   return res.render("home");
 });
 app.get("/terms", (req, res) => res.render("terms"));
-app.get("/register-choice", requireAdmin, (req, res) => {
+app.get("/register-choice", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "college" });
 });
-app.get("/register-choice/type", requireAdmin, (req, res) => {
+app.get("/register-choice/type", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "type" });
 });
-app.get("/register-choice/category", requireAdmin, (req, res) => {
+app.get("/register-choice/category", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "category" });
 });
 
-app.get("/register", requireAdmin, async (req, res, next) => {
+app.get("/register", async (req, res, next) => {
+  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -783,7 +440,8 @@ app.get("/register", requireAdmin, async (req, res, next) => {
   }
 });
 
-app.get("/team-register", requireAdmin, async (req, res, next) => {
+app.get("/team-register", async (req, res, next) => {
+  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
     let prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
@@ -816,7 +474,8 @@ app.get("/team-register", requireAdmin, async (req, res, next) => {
   }
 });
 
-app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, next) => {
+app.post("/team-register", requireSameOrigin, async (req, res, next) => {
+  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
     const editRef = String(b.editReference || "").trim();
@@ -1000,7 +659,8 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
   }
 });
 
-app.get("/staff-register", requireAdmin, async (req, res, next) => {
+app.get("/staff-register", async (req, res, next) => {
+  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -1019,7 +679,8 @@ app.get("/staff-register", requireAdmin, async (req, res, next) => {
   }
 });
 
-app.post("/staff-register", requireAdmin, requireSameOrigin, async (req, res, next) => {
+app.post("/staff-register", requireSameOrigin, async (req, res, next) => {
+  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
@@ -1125,7 +786,8 @@ app.post("/staff-register", requireAdmin, requireSameOrigin, async (req, res, ne
   }
 });
 
-app.post("/register", requireAdmin, requireSameOrigin, async (req, res, next) => {
+app.post("/register", requireSameOrigin, async (req, res, next) => {
+  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
     const rawEvents = [].concat(b.selectedEvents || []);

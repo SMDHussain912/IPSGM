@@ -905,3 +905,48 @@ main:has(.participants-card){max-width:1360px}
 .college-dashboard .data-table tr[hidden]{display:none}
 @media(max-width:720px){.college-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.college-dashboard-heading{align-items:flex-start}.college-dashboard-actions{width:100%}}
 @media(max-width:420px){.college-summary-grid{gap:8px}.college-summary-grid article{padding:13px}.college-summary-grid article strong{font-size:24px}}
+
+
+/* IPSGM registration choices: vertical cards and unmistakable selection */
+.registration-card .registration-choice-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  width:100%;
+  max-width:680px;
+  margin:22px auto;
+}
+.registration-card .registration-choice-grid .choice-card{
+  width:100%;
+  min-width:0;
+  border:2px solid #94a3b8;
+  border-radius:16px;
+  padding:22px;
+  background:#f8fafc;
+  transition:border-color .15s ease,box-shadow .15s ease,background .15s ease;
+}
+.registration-card .registration-choice-grid .choice-card.is-selected{
+  border:3px solid #1d4ed8;
+  background:#dbeafe;
+  box-shadow:0 0 0 4px #2563eb30;
+}
+.registration-card .registration-choice-grid .choice-option{
+  min-width:140px;
+}
+.college-dashboard .registration-choice-grid .choice-card{
+  border:2px solid #94a3b8;
+}
+.college-dashboard .registration-choice-grid .choice-card:has(a:hover),
+.college-dashboard .registration-choice-grid .choice-card:has(a:focus-visible),
+.college-dashboard .registration-choice-grid .choice-card:active{
+  border:3px solid #1d4ed8;
+  background:#dbeafe;
+  box-shadow:0 0 0 4px #2563eb30;
+}
+.registration-card .registration-choice-grid .choice-card:focus-within{
+  outline:3px solid #2563eb;
+  outline-offset:3px;
+}
+@media(max-width:560px){
+  .registration-card .registration-choice-grid{grid-template-columns:minmax(0,1fr)}
+}

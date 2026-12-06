@@ -866,3 +866,14 @@ main:has(.participants-card){max-width:1360px}
 .fee-cell{font-weight:700;white-space:nowrap}
 .table-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding:12px 16px;border:1px solid #94a3b8;border-radius:12px;background:#d5e0ec;font-size:14px;color:#0f172a}
 .table-total strong{font-size:16px;color:#1d4ed8;white-space:nowrap}
+
+
+/* Registration type and category selection */
+.registration-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 24px}
+.registration-choice-grid .feature{min-width:0}
+.registration-choice-grid .btn{width:100%;margin-top:10px}
+.choice-option[aria-pressed="true"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8;box-shadow:0 0 0 3px #1d4ed822}
+.choice-step[hidden]{display:none}
+#continueRegistration{min-width:190px}
+#continueRegistration:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:560px){.registration-choice-grid{grid-template-columns:1fr;gap:10px}.registration-choice-grid .feature{padding:17px}}

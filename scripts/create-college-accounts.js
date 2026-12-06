@@ -20,7 +20,7 @@ const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
 if (!supabaseUrl || !supabaseSecretKey) {
   throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env");
 }
-const year = String(process.env.IPSGM_YEAR || new Date().getFullYear()).slice(-2);
+const academicYear = "2026";
 if (!/^\d{2}$/.test(year)) throw new Error("IPSGM_YEAR must be a valid year.");
 const usernamePrefix = `ipsgm${year}-`;
 const PAGE_SIZE = 1000;
@@ -37,7 +37,7 @@ function csvCell(value) {
 }
 function collegeCodeFromPin(value) {
   const match = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "")
-    .match(/^\\d{2}(\\d{3})[A-Z]{1,3}\\d{3}$/);
+    .match(/^\d{2}(\d{3})[A-Z]{1,3}\d{3}$/);
   return match ? match[1] : null;
 }
 async function readCollegeCodes() {

@@ -32,7 +32,7 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
 // Derive the college-session signing key from the existing Supabase secret.
-// This avoids a separate COLLEGE_SESSION_SECRET / ADMIN_SESSION_SECRET deployment variable.
+// No separate session-secret environment variable is required.
 const sessionSecret = crypto.createHash("sha256")
   .update("IPSGM_COLLEGE_SESSION_V1:")
   .update(process.env.SUPABASE_SECRET_KEY)
@@ -276,10 +276,6 @@ const collegeLoginLimiter = rateLimit({
   legacyHeaders: false, message: "Too many login attempts. Try again in 15 minutes."
 });
 
-app.get("/registration/login", (req, res) => res.redirect("/college/login"));
-app.post("/registration/login", (req, res) => res.redirect("/college/login"));
-app.post("/registration/logout", (req, res) => res.redirect("/college/login"));
-
 app.get("/college/login", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("college-login", { error: null });
@@ -377,8 +373,6 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-// The legacy admin portal is retired; its old entry URL now opens college sign-in.
-app.use("/admin", (req, res) => res.redirect("/college/login"));
 app.use("/participants", (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {

@@ -779,6 +779,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
           event_name: eventName,
           gender,
           institution_name: b.institutionName || "",
+          college_code: b.collegeCode || "",
           district: b.district || "",
           members,
           substitutes,
@@ -814,6 +815,9 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       }
       const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
       if (!pinMatch) {
+      if (!/^\d{3}$/.test(String(b.collegeCode || "")) || pinMatch[2] !== String(b.collegeCode)) {
+        return reject("The selected college must match the college code in every student PIN.");
+      }
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
       const joiningYear = 2000 + Number(pinMatch[1]);

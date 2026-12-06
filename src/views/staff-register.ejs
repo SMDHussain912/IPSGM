@@ -1,34 +1,228 @@
-<%- include("partials/head",{title:"Staff Registration | IPSGM"}) %>
+<%- include("partials/head", { title: "Staff Registration | IPSGM" }) %>
 <% const p = typeof prefill !== 'undefined' && prefill ? prefill : {}; %>
-<section class="card registration-card"><p class="tag">IPSGM 2026–27 · REGIONAL LEVEL · STAFF</p><h1><%= p.reference ? "Edit Staff Registration" : "Staff Registration" %></h1><p class="hint"><strong>Regional Level · 28 December 2026 – 2 January 2027</strong><br>Staff games are separate from student events. Regional and State staff registration fee: <strong>₹500.</strong></p>
-<% if(error){ %><p class="error" role="alert"><%= error %></p><% } %>
-<form method="post" action="/staff-register" class="grid" data-selected-events="<%= JSON.stringify(p.selected_events || []) %>"><input type="hidden" name="editReference" value="<%= p.reference || '' %>">
-<label>CFMS ID *<input name="cfmsId" required inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="8-digit CFMS ID" value="<%= p.cfms_id || '' %>"><small>Enter your 8-digit Andhra Pradesh government employee CFMS ID. This form checks its format, not government records.</small></label>
-<label>Full name *<input name="fullName" required maxlength="100" value="<%= p.full_name || '' %>"></label>
-<label>Gender *<select name="gender" id="staffGender" required><option value="">Select</option><option value="MEN" <%= p.gender === 'MEN' ? 'selected' : '' %>>Men</option><option value="WOMEN" <%= p.gender === 'WOMEN' ? 'selected' : '' %>>Women</option></select></label>
-<label>Designation *<input name="designation" required maxlength="100" placeholder="e.g. Lecturer / Physical Director" value="<%= p.designation || '' %>"></label>
-<label>Mobile number *<input name="mobile" required type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= p.mobile || '' %>"></label>
-<div class="search-select"><label for="staffCollegeSearch">College / Institution name *</label><input id="staffCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required value="<%= p.institution_name || '' %>"><input type="hidden" name="institutionName" id="staffInstitutionName" value="<%= p.institution_name || '' %>"><div class="search-options" id="staffCollegeOptions" role="listbox"></div></div>
-<label class="wide">District *<input name="district" id="staffDistrict" required maxlength="100" value="<%= p.district || '' %>"></label>
-<div class="wide"><b>Select staff event(s) *</b><div id="staffEvents" class="events">Choose gender first.</div></div>
-<p class="wide hint">Men: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles), Cricket. Women: Table Tennis (Singles & Doubles), Badminton (Singles & Doubles).</p>
-<label class="wide agree"><input type="checkbox" name="eligibilityConfirmed" required> I confirm that I am staff belonging to an eligible Department of Higher Education category specified in the IPSGM guidelines.</label>
-<label class="wide">Registration fee<input value="₹500" readonly aria-readonly="true"></label><button class="btn wide" type="submit">Submit Staff Registration</button>
-</form></section>
+<section class="card registration-card">
+  <p class="tag">IPSGM 2026–27 · REGIONAL LEVEL · STAFF</p>
+  <h1><%= p.reference ? "Edit Staff Registration" : "Staff Registration" %></h1>
+  <p class="hint">
+    <strong>Regional Level · 28 December 2026 – 2 January 2027</strong><br>
+    Staff games are separate from student events. Regional and State staff registration fee: <strong>₹500.</strong>
+  </p>
+  <% if (error) { %>
+    <p class="error" role="alert"><%= error %></p>
+  <% } %>
+  <form method="post" action="/staff-register" class="grid" data-selected-events="<%= JSON.stringify(p.selected_events || []) %>">
+    <input type="hidden" name="editReference" value="<%= p.reference || '' %>">
+
+    <label>
+      CFMS ID *
+      <input name="cfmsId" required inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="8-digit CFMS ID" value="<%= p.cfms_id || '' %>">
+      <small>Enter your 8-digit Andhra Pradesh government employee CFMS ID. This form checks its format, not government records.</small>
+    </label>
+
+    <label>
+      Full name *
+      <input name="fullName" required maxlength="100" value="<%= p.full_name || '' %>">
+    </label>
+
+    <label>
+      Gender *
+      <select name="gender" id="staffGender" required>
+        <option value="">Select</option>
+        <option value="MEN" <%= p.gender === 'MEN' ? 'selected' : '' %>>Men</option>
+        <option value="WOMEN" <%= p.gender === 'WOMEN' ? 'selected' : '' %>>Women</option>
+      </select>
+    </label>
+
+    <label>
+      Designation *
+      <input name="designation" required maxlength="100" placeholder="e.g. Lecturer / Physical Director" value="<%= p.designation || '' %>">
+    </label>
+
+    <label>
+      Mobile number *
+      <input name="mobile" required type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= p.mobile || '' %>">
+    </label>
+
+    <div class="search-select">
+      <label for="staffCollegeSearch">College / Institution name *</label>
+      <input id="staffCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required value="<%= p.institution_name || '' %>">
+      <input type="hidden" name="institutionName" id="staffInstitutionName" value="<%= p.institution_name || '' %>">
+      <div class="search-options" id="staffCollegeOptions" role="listbox"></div>
+    </div>
+
+    <label class="wide">
+      District *
+      <input name="district" id="staffDistrict" required maxlength="100" value="<%= p.district || '' %>">
+    </label>
+
+    <div class="wide">
+      <b>Select staff event(s) *</b>
+      <div id="staffEvents" class="events">Choose gender first.</div>
+    </div>
+
+    <p class="wide hint">
+      Men: Table Tennis (Singles &amp; Doubles), Badminton (Singles &amp; Doubles), Cricket.
+      Women: Table Tennis (Singles &amp; Doubles), Badminton (Singles &amp; Doubles).
+    </p>
+
+    <label class="wide agree">
+      <input type="checkbox" name="eligibilityConfirmed" required>
+      I confirm that I am staff belonging to an eligible Department of Higher Education category specified in the IPSGM guidelines.
+    </label>
+
+    <label class="wide">
+      Registration fee
+      <input value="₹500" readonly aria-readonly="true">
+    </label>
+
+    <button class="btn wide" type="submit">Submit Staff Registration</button>
+  </form>
+</section>
 <script src="/catalog.js"></script>
 <script>
-const staffEvents={MEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles","Cricket"],WOMEN:["Table Tennis - Singles","Table Tennis - Doubles","Badminton - Singles","Badminton - Doubles"]};
-const gender=document.querySelector("#staffGender"),box=document.querySelector("#staffEvents");
-gender.addEventListener("change",()=>{box.replaceChildren();if(!gender.value){box.textContent="Choose gender first.";return;}staffEvents[gender.value].forEach(event=>{const label=document.createElement("label");label.className="event";const input=document.createElement("input");input.type="checkbox";input.name="selectedEvents";input.value=event;const span=document.createElement("span");span.textContent=event;label.append(input,span);box.append(label);});});
-if(gender.value){gender.dispatchEvent(new Event("change"));const saved=JSON.parse(document.querySelector("form").dataset.selectedEvents||"[]");box.querySelectorAll('input[name="selectedEvents"]').forEach(cb=>{if(saved.includes(cb.value))cb.checked=true;});}
-const catalog=window.IPSGM_CATALOG||{colleges:[]},ci=document.querySelector("#staffCollegeSearch"),cl=document.querySelector("#staffCollegeOptions"),inst=document.querySelector("#staffInstitutionName"),dist=document.querySelector("#staffDistrict");
-try{const def=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(def?.name){const matched=catalog.colleges.find(c=>c.name===def.name)||def;if(!ci.value&&!inst.value){ci.value=matched.name;inst.value=matched.name;if(matched.district&&!dist.value)dist.value=matched.district;}if(inst.value===matched.name){ci.readOnly=true;ci.setAttribute("aria-readonly","true");}}}catch{}
-const staffCollegePicker=window.IPSGM_SEARCH_SELECT({input:ci,list:cl,options:catalog.colleges,appendOther:true,otherPlaceholder:"Enter college / institution name...",onChoose:c=>{if(c.isOther){inst.value="";}else{inst.value=c.name;if(c.district)dist.value=c.district;}},onManualInput:v=>{inst.value=v.trim();},onClear:()=>{inst.value="";}});
-if(inst.value&&!ci.readOnly&&!catalog.colleges.some(c=>c.name===inst.value))staffCollegePicker.setManual(true);
-document.querySelector("form").addEventListener("submit",e=>{staffCollegePicker.commitIfTyped();if(!inst.value){e.preventDefault();alert("Choose your college/institution from the searchable list or enter it under Other.");ci.focus();}});
-const showMsg=(el,msg)=>{el.setCustomValidity(msg);let h=el.parentElement.querySelector(".field-err");if(!h){h=document.createElement("small");h.className="field-err";el.parentElement.append(h);}h.textContent=msg;h.hidden=!msg;};
-const cfms=document.querySelector('input[name="cfmsId"]'),mob=document.querySelector('input[name="mobile"]');
-cfms.addEventListener("input",()=>{cfms.value=cfms.value.replace(/\D/g,"").slice(0,8);showMsg(cfms,cfms.value&&cfms.value.length<8?"CFMS ID must be exactly 8 digits.":"");});
-mob.addEventListener("input",()=>{mob.value=mob.value.replace(/\D/g,"").slice(0,10);showMsg(mob,mob.value&&!/^[6-9][0-9]{9}$/.test(mob.value)?"Enter a valid 10-digit mobile number starting with 6–9.":"");});
+const staffEvents = {
+  MEN: [
+    "Table Tennis - Singles",
+    "Table Tennis - Doubles",
+    "Badminton - Singles",
+    "Badminton - Doubles",
+    "Cricket",
+  ],
+  WOMEN: [
+    "Table Tennis - Singles",
+    "Table Tennis - Doubles",
+    "Badminton - Singles",
+    "Badminton - Doubles",
+  ],
+};
+
+const gender = document.querySelector("#staffGender");
+const box = document.querySelector("#staffEvents");
+
+gender.addEventListener("change", () => {
+  box.replaceChildren();
+  if (!gender.value) {
+    box.textContent = "Choose gender first.";
+    return;
+  }
+  staffEvents[gender.value].forEach((event) => {
+    const label = document.createElement("label");
+    label.className = "event";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = "selectedEvents";
+    input.value = event;
+    const span = document.createElement("span");
+    span.textContent = event;
+    label.append(input, span);
+    box.append(label);
+  });
+});
+
+if (gender.value) {
+  gender.dispatchEvent(new Event("change"));
+  const saved = JSON.parse(
+    document.querySelector("form").dataset.selectedEvents || "[]"
+  );
+  box.querySelectorAll('input[name="selectedEvents"]').forEach((cb) => {
+    if (saved.includes(cb.value)) cb.checked = true;
+  });
+}
+
+const catalog = window.IPSGM_CATALOG || { colleges: [] };
+const ci = document.querySelector("#staffCollegeSearch");
+const cl = document.querySelector("#staffCollegeOptions");
+const inst = document.querySelector("#staffInstitutionName");
+const dist = document.querySelector("#staffDistrict");
+
+try {
+  const def = JSON.parse(
+    sessionStorage.getItem("ipsgm_default_college") || "null"
+  );
+  if (def?.name) {
+    const matched = catalog.colleges.find((c) => c.name === def.name) || def;
+    if (!ci.value && !inst.value) {
+      ci.value = matched.name;
+      inst.value = matched.name;
+      if (matched.district && !dist.value) dist.value = matched.district;
+    }
+    if (inst.value === matched.name) {
+      ci.readOnly = true;
+      ci.setAttribute("aria-readonly", "true");
+    }
+  }
+} catch {}
+
+const staffCollegePicker = window.IPSGM_SEARCH_SELECT({
+  input: ci,
+  list: cl,
+  options: catalog.colleges,
+  appendOther: true,
+  otherPlaceholder: "Enter college / institution name...",
+  onChoose: (c) => {
+    if (c.isOther) {
+      inst.value = "";
+    } else {
+      inst.value = c.name;
+      if (c.district) dist.value = c.district;
+    }
+  },
+  onManualInput: (v) => {
+    inst.value = v.trim();
+  },
+  onClear: () => {
+    inst.value = "";
+  },
+});
+
+if (inst.value && !ci.readOnly && !catalog.colleges.some((c) => c.name === inst.value)) {
+  staffCollegePicker.setManual(true);
+}
+
+document.querySelector("form").addEventListener("submit", (e) => {
+  staffCollegePicker.commitIfTyped();
+  if (!inst.value) {
+    e.preventDefault();
+    alert(
+      "Choose your college/institution from the searchable list or enter it under Other."
+    );
+    ci.focus();
+  }
+});
+
+const showMsg = (el, msg) => {
+  el.setCustomValidity(msg);
+  let h = el.parentElement.querySelector(".field-err");
+  if (!h) {
+    h = document.createElement("small");
+    h.className = "field-err";
+    el.parentElement.append(h);
+  }
+  h.textContent = msg;
+  h.hidden = !msg;
+};
+
+const cfms = document.querySelector('input[name="cfmsId"]');
+const mob = document.querySelector('input[name="mobile"]');
+
+cfms.addEventListener("input", () => {
+  cfms.value = cfms.value.replace(/\D/g, "").slice(0, 8);
+  showMsg(
+    cfms,
+    cfms.value && cfms.value.length < 8
+      ? "CFMS ID must be exactly 8 digits."
+      : ""
+  );
+});
+
+mob.addEventListener("input", () => {
+  mob.value = mob.value.replace(/\D/g, "").slice(0, 10);
+  showMsg(
+    mob,
+    mob.value && !/^[6-9][0-9]{9}$/.test(mob.value)
+      ? "Enter a valid 10-digit mobile number starting with 6–9."
+      : ""
+  );
+});
 </script>
 <%- include("partials/foot") %>

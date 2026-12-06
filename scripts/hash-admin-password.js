@@ -1,4 +1,4 @@
-const crypto = require("node:crypto");
+const bcrypt = require("bcrypt");
 
 if (!process.stdin.isTTY || typeof process.stdin.setRawMode !== "function") {
   console.error("Run this script in an interactive terminal so the password can be hidden.");
@@ -19,10 +19,14 @@ function finish() {
     process.exitCode = 1;
     return;
   }
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  password = "";
-  console.log("ADMIN_PASSWORD_HASH=scrypt$" + salt + "$" + hash);
+  bcrypt.hash(password, 12).then(hash => {
+    password = "";
+    console.log("ADMIN_PASSWORD_HASH=" + hash);
+  }).catch(error => {
+    password = "";
+    console.error("Could not hash password:", error.message);
+    process.exitCode = 1;
+  });
 }
 
 process.stdin.on("data", (chunk) => {

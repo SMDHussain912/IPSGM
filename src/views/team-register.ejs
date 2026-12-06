@@ -147,7 +147,7 @@
  eventSelect.addEventListener("change",refreshRoster);
  if(savedType)type.value=savedType;
  refreshType();
- try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
+ try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name){const collegeInput=document.getElementById("teamCollege");if(!collegeInput.value)collegeInput.value=c.name;collegeInput.readOnly=true;collegeInput.setAttribute("aria-readonly","true");collegeInput.title="College was selected on the registration page and cannot be changed here.";const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
 })();
 </script>
 <style>

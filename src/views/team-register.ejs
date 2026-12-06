@@ -1,68 +1,164 @@
 <%- include("partials/head", { title: "Team Registration | IPSGM" }) %>
-<section class="card registration-card">
-<p class="tag">IPSGM 2026–27 · TEAM ENTRY</p><h1>Team Registration</h1>
-<p class="hint">Choose the event and gender to see the exact official playing-player and substitute requirements. The first playing player is the captain.</p>
-<% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
-<% const p = prefill || {}; const savedMembers = p.members || []; const savedSubs = p.substitutes || []; %>
-<form method="post" action="/team-register" class="grid" id="teamForm">
-<label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>"></label>
-<label>Gender *<select name="gender" id="teamGender" required><option value="">Select</option><option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option><option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option></select></label>
-<label class="wide">Team event *<select name="eventName" id="teamEvent" required><option value="">Choose gender first</option></select></label>
-<div class="wide" id="rosterSummary" aria-live="polite"><p class="hint">Select gender and event to view the official roster size.</p></div>
-<label class="wide">College / Institution *<input name="institutionName" id="teamCollege" required maxlength="180" value="<%= p.institution_name || '' %>"></label>
-<label class="wide">District *<input name="district" required maxlength="100" value="<%= p.district || '' %>"></label>
-<div class="wide"><h2>Playing players</h2><p class="hint">The first player is captain. Enter exactly the number required for this event.</p><div id="teamMembers"></div></div>
-<div class="wide"><h2>Substitutes</h2><p class="hint">Enter the official number of extra/substitute players. Events with no substitutes will not require entries here.</p><div id="teamSubstitutes"></div></div>
-<label class="wide agree"><input type="checkbox" name="regularStudent" required>I confirm all listed players and substitutes are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
-<label class="wide agree"><input type="checkbox" name="termsAccepted" required>I confirm the information is correct and accept the IPSGM registration conditions.</label>
-<button class="btn wide" type="submit">Submit Team Registration</button></form></section>
+<section class="card registration-card team-registration-page">
+  <div class="team-hero">
+    <div><p class="tag">IPSGM 2026–27 · TEAM ENTRY</p><h1>Team Registration</h1>
+    <p class="hint">Build your college team with the exact roster required by the official event rules.</p></div>
+    <div class="team-hero-mark" aria-hidden="true">TEAM<br>ENTRY</div>
+  </div>
+  <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+  <% const p = prefill || {}; const savedMembers = p.members || []; const savedSubs = p.substitutes || []; %>
+  <form method="post" action="/team-register" class="team-layout" id="teamForm">
+    <aside class="team-sidebar">
+      <div class="team-panel">
+        <p class="step-kicker">STEP 01</p><h2>Entry details</h2>
+        <label>Registration category *
+          <select name="participationType" id="participationType" required>
+            <option value="TEAM" <%= p.participation_type !== 'STAFF_TEAM' ? 'selected' : '' %>>Student Team</option>
+            <option value="STAFF_TEAM" <%= p.participation_type === 'STAFF_TEAM' ? 'selected' : '' %>>Staff Team</option>
+          </select>
+        </label>
+        <label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>" placeholder="Enter team name"></label>
+        <label>Gender / Category *
+          <select name="gender" id="teamGender" required><option value="">Select category</option>
+          <option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option>
+          <option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option>
+          <option value="MEN" <%= p.gender === 'MEN' ? 'selected' : '' %>>Men (Staff)</option>
+          <option value="WOMEN" <%= p.gender === 'WOMEN' ? 'selected' : '' %>>Women (Staff)</option></select>
+        </label>
+        <label>Event *
+          <select name="eventName" id="teamEvent" required><option value="">Choose category first</option></select>
+        </label>
+        <div id="rosterSummary" class="roster-summary" aria-live="polite"><span class="summary-icon">◎</span><p>Select a category and event to see the official roster size.</p></div>
+      </div>
+      <div class="team-panel">
+        <p class="step-kicker">STEP 02</p><h2>Institution details</h2>
+        <label>College / Institution *<input name="institutionName" id="teamCollege" required maxlength="180" value="<%= p.institution_name || '' %>" placeholder="College name"></label>
+        <label>District *<input name="district" required maxlength="100" value="<%= p.district || '' %>" placeholder="District"></label>
+      </div>
+      <div class="team-help"><strong>Before submitting</strong><p>Check every name and ID carefully. All roster sizes are validated again by the server.</p></div>
+    </aside>
+    <div class="team-main">
+      <div class="team-panel roster-panel">
+        <div class="roster-heading"><div><p class="step-kicker">STEP 03</p><h2>Playing roster</h2><p class="hint" id="playingHint">Select an event to generate the required player fields.</p></div><span class="roster-count" id="playingCount">—</span></div>
+        <div id="teamMembers" class="roster-grid"></div>
+      </div>
+      <div class="team-panel roster-panel">
+        <div class="roster-heading"><div><p class="step-kicker">STEP 04</p><h2>Substitutes</h2><p class="hint" id="substituteHint">Substitute fields will appear when the selected event allows them.</p></div><span class="roster-count" id="substituteCount">—</span></div>
+        <div id="teamSubstitutes" class="roster-grid"></div>
+      </div>
+      <div class="team-panel confirmation-panel" id="confirmationPanel">
+        <p class="step-kicker">FINAL STEP</p><h2>Confirm eligibility</h2>
+        <label class="agree student-confirm"><input type="checkbox" name="regularStudent" required>I confirm all listed players and substitutes are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
+        <label class="agree staff-confirm"><input type="checkbox" name="staffEligibility" required>I confirm all listed members are eligible Department of Higher Education staff.</label>
+        <label class="agree"><input type="checkbox" name="termsAccepted" required>I confirm the information is correct and accept the IPSGM registration conditions.</label>
+        <button class="btn submit-team-btn" type="submit">Submit Team Registration <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </form>
+</section>
 <script>
 (() => {
-const events=<%- JSON.stringify(teamEvents) %>;
-const rules=<%- JSON.stringify(teamRosterRules) %>;
-const savedEvent=<%- JSON.stringify(p.event_name || "") %>;
-const savedMembers=<%- JSON.stringify(savedMembers) %>;
-const savedSubs=<%- JSON.stringify(savedSubs) %>;
-const gender=document.getElementById("teamGender");
-const eventSelect=document.getElementById("teamEvent");
-const summary=document.getElementById("rosterSummary");
-const membersRoot=document.getElementById("teamMembers");
-const subsRoot=document.getElementById("teamSubstitutes");
-function makeRoster(root,prefix,count,saved){
- root.replaceChildren();
- for(let i=0;i<count;i++){
-  const field=document.createElement("fieldset");field.className="team-member";
-  const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
-  const fields=[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13],["Mobile number *",prefix+"Mobile","tel",10]];
-  for(const [label,name,type,max] of fields){
-   const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
-   const input=document.createElement("input");input.name=name;input.type=type;input.required=true;input.maxLength=max;
-   if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[6-9][0-9]{9}";}
-   if(name.endsWith("Pin"))input.placeholder="26010CS001";
-   const key=name.endsWith("Name")?"full_name":name.endsWith("Pin")?"pin_no":"mobile";
-   input.value=saved[i]?.[key]||"";wrap.append(input);field.append(wrap);
-  }
-  root.append(field);
+ const studentEvents=<%- JSON.stringify(teamEvents) %>;
+ const studentRules=<%- JSON.stringify(teamRosterRules) %>;
+ const staffEvents=<%- JSON.stringify(staffTeamEvents) %>;
+ const staffRules=<%- JSON.stringify(staffTeamRosterRules) %>;
+ const savedType=<%- JSON.stringify(p.participation_type || "TEAM") %>;
+ const savedGender=<%- JSON.stringify(p.gender || "") %>;
+ const savedEvent=<%- JSON.stringify(p.event_name || "") %>;
+ const savedMembers=<%- JSON.stringify(savedMembers) %>;
+ const savedSubs=<%- JSON.stringify(savedSubs) %>;
+ const type=document.getElementById("participationType"),gender=document.getElementById("teamGender"),eventSelect=document.getElementById("teamEvent");
+ const summary=document.getElementById("rosterSummary"),membersRoot=document.getElementById("teamMembers"),subsRoot=document.getElementById("teamSubstitutes");
+ const staffMode=()=>type.value==="STAFF_TEAM";
+ function catalog(){return staffMode()?{events:staffEvents,rules:staffRules}:{events:studentEvents,rules:studentRules};}
+ function setGenderOptions(){
+   const old=gender.value;gender.replaceChildren(new Option("Select category",""));
+   const opts=staffMode()?[["MEN","Men (Staff)"],["WOMEN","Women (Staff)"]]:[["BOYS","Boys"],["GIRLS","Girls"]];
+   opts.forEach(([v,l])=>gender.add(new Option(l,v)));
+   gender.value=opts.some(x=>x[0]===old)?old:(savedType===type.value?savedGender:"");
+   document.querySelectorAll(".student-confirm").forEach(x=>x.hidden=staffMode());
+   document.querySelectorAll(".staff-confirm").forEach(x=>x.hidden=!staffMode());
+   document.querySelector(".student-confirm input").required=!staffMode();
+   document.querySelector(".staff-confirm input").required=staffMode();
+   refreshEvents();
  }
-}
-function refreshEvents(){
- const list=events[gender.value]||[];
- eventSelect.replaceChildren(new Option(list.length?"Select event":"Choose gender first",""));
- list.forEach(n=>eventSelect.add(new Option(n,n)));
- if(list.includes(savedEvent))eventSelect.value=savedEvent;
- refreshRoster();
-}
-function refreshRoster(){
- const rule=rules[eventSelect.value];
- if(!rule){summary.innerHTML="<p class='hint'>Select gender and event to view the official roster size.</p>";membersRoot.replaceChildren();subsRoot.replaceChildren();return;}
- summary.innerHTML="<p><strong>Official roster:</strong> "+rule.playing+" playing player(s) + "+rule.substitutes+" substitute(s) = "+(rule.playing+rule.substitutes)+" total</p>";
- makeRoster(membersRoot,"member",rule.playing,savedMembers);
- makeRoster(subsRoot,"substitute",rule.substitutes,savedSubs);
-}
-gender.addEventListener("change",()=>{eventSelect.value="";refreshEvents();});
-eventSelect.addEventListener("change",refreshRoster);
-refreshEvents();
-try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
+ function makeRoster(root,prefix,count,saved){
+  root.replaceChildren();
+  for(let i=0;i<count;i++){
+   const field=document.createElement("fieldset");field.className="team-member";
+   const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
+   const fields=staffMode()?[["Full name *",prefix+"Name","text",100],["CFMS ID *",prefix+"Cfms","text",8],["Designation *",prefix+"Designation","text",100],["Mobile number *",prefix+"Mobile","tel",10]]:[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13],["Mobile number *",prefix+"Mobile","tel",10]];
+   for(const [label,name,inputType,max] of fields){
+    const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
+    const input=document.createElement("input");input.name=name;input.type=inputType;input.required=true;input.maxLength=max;
+    if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[6-9][0-9]{9}";input.placeholder="10-digit mobile";}
+    if(name.endsWith("Pin"))input.placeholder="26010CS001";
+    if(name.endsWith("Cfms")){input.inputMode="numeric";input.pattern="[0-9]{8}";input.placeholder="8-digit CFMS ID";}
+    const key=name.endsWith("Name")?"full_name":name.endsWith("Pin")?"pin_no":name.endsWith("Cfms")?"cfms_id":name.endsWith("Designation")?"designation":"mobile";
+    input.value=saved[i]?.[key]||"";wrap.append(input);field.append(wrap);
+   }
+   root.append(field);
+  }
+ }
+ function refreshEvents(){
+  const {events}=catalog(),list=events[gender.value]||[];
+  eventSelect.replaceChildren(new Option(list.length?"Select event":"Choose category first",""));
+  list.forEach(n=>eventSelect.add(new Option(n,n)));
+  if(list.includes(savedEvent))eventSelect.value=savedEvent;
+  refreshRoster();
+ }
+ function refreshRoster(){
+  const {rules}=catalog(),rule=rules[eventSelect.value];
+  membersRoot.replaceChildren();subsRoot.replaceChildren();
+  if(!rule){
+   summary.innerHTML="<span class='summary-icon'>◎</span><p>Select a category and event to see the official roster size.</p>";
+   document.getElementById("playingCount").textContent="—";document.getElementById("substituteCount").textContent="—";
+   document.getElementById("playingHint").textContent="Select an event to generate the required player fields.";
+   document.getElementById("substituteHint").textContent="Substitute fields will appear when the selected event allows them.";return;
+  }
+  summary.innerHTML="<span class='summary-icon'>✓</span><p><strong>"+rule.playing+" playing</strong> + <strong>"+rule.substitutes+" substitutes</strong> · "+(rule.playing+rule.substitutes)+" total roster places</p>";
+  document.getElementById("playingCount").textContent=rule.playing+" required";
+  document.getElementById("substituteCount").textContent=rule.substitutes+" allowed";
+  document.getElementById("playingHint").textContent="Enter exactly "+rule.playing+" "+(staffMode()?"staff member(s).":"student player(s).")+" The first player is captain.";
+  document.getElementById("substituteHint").textContent=rule.substitutes? "Enter exactly "+rule.substitutes+" substitute(s).":"This event does not allow additional substitutes.";
+  makeRoster(membersRoot,"member",rule.playing,savedMembers);makeRoster(subsRoot,"substitute",rule.substitutes,savedSubs);
+ }
+ type.addEventListener("change",()=>{gender.value="";eventSelect.value="";refreshType();});
+ function refreshType(){setGenderOptions();}
+ gender.addEventListener("change",()=>{eventSelect.value="";refreshEvents();});
+ eventSelect.addEventListener("change",refreshRoster);
+ if(savedType)type.value=savedType;
+ refreshType();
+ try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
 })();
 </script>
+<style>
+.team-registration-page{max-width:1120px!important;padding:clamp(18px,3vw,34px)!important}
+.team-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:4px 0 24px;border-bottom:1px solid var(--line,#28354a);margin-bottom:24px}
+.team-hero h1{font-size:clamp(34px,5vw,54px);margin:8px 0}
+.team-hero-mark{font:900 28px/0.9 'Barlow Condensed',sans-serif;color:#c7f36b;text-align:right;letter-spacing:2px;opacity:.85}
+.team-layout{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.5fr);gap:22px;align-items:start}
+.team-sidebar,.team-main{display:grid;gap:18px;min-width:0}
+.team-panel{background:#101b2b;border:1px solid #2a3b53;border-radius:16px;padding:20px;min-width:0}
+.team-panel h2{font:800 23px 'Barlow Condensed',sans-serif;margin:0 0 16px;color:#f7f8f4}
+.step-kicker{font-size:10px;font-weight:900;letter-spacing:2px;color:#c7f36b;margin:0 0 8px}
+.team-panel>label,.team-panel label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#dce5f1;margin:12px 0}
+.team-panel input:not([type=checkbox]),.team-panel select{width:100%;min-width:0;min-height:44px;border:1px solid #42536c;border-radius:9px;background:#0a1422;color:#f7f8f4;padding:10px 12px;font:500 14px 'DM Sans',sans-serif}
+.team-panel input:focus,.team-panel select:focus{outline:2px solid #c7f36b;border-color:transparent}
+.roster-summary{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid #4b6238;background:#c7f36b12;border-radius:12px;color:#eaf5d8;font-size:13px;line-height:1.5;margin-top:14px}
+.roster-summary p{margin:0}.summary-icon{font-size:22px;color:#c7f36b}
+.team-help{border-left:3px solid #ff6b35;padding:8px 14px;color:#a4afbf;font-size:12px;line-height:1.6}.team-help strong{color:#f7f8f4}
+.roster-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.roster-heading h2{margin-bottom:4px}.roster-heading .hint{margin:0}
+.roster-count{white-space:nowrap;padding:7px 10px;border-radius:999px;background:#c7f36b18;color:#c7f36b;font-size:11px;font-weight:800}
+.roster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.team-member{border:1px solid #31435c;border-radius:12px;padding:12px;min-width:0;margin:0;background:#0b1524}
+.team-member legend{padding:0 7px;color:#c7f36b;font-size:12px;font-weight:800}
+.team-member label{font-size:11px!important;margin:6px 0!important}
+.team-member input{font-size:13px!important}
+.confirmation-panel .agree{display:flex;grid-template-columns:none;align-items:flex-start;gap:10px;line-height:1.5;font-weight:500}
+.confirmation-panel .agree input{margin-top:3px;accent-color:#c7f36b}
+.submit-team-btn{width:100%;margin-top:18px;min-height:52px}
+@media(max-width:850px){.team-layout{grid-template-columns:1fr}.team-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.team-help{grid-column:1/-1}}
+@media(max-width:560px){.team-registration-page{padding:16px!important}.team-hero-mark{display:none}.team-sidebar,.roster-grid{grid-template-columns:1fr}.team-panel{padding:15px}.roster-heading{align-items:flex-start;flex-direction:column}.roster-count{align-self:flex-start}}
+</style>
 <%- include("partials/foot") %>

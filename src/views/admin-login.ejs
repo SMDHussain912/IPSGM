@@ -5,6 +5,7 @@
     <p class="tag">SECURE ACCESS</p>
     <h1>Welcome back</h1>
     <p class="hint">Sign in to manage registrations and participant records.</p>
+    <p class="hint">Your login session expires 1 hour after signing in. You will need to log in again.</p>
     <% if (error) { %><p class="auth-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/login" autocomplete="on">
       <label for="username">Username</label>

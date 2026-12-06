@@ -251,7 +251,14 @@ function selectFromPin() {
   }
 }
 
-pin.addEventListener("input", selectFromPin);
+pin.addEventListener("input", () => {
+  const err = document.querySelector(".registration-card > .error");
+  if (err && /PIN/i.test(err.textContent)) err.remove();
+  selectFromPin();
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) document.querySelector(".registration-card > .error")?.remove();
+});
 
 document.querySelector("form").addEventListener("submit", (e) => {
   collegePicker.commitIfTyped();

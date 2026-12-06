@@ -317,6 +317,7 @@ app.get("/register-choice", (req, res) => res.render("register-choice"));
 
 app.get("/register", async (req, res, next) => {
   try {
+    res.set("Cache-Control", "no-store");
     let prefill = null;
     if (req.query.edit) {
       const { data, error } = await supabase
@@ -343,6 +344,7 @@ app.get("/register", async (req, res, next) => {
 
 app.get("/staff-register", async (req, res, next) => {
   try {
+    res.set("Cache-Control", "no-store");
     let prefill = null;
     if (req.query.edit) {
       const { data, error } = await supabase
@@ -487,7 +489,19 @@ app.post("/register", async (req, res, next) => {
         athletics,
         games,
         competitionYear,
-        prefill: null,
+        prefill: {
+          reference: editRef,
+          full_name: b.fullName || "",
+          date_of_birth: b.dateOfBirth || "",
+          gender: gender || "",
+          mobile: b.mobile || "",
+          institution_name: b.institutionName || "",
+          district: b.district || "",
+          branch: b.branch || "",
+          pin_no: pin,
+          body_weight_kg: b.bodyWeightKg || "",
+          selected_events: rawEvents,
+        },
       });
 
     const validEvent = (e) =>
@@ -607,11 +621,17 @@ app.post("/register", async (req, res, next) => {
     const reference =
       editRef || "AP-" + crypto.randomUUID().slice(0, 8).toUpperCase();
 
-    let lookup = supabase.from("registrations").select("id").eq("pin_no", pin);
+    const canonicalPin = `${pinMatch[1]}${pinMatch[2]}-${pinMatch[3]}-${pinMatch[4]}`;
+    const compactPin = `${pinMatch[1]}${pinMatch[2]}${pinMatch[3]}${pinMatch[4]}`;
+    let lookup = supabase
+      .from("registrations")
+      .select("id")
+      .in("pin_no", [canonicalPin, compactPin])
+      .limit(1);
     if (editRef) lookup = lookup.neq("reference", editRef);
-    const { data: existing, error: lookupError } = await lookup.maybeSingle();
+    const { data: existingRows, error: lookupError } = await lookup;
     if (lookupError) throw lookupError;
-    if (existing) {
+    if (existingRows?.length) {
       return reject("This PIN number is already registered for the Regional meet.");
     }
 

@@ -1,34 +1,67 @@
 <%- include("partials/head", { title: "Team Registration | IPSGM" }) %>
 <section class="card registration-card">
 <p class="tag">IPSGM 2026–27 · TEAM ENTRY</p><h1>Team Registration</h1>
-<p class="hint">Register a college team. The first listed member is the captain.</p>
+<p class="hint">Choose the event and gender to see the exact official playing-player and substitute requirements. The first playing player is the captain.</p>
 <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
-<% const p = prefill || {}; const members = p.members?.length ? p.members : [{}, {}]; %>
+<% const p = prefill || {}; const savedMembers = p.members || []; const savedSubs = p.substitutes || []; %>
 <form method="post" action="/team-register" class="grid" id="teamForm">
 <label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>"></label>
 <label>Gender *<select name="gender" id="teamGender" required><option value="">Select</option><option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option><option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option></select></label>
 <label class="wide">Team event *<select name="eventName" id="teamEvent" required><option value="">Choose gender first</option></select></label>
+<div class="wide" id="rosterSummary" aria-live="polite"><p class="hint">Select gender and event to view the official roster size.</p></div>
 <label class="wide">College / Institution *<input name="institutionName" id="teamCollege" required maxlength="180" value="<%= p.institution_name || '' %>"></label>
 <label class="wide">District *<input name="district" required maxlength="100" value="<%= p.district || '' %>"></label>
-<div class="wide"><h2>Team roster</h2><p class="hint">Add 2–20 players. The first player is captain. The 20-player ceiling is a technical form limit, not an official roster rule.</p>
-<div id="teamMembers"><% members.forEach((m, i) => { %><fieldset class="team-member"><legend>Member <%= i + 1 %><%= i === 0 ? ' · Captain' : '' %></legend>
-<label>Full name *<input name="memberName" required maxlength="100" value="<%= m.full_name || '' %>"></label>
-<label>Polytechnic PIN *<input name="memberPin" required maxlength="13" placeholder="26010CS001" value="<%= m.pin_no || '' %>"></label>
-<label>Mobile number *<input name="memberMobile" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= m.mobile || '' %>"></label>
-<% if (i > 1) { %><button type="button" class="btn sm danger remove-member">Remove member</button><% } %></fieldset><% }) %></div>
-<button type="button" class="btn secondary" id="addMember">+ Add team member</button></div>
-<label class="wide agree"><input type="checkbox" name="regularStudent" required>I confirm all listed members are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
+<div class="wide"><h2>Playing players</h2><p class="hint">The first player is captain. Enter exactly the number required for this event.</p><div id="teamMembers"></div></div>
+<div class="wide"><h2>Substitutes</h2><p class="hint">Enter the official number of extra/substitute players. Events with no substitutes will not require entries here.</p><div id="teamSubstitutes"></div></div>
+<label class="wide agree"><input type="checkbox" name="regularStudent" required>I confirm all listed players and substitutes are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
 <label class="wide agree"><input type="checkbox" name="termsAccepted" required>I confirm the information is correct and accept the IPSGM registration conditions.</label>
 <button class="btn wide" type="submit">Submit Team Registration</button></form></section>
 <script>
 (() => {
-const events=<%- JSON.stringify(teamEvents) %>, gender=document.getElementById("teamGender"), eventSelect=document.getElementById("teamEvent"), savedEvent=<%- JSON.stringify(p.event_name || "") %>;
-function refreshEvents(){const list=events[gender.value]||[];eventSelect.replaceChildren(new Option(list.length?"Select event":"Choose gender first",""));list.forEach(n=>eventSelect.add(new Option(n,n)));if(list.includes(savedEvent))eventSelect.value=savedEvent;}
-gender.addEventListener("change",refreshEvents);refreshEvents();
-const roster=document.getElementById("teamMembers"),add=document.getElementById("addMember");
-function update(){[...roster.querySelectorAll(".team-member")].forEach((f,i)=>{f.querySelector("legend").textContent="Member "+(i+1)+(i===0?" · Captain":"");const b=f.querySelector(".remove-member");if(b)b.hidden=i<2;});add.disabled=roster.querySelectorAll(".team-member").length>=20;}
-add.addEventListener("click",()=>{if(roster.querySelectorAll(".team-member").length>=20)return;const f=document.createElement("fieldset");f.className="team-member";f.innerHTML='<legend></legend><label>Full name *<input name="memberName" required maxlength="100"></label><label>Polytechnic PIN *<input name="memberPin" required maxlength="13" placeholder="26010CS001"></label><label>Mobile number *<input name="memberMobile" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10"></label><button type="button" class="btn sm danger remove-member">Remove member</button>';roster.append(f);update();f.querySelector("input").focus();});
-roster.addEventListener("click",e=>{if(e.target.closest(".remove-member")){e.target.closest(".team-member").remove();update();}});update();
+const events=<%- JSON.stringify(teamEvents) %>;
+const rules=<%- JSON.stringify(teamRosterRules) %>;
+const savedEvent=<%- JSON.stringify(p.event_name || "") %>;
+const savedMembers=<%- JSON.stringify(savedMembers) %>;
+const savedSubs=<%- JSON.stringify(savedSubs) %>;
+const gender=document.getElementById("teamGender");
+const eventSelect=document.getElementById("teamEvent");
+const summary=document.getElementById("rosterSummary");
+const membersRoot=document.getElementById("teamMembers");
+const subsRoot=document.getElementById("teamSubstitutes");
+function makeRoster(root,prefix,count,saved){
+ root.replaceChildren();
+ for(let i=0;i<count;i++){
+  const field=document.createElement("fieldset");field.className="team-member";
+  const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
+  const fields=[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13],["Mobile number *",prefix+"Mobile","tel",10]];
+  for(const [label,name,type,max] of fields){
+   const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
+   const input=document.createElement("input");input.name=name;input.type=type;input.required=true;input.maxLength=max;
+   if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[6-9][0-9]{9}";}
+   if(name.endsWith("Pin"))input.placeholder="26010CS001";
+   const key=name.endsWith("Name")?"full_name":name.endsWith("Pin")?"pin_no":"mobile";
+   input.value=saved[i]?.[key]||"";wrap.append(input);field.append(wrap);
+  }
+  root.append(field);
+ }
+}
+function refreshEvents(){
+ const list=events[gender.value]||[];
+ eventSelect.replaceChildren(new Option(list.length?"Select event":"Choose gender first",""));
+ list.forEach(n=>eventSelect.add(new Option(n,n)));
+ if(list.includes(savedEvent))eventSelect.value=savedEvent;
+ refreshRoster();
+}
+function refreshRoster(){
+ const rule=rules[eventSelect.value];
+ if(!rule){summary.innerHTML="<p class='hint'>Select gender and event to view the official roster size.</p>";membersRoot.replaceChildren();subsRoot.replaceChildren();return;}
+ summary.innerHTML="<p><strong>Official roster:</strong> "+rule.playing+" playing player(s) + "+rule.substitutes+" substitute(s) = "+(rule.playing+rule.substitutes)+" total</p>";
+ makeRoster(membersRoot,"member",rule.playing,savedMembers);
+ makeRoster(subsRoot,"substitute",rule.substitutes,savedSubs);
+}
+gender.addEventListener("change",()=>{eventSelect.value="";refreshEvents();});
+eventSelect.addEventListener("change",refreshRoster);
+refreshEvents();
 try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
 })();
 </script>

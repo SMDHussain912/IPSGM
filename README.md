@@ -24,4 +24,4 @@ Node.js, Express.js, EJS and PostgreSQL using the native `pg` package. No Prisma
 4. Run `npm install`.
 5. Run `npm start`.
 
-The app creates and updates its PostgreSQL schema automatically on startup. Registration data is stored for a separate future admin/reporting application.
+The app creates and updates its PostgreSQL schema automatically on startup. Registration data is managed through authenticated college accounts.

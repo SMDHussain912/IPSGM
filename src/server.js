@@ -352,7 +352,7 @@ app.get("/college/setup", requireCollegeAuth, (req, res) => {
 
 app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
   try {
-    const username = String(req.body.username || "").trim();
+    const username = String(req.body.username || "").trim().toLowerCase();
     const password = String(req.body.password || "");
     const confirm = String(req.body.confirmPassword || "");
     if (!/^[A-Za-z0-9._-]{5,40}$/.test(username) || username === req.collegeAccount.username) {
@@ -398,9 +398,13 @@ app.get("/college/dashboard", requireCollegeAuth, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.post("/college/logout", requireSameOrigin, (req, res) => {
-  res.clearCookie(COLLEGE_SESSION_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
-  res.redirect("/college/login");
+app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
+  try {
+    const { error } = await supabase.from("college_accounts").update({ session_version: req.collegeAccount.session_version + 1 }).eq("id", req.collegeAccount.id);
+    if (error) throw error;
+    res.clearCookie(COLLEGE_SESSION_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+    res.redirect("/college/login");
+  } catch (err) { next(err); }
 });
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));

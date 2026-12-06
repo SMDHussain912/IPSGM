@@ -16,7 +16,9 @@
             <a href="/">IPSGM <small>INTER POLYTECHNIC SPORTS & GAMES MEET</small></a>
             <div class="header-right">
                 <span>Andhra Polytechnic, Kakinada</span>
-                <a class="nav-pill" href="/">Home</a>
+                <% if (typeof hideHome === 'undefined' || !hideHome) { %>
+                    <a class="nav-pill" href="/">Home</a>
+                <% } %>
                 <% if (typeof hideParticipants === 'undefined' || !hideParticipants) { %>
                     <a class="nav-pill" href="/participants">Participants</a>
                 <% } %>

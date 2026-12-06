@@ -93,6 +93,9 @@ button,input,select,textarea{font:inherit}
 .search-option span{font-size:12px;line-height:1.45}
 .search-option small{flex:0 0 auto;color:var(--muted);font-size:10px}
 .search-empty{padding:12px;color:var(--muted);font-size:12px;margin:0}
+.search-cancel{position:absolute;right:10px;bottom:10px;width:28px;height:28px;border:0;border-radius:999px;background:#cbd5e1;color:#0f172a;font-size:18px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.search-cancel:hover{background:#94a3b8}
+.search-cancel[hidden]{display:none}
 @media(max-width:560px){.search-select>input[type=text]{height:50px;font-size:16px}.search-options{max-height:240px}.search-option{padding:12px 10px}}
 
 .event:has(input:disabled){opacity:.45;cursor:not-allowed}.event input:disabled{cursor:not-allowed}

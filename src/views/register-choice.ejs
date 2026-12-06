@@ -18,25 +18,30 @@
   const input = document.getElementById("defaultCollegeSearch");
   const list = document.getElementById("defaultCollegeOptions");
   const cols = window.IPSGM_CATALOG?.colleges || [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (saved?.name) input.value = saved.name;
-  } catch {}
+  localStorage.removeItem(KEY);
+  sessionStorage.removeItem(KEY);
   const picker = window.IPSGM_SEARCH_SELECT({
-    input, list, options: cols,
+    input, list, options: cols, appendOther: true, otherPlaceholder: "Enter college / institution name...",
     onChoose: c => {
       input.setCustomValidity("");
-      localStorage.setItem(KEY, JSON.stringify({ name: c.name, code: c.code, district: c.district || "" }));
+      if (c.isOther) sessionStorage.removeItem(KEY);
+      else sessionStorage.setItem(KEY, JSON.stringify({ name: c.name, code: c.code, district: c.district || "" }));
+    },
+    onManualInput: v => {
+      input.setCustomValidity("");
+      const val = v.trim();
+      if (val) sessionStorage.setItem(KEY, JSON.stringify({ name: val, code: "OTHER", district: "", isOther: true }));
+      else sessionStorage.removeItem(KEY);
     },
     onClear: () => {
       input.setCustomValidity("");
-      localStorage.removeItem(KEY);
+      sessionStorage.removeItem(KEY);
     }
   });
   document.querySelectorAll('.feature a.btn, a.nav-pill[href="/participants"]').forEach(a => a.addEventListener("click", e => {
     picker.commitIfTyped();
     let hasCollege = false;
-    try { hasCollege = !!JSON.parse(localStorage.getItem(KEY) || "null")?.name; } catch {}
+    try { hasCollege = !!JSON.parse(sessionStorage.getItem(KEY) || "null")?.name; } catch {}
     if (!hasCollege) {
       e.preventDefault();
       input.setCustomValidity("Please select your college/institution from the list.");

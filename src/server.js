@@ -18,8 +18,8 @@ app.get("/favicon.ico",(req,res)=>res.redirect(301,"/favicon.svg"));
 const csvCell=v=>{const s=String(v??""),safe=/^[=+\-@]/.test(s)?"'"+s:s;return '"'+safe.replace(/"/g,'""')+'"';};
 app.get("/participants",async(req,res,next)=>{try{
  const [{data:students,error:e1},{data:staff,error:e2}]=await Promise.all([
-  supabase.from("registrations").select("*").order("created_at",{ascending:false}),
-  supabase.from("staff_registrations").select("*").order("created_at",{ascending:false})
+  supabase.from("registrations").select("*").order("id",{ascending:false}),
+  supabase.from("staff_registrations").select("*").order("id",{ascending:false})
  ]);
  if(e1)throw e1;if(e2)throw e2;
  res.render("participants",{students:students||[],staff:staff||[]});
@@ -31,7 +31,7 @@ app.post("/participants/delete",async(req,res,next)=>{try{
 }catch(err){next(err)}});
 app.get("/participants/export",async(req,res,next)=>{try{
  const isStaff=req.query.type==="staff",college=String(req.query.college||"").trim();
- let query=supabase.from(isStaff?"staff_registrations":"registrations").select("*").order("created_at",{ascending:false});
+ let query=supabase.from(isStaff?"staff_registrations":"registrations").select("*").order("id",{ascending:false});
  if(college)query=query.eq("institution_name",college);
  const {data,error}=await query;
  if(error)throw error;
@@ -45,7 +45,7 @@ app.get("/participants/export",async(req,res,next)=>{try{
  const fmtDob=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")?d.split("-").reverse().join("-"):(d||"");
  const fmtGender=g=>g==="BOYS"?"BOY":g==="GIRLS"?"GIRL":g;
  const pushRow=r=>{
-  const list=r.selected_events||[],fee=isStaff?500:Math.round((r.fee_amount_paise||0)/100);
+  const list=r.selected_events||[],fee=isStaff?500:400;
   const ath=list.filter(e=>e.startsWith("ATHLETICS|")).map(e=>e.slice(10)).join(", ");
   const gam=list.filter(e=>e.startsWith("GAMES|")).map(e=>e.slice(6)).join(", ");
   totalFee+=fee;
@@ -107,7 +107,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
  const {data:existing,error:lookupError}=await lookup.maybeSingle();
  if(lookupError)throw lookupError;
  if(existing)return reject("This CFMS ID has already been registered. Contact the organising college if you need to correct your entry.");
- const payload={cfms_id:b.cfmsId,full_name:b.fullName.trim(),gender,designation:b.designation.trim(),mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),selected_events:events,fee_amount_paise:fee,eligibility_confirmed:true};
+ const payload={cfms_id:b.cfmsId,full_name:b.fullName.trim(),gender,designation:b.designation.trim(),mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),selected_events:events,eligibility_confirmed:true};
  const {error:insertError}=editRef
   ?await supabase.from("staff_registrations").update(payload).eq("reference",editRef)
   :await supabase.from("staff_registrations").insert({reference,...payload});
@@ -124,9 +124,10 @@ app.post("/register",async(req,res,next)=>{try{
  if(!b.fullName?.trim()||!b.dateOfBirth||!["BOYS","GIRLS"].includes(gender)||!events.length||events.some(e=>!validEvent(e)))return reject("Complete all required fields and select valid Athletics/Games events.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||""))return reject("Enter a valid 10-digit mobile number.");
  if(!b.institutionName?.trim()||!b.district?.trim()||!b.branch?.trim()||!b.collegeCode?.trim()||!b.branchCode?.trim())return reject("Select your College and branch from the searchable lists.");
- const pinMatch=pin.match(/^(\d{2})(\d{3})-([A-Z]{1,3})-(\d{3})$/);
- if(!pinMatch)return reject("Enter a valid PIN number in the format 26010-CM-001.");
- if(pinMatch[2]!==b.collegeCode||pinMatch[3]!==b.branchCode)return reject("The selected College and branch must match the college and branch codes in your PIN number.");
+ const pinMatch=pin.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
+ if(!pinMatch)return reject("Enter a valid PIN number (e.g. 26010CS001 or 24010-CM-009).");
+ const pinBranchAliases={CIV:["C"],MEC:["M"],AUT:["A"],EEE:["EE"],ECE:["EC"],CME:["CM","CS"],CAI:["CS"]};
+ if((b.collegeCode!=="OTHER"&&pinMatch[2]!==b.collegeCode)||(b.branchCode!=="OTHER"&&pinMatch[3]!==b.branchCode&&!(pinBranchAliases[b.branchCode]||[]).includes(pinMatch[3])))return reject("The selected College and branch must match the college and branch codes in your PIN number.");
  const joiningYear=2000+Number(pinMatch[1]),yearsSinceJoining=competitionYear-joiningYear;
  if(yearsSinceJoining<0||yearsSinceJoining>2)return reject("Not eligible: your PIN indicates that you joined in "+joiningYear+". Students can participate only during their first three academic years.");
  if(!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth))return reject("Enter a valid date of birth.");
@@ -139,16 +140,16 @@ app.post("/register",async(req,res,next)=>{try{
  if((!athEvents.length&&!gamesCount)||athEvents.length>athLimit||gamesCount>2)return reject(gender==="GIRLS"?"Select at least 1 Athletics event or 1 Game (Girls max: 2 Athletics, 2 Games).":"Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games).");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
  const fee=40000,reference=editRef||"AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
- let lookup=supabase.from("registrations").select("id").eq("pin_no",pin).eq("stage","REGIONAL");
+ let lookup=supabase.from("registrations").select("id").eq("pin_no",pin);
  if(editRef)lookup=lookup.neq("reference",editRef);
  const {data:existing,error:lookupError}=await lookup.maybeSingle();
  if(lookupError)throw lookupError;
  if(existing)return reject("This PIN number is already registered for the Regional meet.");
- const payload={full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,stage:"REGIONAL",sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),body_weight_kg:Number(b.bodyWeightKg),fee_amount_paise:fee,terms_accepted:true,is_regular_student:true};
+ const payload={full_name:b.fullName.trim(),date_of_birth:b.dateOfBirth,gender,mobile:b.mobile,institution_name:b.institutionName.trim(),district:b.district.trim(),branch:b.branch.trim(),pin_no:pin,sports_categories:categories,selected_events:events.map(e=>e.category+"|"+e.name),body_weight_kg:Number(b.bodyWeightKg)};
  const {error:insertError}=editRef
   ?await supabase.from("registrations").update(payload).eq("reference",editRef)
   :await supabase.from("registrations").insert({reference,...payload});
- if(insertError){if(insertError.code==="23505"&&insertError.message?.includes("registrations_pin_stage_unique"))return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
+ if(insertError){if(insertError.code==="23505"&&(insertError.message?.includes("registrations_pin_unique")||insertError.message?.includes("registrations_pin_stage_unique")))return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
  const dob=new Date(b.dateOfBirth+"T00:00:00Z"),refDate=new Date("2026-06-01T00:00:00Z");
  let age=refDate.getUTCFullYear()-dob.getUTCFullYear();
  if(refDate.getUTCMonth()<dob.getUTCMonth()||(refDate.getUTCMonth()===dob.getUTCMonth()&&refDate.getUTCDate()<dob.getUTCDate()))age--;

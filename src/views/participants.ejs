@@ -22,16 +22,17 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Students registrations">
     <table class="data-table">
       <thead>
-        <tr><th scope="col">Ref</th><th scope="col">Name</th><th scope="col">PIN</th><th scope="col">Gender</th><th scope="col">Mobile</th><th scope="col">College</th><th scope="col">Branch</th><th scope="col">Weight</th><th scope="col">Events</th><th scope="col">Fee</th><th scope="col">Actions</th></tr>
+        <tr><th scope="col">Ref</th><th scope="col">Name</th><th scope="col">PIN</th><th scope="col">Date of Birth</th><th scope="col">Gender</th><th scope="col">Mobile</th><th scope="col">College</th><th scope="col">Branch</th><th scope="col">Weight</th><th scope="col">Events</th><th scope="col">Fee</th><th scope="col">Actions</th></tr>
       </thead>
       <tbody id="studentsBody">
-        <tr id="studentsEmptyRow" <%= students.length ? 'hidden' : '' %>><td colspan="11" class="hint">No student registrations found.</td></tr>
+        <tr id="studentsEmptyRow" <%= students.length ? 'hidden' : '' %>><td colspan="12" class="hint">No student registrations found.</td></tr>
         <% let studentTotalFee = 0; %>
-        <% students.forEach(s => { const sFee = Math.round((s.fee_amount_paise || 0) / 100); studentTotalFee += sFee; %>
+        <% students.forEach(s => { const sFee = 400; studentTotalFee += sFee; %>
           <tr class="p-row" data-list="students" data-college="<%= s.institution_name %>" data-fee="<%= sFee %>">
             <td><b><%= s.reference %></b></td>
             <td><%= s.full_name %></td>
             <td><%= s.pin_no %></td>
+            <td style="white-space:nowrap"><%= /^\d{4}-\d{2}-\d{2}$/.test(s.date_of_birth || '') ? s.date_of_birth.split('-').reverse().join('-') : (s.date_of_birth || '—') %></td>
             <td><%= s.gender %></td>
             <td><%= s.mobile %></td>
             <td><%= s.institution_name %></td>
@@ -66,7 +67,6 @@
       <tbody id="staffBody">
         <tr id="staffEmptyRow" <%= staff.length ? 'hidden' : '' %>><td colspan="10" class="hint">No staff registrations found.</td></tr>
         <% let staffTotalFee = 0; %>
-        <%# shortcut: flat 500 per staff person ignores old per-event fee_amount_paise rows; read fee_amount_paise after DB backfill %>
         <% staff.forEach(st => { const stFee = 500; staffTotalFee += stFee; %>
           <tr class="p-row" data-list="staff" data-college="<%= st.institution_name %>" data-fee="<%= stFee %>">
             <td><b><%= st.reference %></b></td>
@@ -102,7 +102,7 @@ const q = document.getElementById("searchParticipants"), cf = document.getElemen
 let selectedCollege = "";
 let exactCollegeMatch = false;
 try {
-  const def = JSON.parse(localStorage.getItem("ipsgm_default_college") || "null");
+  const def = JSON.parse(sessionStorage.getItem("ipsgm_default_college") || "null");
   if (def?.name) {
     cf.value = def.name;
     selectedCollege = def.name;

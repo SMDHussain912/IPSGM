@@ -10,19 +10,22 @@ CREATE TABLE IF NOT EXISTS public.registrations (
  district VARCHAR(100) NOT NULL,
  branch VARCHAR(100) NOT NULL,
  pin_no VARCHAR(20) NOT NULL,
- stage VARCHAR(12) NOT NULL DEFAULT 'REGIONAL' CHECK(stage IN ('REGIONAL','STATE')),
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL,
- body_weight_kg NUMERIC(5,2),
- fee_amount_paise INTEGER NOT NULL,
- terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
- is_regular_student BOOLEAN NOT NULL DEFAULT FALSE,
- created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ body_weight_kg NUMERIC(5,2)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS registrations_pin_stage_unique ON public.registrations(pin_no,stage);
+DROP INDEX IF EXISTS registrations_pin_stage_unique;
+DROP INDEX IF EXISTS registrations_created_at_idx;
+ALTER TABLE public.registrations
+ DROP COLUMN IF EXISTS email,
+ DROP COLUMN IF EXISTS stage,
+ DROP COLUMN IF EXISTS fee_amount_paise,
+ DROP COLUMN IF EXISTS terms_accepted,
+ DROP COLUMN IF EXISTS is_regular_student,
+ DROP COLUMN IF EXISTS created_at;
+CREATE UNIQUE INDEX IF NOT EXISTS registrations_pin_unique ON public.registrations(pin_no);
 CREATE INDEX IF NOT EXISTS registrations_institution_idx ON public.registrations(institution_name);
 CREATE INDEX IF NOT EXISTS registrations_district_idx ON public.registrations(district);
-CREATE INDEX IF NOT EXISTS registrations_created_at_idx ON public.registrations(created_at);
 CREATE INDEX IF NOT EXISTS registrations_pin_no_idx ON public.registrations(pin_no);
 CREATE TABLE IF NOT EXISTS public.staff_registrations (
  id BIGSERIAL PRIMARY KEY,
@@ -35,10 +38,12 @@ CREATE TABLE IF NOT EXISTS public.staff_registrations (
  institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL,
  selected_events TEXT[] NOT NULL,
- fee_amount_paise INTEGER NOT NULL,
- eligibility_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
- created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ eligibility_confirmed BOOLEAN NOT NULL DEFAULT FALSE
 );
+ALTER TABLE public.staff_registrations
+ DROP COLUMN IF EXISTS email,
+ DROP COLUMN IF EXISTS fee_amount_paise,
+ DROP COLUMN IF EXISTS created_at;
 CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON public.staff_registrations(institution_name);
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_registrations ENABLE ROW LEVEL SECURITY;

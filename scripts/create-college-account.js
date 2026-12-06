@@ -14,7 +14,7 @@ const ask = label => new Promise(resolve => rl.question(label, resolve));
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
   const quote = value => "'" + value.replace(/'/g, "''") + "'";
   console.log("\\nRun this SQL in Supabase SQL Editor after college-auth.sql:\\n");
-  console.log("INSERT INTO public.college_accounts (username, institution_name, password_hash, must_change_credentials) VALUES (" + [quote(username), quote(college), quote("scrypt$" + salt + "$" + hash), "TRUE"].join(", ") + ");");
+  console.log("INSERT INTO public.college_accounts (college_id, username, institution_name, password_hash, must_change_credentials) SELECT c.id, " + [quote(username), "c.institution_name", quote("scrypt$" + salt + "$" + hash), "TRUE"].join(", ") + " FROM public.colleges c WHERE lower(trim(c.institution_name)) = lower(trim(" + quote(college) + "));");
   console.log("\\nDeliver temporary credentials privately. Both username and password must be changed at first login.");
  } catch (error) { console.error(error.message); process.exitCode = 1; }
  finally { rl.close(); }

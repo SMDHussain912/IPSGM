@@ -32,7 +32,7 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
 const SESSION_COOKIE = "ipsgm_admin_jwt";
-const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const SESSION_TTL_SECONDS = 60 * 60;
 const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
 const adminUsername = process.env.ADMIN_USERNAME || "";
 const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH || "";

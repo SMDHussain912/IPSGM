@@ -138,6 +138,19 @@ const teamEvents = {
   ],
 };
 
+// Official IPSGM 2026-27 roster limits from the supplied guidelines (page 14).
+// Relay entry forms specify four participants per relay (pages 16-18).
+const teamRosterRules = {
+  "4 x 100m Relay": { playing: 4, substitutes: 0 },
+  "4 x 400m Relay": { playing: 4, substitutes: 0 },
+  "Volleyball": { playing: 6, substitutes: 6 },
+  "Kabaddi": { playing: 7, substitutes: 5 },
+  "Ball Badminton": { playing: 5, substitutes: 5 },
+  "Kho-Kho": { playing: 9, substitutes: 3 },
+  "Table Tennis (Doubles)": { playing: 2, substitutes: 0 },
+  "Badminton (Doubles)": { playing: 2, substitutes: 0 },
+};
+
 const pinBranchAliases = {
   CIV: ["C"],
   MEC: ["M"],
@@ -376,7 +389,7 @@ app.get("/register", async (req, res, next) => {
 
 app.get("/team-register", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.render("team-register", { error: null, teamEvents, prefill: null });
+  res.render("team-register", { error: null, teamEvents, teamRosterRules, prefill: null });
 });
 
 app.post("/team-register", async (req, res, next) => {
@@ -384,15 +397,23 @@ app.post("/team-register", async (req, res, next) => {
     const b = req.body;
     const gender = b.gender;
     const eventName = String(b.eventName || "").trim();
-    const members = [].concat(b.memberName || []).map((name, i) => ({
-      full_name: String(name || "").trim(),
-      pin_no: String([].concat(b.memberPin || [])[i] || "").trim().toUpperCase(),
-      mobile: String([].concat(b.memberMobile || [])[i] || "").trim(),
-    }));
+    const readRoster = (prefix) => {
+      const names = [].concat(b[prefix + "Name"] || []);
+      const pins = [].concat(b[prefix + "Pin"] || []);
+      const mobiles = [].concat(b[prefix + "Mobile"] || []);
+      return names.map((name, i) => ({
+        full_name: String(name || "").trim(),
+        pin_no: String(pins[i] || "").trim().toUpperCase(),
+        mobile: String(mobiles[i] || "").trim(),
+      }));
+    };
+    const members = readRoster("member");
+    const substitutes = readRoster("substitute");
     const reject = (message) =>
       res.status(400).render("team-register", {
         error: message,
         teamEvents,
+        teamRosterRules,
         prefill: {
           team_name: b.teamName || "",
           event_name: eventName,
@@ -410,12 +431,13 @@ app.post("/team-register", async (req, res, next) => {
     if (!b.institutionName?.trim() || !b.district?.trim()) {
       return reject("Enter the college/institution and district.");
     }
-    if (members.length < 2 || members.length > 20) {
-      return reject("Add between 2 and 20 team members. The form limit is technical; confirm official event roster sizes with the organisers.");
+    const rosterRule = teamRosterRules[eventName];
+    if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
+      return reject("This event requires exactly " + (rosterRule?.playing ?? 0) + " playing player(s) and " + (rosterRule?.substitutes ?? 0) + " substitute(s).");
     }
     const seenPins = new Set();
     let teamCollegeCode = null;
-    for (const [i, member] of members.entries()) {
+    for (const [i, member] of [...members, ...substitutes].entries()) {
       if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
@@ -445,6 +467,10 @@ app.post("/team-register", async (req, res, next) => {
       ...member,
       role: index === 0 ? "CAPTAIN" : "PLAYER",
     }));
+    const substituteMembers = substitutes.map((member) => ({
+      ...member,
+      role: "SUBSTITUTE",
+    }));
     const captain = playingMembers[0];
     const { error } = await supabase.from("team_registrations").insert({
       reference,
@@ -454,6 +480,7 @@ app.post("/team-register", async (req, res, next) => {
       institution_name: b.institutionName.trim(),
       district: b.district.trim(),
       playing_members: playingMembers,
+      substitutes: substituteMembers,
       captain,
     });
     if (error) throw error;
@@ -470,7 +497,8 @@ app.post("/team-register", async (req, res, next) => {
           ["Gender", gender],
           ["College / Institution", b.institutionName.trim()],
           ["District", b.district.trim()],
-          ["Team Members", members.map((m) => m.full_name + " (" + m.pin_no + ")")],
+          ["Playing Players", members.map((m) => m.full_name + " (" + m.pin_no + ")")],
+          ["Substitutes", substitutes.map((m) => m.full_name + " (" + m.pin_no + ")")],
         ],
       },
     });

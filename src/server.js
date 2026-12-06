@@ -362,7 +362,18 @@ app.get("/", (req, res) =>
   res.render("home", { college: "Andhra Polytechnic, Kakinada" })
 );
 app.get("/terms", (req, res) => res.render("terms"));
-app.get("/register-choice", (req, res) => res.render("register-choice"));
+app.get("/register-choice", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "college" });
+});
+app.get("/register-choice/type", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "type" });
+});
+app.get("/register-choice/category", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("register-choice", { step: "category" });
+});
 
 app.get("/register", async (req, res, next) => {
   try {

@@ -145,6 +145,7 @@ const teamRosterRules = {
   "Kho-Kho": { playing: 9, substitutes: 3 },
   "Table Tennis (Doubles)": { playing: 2, substitutes: 0 },
   "Badminton (Doubles)": { playing: 2, substitutes: 0 },
+  "Cricket": { playing: 11, substitutes: 4 },
 };
 
 // Student event limits are shared across individual and team registrations.
@@ -595,7 +596,7 @@ app.post("/team-register", async (req, res, next) => {
       if (!pinMatch) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
-      if (b.collegeCode !== "OTHER" && pinMatch[2] !== b.collegeCode) {
+      if (b.collegeCode && b.collegeCode !== "OTHER" && pinMatch[2] !== b.collegeCode) {
         return reject("Member " + (i + 1) + ": the PIN number does not match the selected college.");
       }
       member.pin_no = pinMatch[1] + pinMatch[2] + "-" + pinMatch[3] + "-" + pinMatch[4];
@@ -621,7 +622,7 @@ app.post("/team-register", async (req, res, next) => {
       for (const member of [...members, ...substitutes]) {
         const key = normalizePin(member.pin_no);
         const individual = (individualRows || []).find((row) => normalizePin(row.pin_no) === key);
-        const memberships = (existingTeams || []).filter((team) => [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
+        const memberships = (existingTeams || []).filter((team) => (!editRef || team.reference !== editRef) && [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
         const sportsCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("ATHLETICS|")).length;
         const gamesCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("GAMES|")).length + memberships.length;
         const sportsLimit = gender === "GIRLS" ? 2 : 3;
@@ -711,11 +712,25 @@ app.post("/staff-register", async (req, res, next) => {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
     const gender = b.gender;
-    const editRef = ""; // Registration Viewer branch is insert-only; edits are disabled server-side.
+    const editRef = (b.editReference || "").trim();
     const reject = (reason) =>
       res
         .status(400)
-        .render("staff-register", { error: reason, staffGames, prefill: null });
+        .render("staff-register", {
+          error: reason,
+          staffGames,
+          prefill: {
+            reference: editRef,
+            cfms_id: b.cfmsId || "",
+            full_name: b.fullName || "",
+            gender: gender || "",
+            designation: b.designation || "",
+            mobile: b.mobile || "",
+            institution_name: b.institutionName || "",
+            district: b.district || "",
+            selected_events: events,
+          },
+        });
 
     const allowed = staffGames[gender];
     if (!/^[0-9]{8}$/.test(b.cfmsId || "")) {

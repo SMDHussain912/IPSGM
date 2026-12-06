@@ -19,7 +19,9 @@
                 <% if (typeof hideHome === 'undefined' || !hideHome) { %>
                     <a class="nav-pill" href="/">Home</a>
                 <% } %>
-                <a class="nav-pill" href="/participants">Participants</a>
+                <% if (typeof hideParticipants === 'undefined' || !hideParticipants) { %>
+                    <a class="nav-pill" href="/participants">Participants</a>
+                <% } %>
             </div>
         </header>
         <script>

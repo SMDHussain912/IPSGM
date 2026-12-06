@@ -885,3 +885,23 @@ main:has(.participants-card){max-width:1360px}
 .college-login-recovery .hint{margin:10px 0 0;padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f1f5f9;text-align:left}
 .college-login-card .error{margin:0 0 18px}
 @media(max-width:560px){.college-login{min-height:calc(100vh - 150px);padding:20px 8px}.college-login-card{border-radius:16px;padding:25px 19px}}
+
+
+/* College participant dashboard */
+.college-dashboard{max-width:100%;padding:10px 0 34px}
+.college-dashboard-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.college-dashboard-heading h1{margin:8px 0}
+.college-dashboard-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.college-dashboard-actions form{margin:0}
+.college-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+.college-summary-grid article{padding:17px 18px;border:1px solid #94a3b8;border-radius:14px;background:#e2e8f0;display:flex;flex-direction:column;gap:8px}
+.college-summary-grid article span{font-size:12px;font-weight:700;color:#475569}
+.college-summary-grid article strong{font-size:28px;line-height:1;color:#1d4ed8}
+.college-dashboard .toolbar{margin:18px 0}
+.college-dashboard .toolbar input[type=search]{width:100%;min-width:0}
+.college-dashboard .table-wrap{margin-bottom:20px}
+.college-dashboard .data-table{min-width:760px}
+.college-dashboard .data-table td{color:#1e293b}
+.college-dashboard .data-table tr[hidden]{display:none}
+@media(max-width:720px){.college-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.college-dashboard-heading{align-items:flex-start}.college-dashboard-actions{width:100%}}
+@media(max-width:420px){.college-summary-grid{gap:8px}.college-summary-grid article{padding:13px}.college-summary-grid article strong{font-size:24px}}

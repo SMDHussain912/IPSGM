@@ -16,6 +16,23 @@
             <a href="/">IPSGM <small>INTER POLYTECHNIC SPORTS & GAMES MEET</small></a>
             <div class="header-right">
                 <span>Andhra Polytechnic, Kakinada</span>
+                <%
+                  const backTargets = {
+                    "/college/setup": ["/college/login", "Back to login"],
+                    "/college/dashboard": ["/college/login", "Back to login"],
+                    "/register-choice": ["/college/dashboard", "Back to dashboard"],
+                    "/register": ["/register-choice", "Back to registration choices"],
+                    "/staff-register": ["/register-choice", "Back to registration choices"],
+                    "/team-register": ["/register-choice", "Back to registration choices"],
+                    "/participants": ["/college/dashboard", "Back to dashboard"],
+                    "/success": ["/participants", "Back to participants"],
+                    "/terms": ["/", "Back to home"]
+                  };
+                  const backTarget = backTargets[typeof currentPath === "string" ? currentPath : ""];
+                %>
+                <% if (backTarget) { %>
+                    <a class="nav-pill back-pill" href="<%= backTarget[0] %>">← <%= backTarget[1] %></a>
+                <% } %>
                 <% if (typeof hideHome === 'undefined' || !hideHome) { %>
                     <a class="nav-pill" href="/">Home</a>
                 <% } %>

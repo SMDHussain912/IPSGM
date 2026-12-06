@@ -8,6 +8,7 @@
     <p class="hint">Your login session expires 1 hour after signing in. You will need to log in again.</p>
     <% if (error) { %><p class="auth-error" role="alert"><%= error %></p><% } %>
     <form method="post" action="/admin/login" autocomplete="on">
+      <input type="hidden" name="returnTo" value="<%= returnTo %>">
       <label for="username">Username</label>
       <input id="username" name="username" type="text" autocomplete="username" required maxlength="100" autofocus>
       <label for="password">Password</label>

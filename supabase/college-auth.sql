@@ -81,7 +81,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS college_accounts_one_account_per_college
 -- session tokens, or raw authentication secrets in this table.
 CREATE TABLE IF NOT EXISTS public.security_audit_logs (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  actor_type VARCHAR(20) NOT NULL CHECK (actor_type IN ('COLLEGE', 'ADMIN', 'SYSTEM')),
+  actor_type VARCHAR(20) NOT NULL CHECK (actor_type IN ('COLLEGE', 'SYSTEM')),
   actor_account_id UUID,
   college_id UUID REFERENCES public.colleges(id) ON DELETE SET NULL,
   event_type VARCHAR(60) NOT NULL,

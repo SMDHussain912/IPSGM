@@ -114,11 +114,11 @@ GRANT ALL ON public.security_audit_logs TO service_role;
 CREATE OR REPLACE FUNCTION public.prevent_security_audit_log_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $function$
 BEGIN
   RAISE EXCEPTION 'security_audit_logs is append-only';
 END;
-$;
+$function$;
 
 DROP TRIGGER IF EXISTS security_audit_logs_no_mutation ON public.security_audit_logs;
 CREATE TRIGGER security_audit_logs_no_mutation

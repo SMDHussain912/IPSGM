@@ -83,6 +83,7 @@ function requireSameOrigin(req, res, next) {
 
 app.use((req, res, next) => {
   res.locals.isCollege = Boolean(readCollegeSession(req));
+  res.locals.currentPath = req.path;
   next();
 });
 

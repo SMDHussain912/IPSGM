@@ -444,7 +444,6 @@ app.get("/register", requireCollegeAuth, async (req, res, next) => {
 });
 
 app.get("/team-register", requireCollegeAuth, async (req, res, next) => {
-  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
     let prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
@@ -453,9 +452,9 @@ app.get("/team-register", requireCollegeAuth, async (req, res, next) => {
       if (editRef.length > 80) return res.status(400).send("Invalid team reference.");
       const { data, error } = await supabase.from("team_registrations")
         .select("reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes")
-        .eq("reference", editRef).maybeSingle();
+        .eq("reference", editRef).eq("institution_name", req.collegeAccount.institution_name).maybeSingle();
       if (error) throw error;
-      if (!data) return res.status(404).send("Team registration not found.");
+      if (!data) return res.status(404).send("Team registration not found in your college.");
       const firstStudentPin = (data.playing_members || []).find(member => member.pin_no)?.pin_no || "";
       const pinMatch = String(firstStudentPin).match(/^\\d{2}(\\d{3})/);
       prefill = {
@@ -478,16 +477,16 @@ app.get("/team-register", requireCollegeAuth, async (req, res, next) => {
 });
 
 app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
-  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
+    const institutionName = req.collegeAccount.institution_name;
     const editRef = String(b.editReference || "").trim();
     let existingTeam = null;
     if (editRef) {
       if (editRef.length > 80) return res.status(400).send("Invalid team reference.");
       const { data, error } = await supabase.from("team_registrations")
         .select("reference, participation_type")
-        .eq("reference", editRef).maybeSingle();
+        .eq("reference", editRef).eq("institution_name", institutionName).maybeSingle();
       if (error) throw error;
       if (!data) return res.status(404).send("Team registration not found.");
       existingTeam = data;
@@ -540,8 +539,8 @@ app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, re
     if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
       return reject("Enter the team name, choose a gender and select a valid team event.");
     }
-    if (!b.institutionName?.trim() || !b.district?.trim()) {
-      return reject("Enter the college/institution and district.");
+    if (!b.district?.trim()) {
+      return reject("Enter the district.");
     }
     const rosterRule = rosterCatalog[eventName];
     if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
@@ -630,7 +629,7 @@ app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, re
       captain,
     };
     const { data: savedTeam, error } = editRef
-      ? await supabase.from("team_registrations").update(teamPayload).eq("reference", editRef).select("reference").maybeSingle()
+      ? await supabase.from("team_registrations").update(teamPayload).eq("reference", editRef).eq("institution_name", institutionName).select("reference").maybeSingle()
       : await supabase.from("team_registrations").insert({ reference, ...teamPayload }).select("reference").maybeSingle();
     if (error) {
       if (error.code === "P0001") return reject(error.message);
@@ -650,7 +649,7 @@ app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, re
           ["Team Name", b.teamName.trim()],
           ["Event", eventName],
           ["Gender", gender],
-          ["College / Institution", b.institutionName.trim()],
+          ["College / Institution", institutionName],
           ["District", b.district.trim()],
           ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
           ["Substitutes", substitutes.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
@@ -663,7 +662,6 @@ app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, re
 });
 
 app.get("/staff-register", requireCollegeAuth, async (req, res, next) => {
-  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -672,7 +670,7 @@ app.get("/staff-register", requireCollegeAuth, async (req, res, next) => {
         .from("staff_registrations")
         .select("*")
         .eq("reference", String(req.query.edit))
-        .maybeSingle();
+        .eq("institution_name", req.collegeAccount.institution_name).maybeSingle();
       if (error) throw error;
       prefill = data;
     }
@@ -683,7 +681,6 @@ app.get("/staff-register", requireCollegeAuth, async (req, res, next) => {
 });
 
 app.post("/staff-register", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
-  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
@@ -691,10 +688,10 @@ app.post("/staff-register", requireCollegeAuth, requireSameOrigin, async (req, r
     const editRef = (b.editReference || "").trim();
     const institutionName = req.collegeAccount.institution_name;
     if (editRef) {
-      const { data: ownedRecord, error: ownershipError } = await supabase.from("registrations")
+      const { data: ownedRecord, error: ownershipError } = await supabase.from("staff_registrations")
         .select("reference").eq("reference", editRef).eq("institution_name", institutionName).maybeSingle();
       if (ownershipError) throw ownershipError;
-      if (!ownedRecord) return res.status(404).send("Student registration not found in your college.");
+      if (!ownedRecord) return res.status(404).send("Staff registration not found in your college.");
     }
     const reject = (reason) =>
       res
@@ -758,7 +755,7 @@ app.post("/staff-register", requireCollegeAuth, requireSameOrigin, async (req, r
       ? await supabase
           .from("staff_registrations")
           .update(payload)
-          .eq("reference", editRef)
+          .eq("reference", editRef).eq("institution_name", institutionName)
       : await supabase
           .from("staff_registrations")
           .insert({ reference, ...payload });
@@ -989,7 +986,7 @@ app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, ne
       ? await supabase
           .from("registrations")
           .update(payload)
-          .eq("reference", editRef)
+          .eq("reference", editRef).eq("institution_name", institutionName)
       : await supabase.from("registrations").insert({ reference, ...payload });
 
     if (insertError) {

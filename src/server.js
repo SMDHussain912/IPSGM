@@ -414,13 +414,23 @@ app.post("/team-register", async (req, res, next) => {
       return reject("Add between 2 and 20 team members. The form limit is technical; confirm official event roster sizes with the organisers.");
     }
     const seenPins = new Set();
+    let teamCollegeCode = null;
     for (const [i, member] of members.entries()) {
       if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
-      if (!/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/.test(member.pin_no)) {
+      const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
+      if (!pinMatch) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }
+      const joiningYear = 2000 + Number(pinMatch[1]);
+      if (competitionYear - joiningYear < 0 || competitionYear - joiningYear > 2) {
+        return reject("Member " + (i + 1) + ": only students in their first three academic years are eligible.");
+      }
+      if (teamCollegeCode && teamCollegeCode !== pinMatch[2]) {
+        return reject("All team members must have PIN numbers from the same Polytechnic college code.");
+      }
+      teamCollegeCode = pinMatch[2];
       if (seenPins.has(member.pin_no)) {
         return reject("A PIN number cannot appear more than once in the same team.");
       }

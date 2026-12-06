@@ -393,7 +393,8 @@ app.get("/register", async (req, res, next) => {
 
 app.get("/team-register", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill: null });
+  const prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
+  res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
 });
 
 app.post("/team-register", async (req, res, next) => {

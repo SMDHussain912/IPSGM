@@ -803,7 +803,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
         return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
       }
       if (isStaffTeam) {
-        if (!/^\\d{8}$/.test(member.cfms_id) || !member.designation) {
+        if (!/^\d{8}$/.test(member.cfms_id) || !member.designation) {
           return reject("Staff member " + (i + 1) + ": enter an 8-digit CFMS ID and designation.");
         }
         if (seenPins.has(member.cfms_id)) {
@@ -812,7 +812,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
         seenPins.add(member.cfms_id);
         continue;
       }
-      const pinMatch = member.pin_no.match(/^(\\d{2})(\\d{3})-?([A-Z]{1,3})-?(\\d{3})$/);
+      const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
       if (!pinMatch) {
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
       }

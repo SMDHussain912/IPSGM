@@ -31,11 +31,13 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
-const SESSION_COOKIE = "ipsgm_admin_session";
+const SESSION_COOKIE = "ipsgm_admin_jwt";
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
 const adminUsername = process.env.ADMIN_USERNAME || "";
 const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH || "";
+const ADMIN_JWT_ISSUER = "ipsgm-admin";
+const ADMIN_JWT_AUDIENCE = "ipsgm-admin-portal";
 
 function safeEqual(a, b) {
   const left = Buffer.from(String(a));
@@ -52,23 +54,43 @@ function verifyAdminPassword(password) {
   return safeEqual(actual, expected);
 }
 
-function signSession(payload) {
-  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
-  return encoded + "." + signature;
+// RFC 7519 JWT using HS256. The signing secret must be a high-entropy server secret.
+function signAdminJwt() {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: adminUsername,
+    iss: ADMIN_JWT_ISSUER,
+    aud: ADMIN_JWT_AUDIENCE,
+    iat: now,
+    exp: now + SESSION_TTL_SECONDS
+  })).toString("base64url");
+  const signingInput = header + "." + payload;
+  const signature = crypto.createHmac("sha256", sessionSecret).update(signingInput).digest("base64url");
+  return signingInput + "." + signature;
 }
 
 function readAdminSession(req) {
   if (!sessionSecret || sessionSecret.length < 32) return null;
-  const token = String(req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(SESSION_COOKIE + "="))?.slice(SESSION_COOKIE.length + 1);
+  const token = String(req.headers.cookie || "").split(";").map(v => v.trim())
+    .find(v => v.startsWith(SESSION_COOKIE + "="))?.slice(SESSION_COOKIE.length + 1);
   if (!token) return null;
-  const [encoded, signature, extra] = token.split(".");
-  if (!encoded || !signature || extra) return null;
-  const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some(part => !part)) return null;
+  const [encodedHeader, encodedPayload, signature] = parts;
+  const signingInput = encodedHeader + "." + encodedPayload;
+  const expected = crypto.createHmac("sha256", sessionSecret).update(signingInput).digest("base64url");
   if (!safeEqual(signature, expected)) return null;
   try {
-    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    if (payload.user !== adminUsername || !Number.isInteger(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf8"));
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+    const now = Math.floor(Date.now() / 1000);
+    if (header.alg !== "HS256" || header.typ !== "JWT" ||
+        payload.sub !== adminUsername || payload.iss !== ADMIN_JWT_ISSUER ||
+        payload.aud !== ADMIN_JWT_AUDIENCE ||
+        !Number.isInteger(payload.iat) || payload.iat > now + 60 ||
+        !Number.isInteger(payload.exp) || payload.exp <= now ||
+        payload.exp - payload.iat > SESSION_TTL_SECONDS) return null;
     return payload;
   } catch { return null; }
 }
@@ -453,7 +475,7 @@ app.post("/admin/login", adminLoginLimiter, requireSameOrigin, (req, res) => {
   if (!safeEqual(username, adminUsername) || !verifyAdminPassword(password)) {
     return res.status(401).render("admin-login", { error: "Invalid username or password." });
   }
-  const token = signSession({ user: adminUsername, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS });
+  const token = signAdminJwt();
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

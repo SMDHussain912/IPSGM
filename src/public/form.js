@@ -41,15 +41,10 @@ const TRACK = new Set([
 const G = {
   BOYS: [
     "Chess",
-    "Volleyball",
-    "Kabaddi",
     "Table Tennis (Singles)",
     "Table Tennis (Doubles)",
     "Badminton (Singles)",
     "Badminton (Doubles)",
-    "Ball Badminton",
-    "Kho-Kho",
-    "Cricket",
   ],
   GIRLS: [
     "Chess",

@@ -194,7 +194,7 @@ try {
   const selectedCollege = JSON.parse(
     sessionStorage.getItem("ipsgm_default_college") || "null"
   );
-  if (selectedCollege?.name) {
+  if (!collegeInput.readOnly && selectedCollege?.name) {
     const match = catalog.colleges.find(
       (college) => college.name === selectedCollege.name
     );

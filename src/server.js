@@ -45,7 +45,7 @@ app.get("/participants/export",async(req,res,next)=>{try{
  const fmtDob=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")?d.split("-").reverse().join("-"):(d||"");
  const fmtGender=g=>g==="BOYS"?"BOY":g==="GIRLS"?"GIRL":g;
  const pushRow=r=>{
-  const list=r.selected_events||[],fee=Math.round((r.fee_amount_paise||0)/100);
+  const list=r.selected_events||[],fee=isStaff?500:Math.round((r.fee_amount_paise||0)/100);
   const ath=list.filter(e=>e.startsWith("ATHLETICS|")).map(e=>e.slice(10)).join(", ");
   const gam=list.filter(e=>e.startsWith("GAMES|")).map(e=>e.slice(6)).join(", ");
   totalFee+=fee;
@@ -101,7 +101,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
  if(!b.designation?.trim()||!b.institutionName?.trim()||!b.district?.trim())return reject("Enter your designation, college/institution and district.");
  if(!/^[6-9][0-9]{9}$/.test(b.mobile||""))return reject("Enter a valid 10-digit mobile number.");
  if(b.eligibilityConfirmed!=="on")return reject("Confirm that you belong to an eligible Department of Higher Education staff category.");
- const fee=events.length*50000,reference=editRef||"ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
+ const fee=50000,reference=editRef||"ST-"+crypto.randomUUID().slice(0,8).toUpperCase();
  let lookup=supabase.from("staff_registrations").select("id").eq("cfms_id",b.cfmsId);
  if(editRef)lookup=lookup.neq("reference",editRef);
  const {data:existing,error:lookupError}=await lookup.maybeSingle();

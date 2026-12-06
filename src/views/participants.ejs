@@ -70,7 +70,8 @@
           <tr><td colspan="10" class="hint">No staff registrations yet.</td></tr>
         <% } %>
         <% let staffTotalFee = 0; %>
-        <% staff.forEach(st => { const stFee = Math.round((st.fee_amount_paise || 0) / 100); staffTotalFee += stFee; %>
+        <%# shortcut: flat 500 per staff person ignores old per-event fee_amount_paise rows; read fee_amount_paise after DB backfill %>
+        <% staff.forEach(st => { const stFee = 500; staffTotalFee += stFee; %>
           <tr class="p-row" data-list="staff" data-college="<%= st.institution_name %>" data-fee="<%= stFee %>">
             <td><b><%= st.reference %></b></td>
             <td><%= st.full_name %></td>
@@ -130,7 +131,7 @@ cf.addEventListener("input", () => { selectedCollege = cf.value.trim(); drawColl
 document.addEventListener("pointerdown", e => { if (!cf.parentElement.contains(e.target)) cfOpts.classList.remove("open"); });
 function filterRows() {
   const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();
-  const totals = { students: 0, staff: 0 }, counts = { students: 0, staff: 0 };
+  const totals = { students: 0, staff: 0 };
   document.querySelectorAll(".p-row").forEach(tr => {
     const matchText = !term || tr.textContent.toLowerCase().includes(term);
     const matchCol = !col || tr.dataset.college.toLowerCase().includes(col);
@@ -139,13 +140,12 @@ function filterRows() {
     if (visible) {
       const list = tr.dataset.list;
       totals[list] = (totals[list] || 0) + Number(tr.dataset.fee || 0);
-      counts[list] = (counts[list] || 0) + 1;
     }
   });
   const scope = (selectedCollege || "All Colleges") + (term ? " · Filtered" : "");
-  document.getElementById("studentsTotalLabel").textContent = `Total Student Fee (${scope} · ${counts.students})`;
+  document.getElementById("studentsTotalLabel").textContent = `Total Student Fee (${scope})`;
   document.getElementById("studentsTotalFee").textContent = "₹" + totals.students.toLocaleString("en-IN");
-  document.getElementById("staffTotalLabel").textContent = `Total Staff Fee (${scope} · ${counts.staff})`;
+  document.getElementById("staffTotalLabel").textContent = `Total Staff Fee (${scope})`;
   document.getElementById("staffTotalFee").textContent = "₹" + totals.staff.toLocaleString("en-IN");
   const qs = selectedCollege ? "&college=" + encodeURIComponent(selectedCollege) : "";
   document.getElementById("exportStudents").href = "/participants/export?type=students" + qs;

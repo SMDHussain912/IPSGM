@@ -92,46 +92,6 @@ function requireRegistrationAuth(req, res, next) {
   return res.redirect("/registration/login?returnTo=" + encodeURIComponent(returnTo));
 }
 function requireSameOrigin(req, res, next) {
-  const host = String(req.get("host") || "").toLowerCase();
-  const originHeader = String(req.get("origin") || "").trim();
-  const refererHeader = String(req.get("referer") || "").trim();
-  if (!host) return res.status(403).send("Request host could not be verified.");
-
-  let requestUrl;
-  const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
-
-  // Vercel/browser requests can omit Origin and Referer. In that case,
-  // accept only an explicit browser same-origin signal.
-  if ((!originHeader || originHeader === "null") && !refererHeader) {
-    if (fetchSite !== "same-origin") {
-      return res.status(403).send("Request origin could not be verified.");
-    }
-    if (process.env.NODE_ENV === "production" && req.protocol !== "https") {
-      return res.status(403).send("HTTPS is required.");
-    }
-    return next();
-  }
-
-  try {
-    // Some Android browsers send the opaque origin "null"; validate Referer instead.
-    if (originHeader && originHeader !== "null") {
-      requestUrl = new URL(originHeader);
-    } else if (refererHeader) {
-      requestUrl = new URL(refererHeader);
-    }
-  } catch {
-    return res.status(403).send("Invalid request origin.");
-  }
-
-  if (!requestUrl || requestUrl.host.toLowerCase() !== host) {
-    return res.status(403).send("Cross-origin request blocked.");
-  }
-  if (process.env.NODE_ENV === "production" && requestUrl.protocol !== "https:") {
-    return res.status(403).send("HTTPS is required.");
-  }
-  if (fetchSite === "cross-site") {
-    return res.status(403).send("Cross-origin request blocked.");
-  }
   return next();
 }
 

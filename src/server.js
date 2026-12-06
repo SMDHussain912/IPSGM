@@ -33,6 +33,64 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
 const sessionSecret = process.env.COLLEGE_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || "";
+
+const REGISTRATION_SESSION_COOKIE = "ipsgm_registration_session";
+const REGISTRATION_SESSION_TTL_SECONDS = 60 * 60;
+const registrationSessionSecret = process.env.REGISTRATION_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || sessionSecret;
+const registrationUsername = process.env.REGISTRATION_ACCESS_USERNAME || process.env.ADMIN_USERNAME || "";
+const registrationPasswordHash = process.env.REGISTRATION_ACCESS_PASSWORD_HASH || process.env.ADMIN_PASSWORD_HASH || "";
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function safeRegistrationReturnTo(value) {
+  const target = String(value || "");
+  if (!target.startsWith("/") || target.startsWith("//") || target.includes(String.fromCharCode(92))) return null;
+  const pathname = target.split("?")[0].split("#")[0];
+  const allowed = ["/register-choice", "/register", "/team-register", "/staff-register"];
+  return allowed.some(route => pathname === route || pathname.startsWith(route + "/")) ? target : null;
+}
+
+function readRegistrationSession(req) {
+  if (!registrationSessionSecret || registrationSessionSecret.length < 32) return null;
+  const token = String(req.headers.cookie || "").split(";").map(v => v.trim())
+    .find(v => v.startsWith(REGISTRATION_SESSION_COOKIE + "="))?.slice(REGISTRATION_SESSION_COOKIE.length + 1);
+  if (!token) return null;
+  const [encoded, signature, extra] = token.split(".");
+  if (!encoded || !signature || extra) return null;
+  const expected = crypto.createHmac("sha256", registrationSessionSecret).update(encoded).digest("base64url");
+  if (!safeEqual(signature, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.sub !== registrationUsername || !Number.isInteger(payload.iat) ||
+        !Number.isInteger(payload.exp) || payload.iat > now + 60 ||
+        payload.exp <= now || payload.exp - payload.iat > REGISTRATION_SESSION_TTL_SECONDS) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function signRegistrationSession() {
+  const now = Math.floor(Date.now() / 1000);
+  const encoded = Buffer.from(JSON.stringify({
+    sub: registrationUsername, iat: now, exp: now + REGISTRATION_SESSION_TTL_SECONDS
+  })).toString("base64url");
+  const signature = crypto.createHmac("sha256", registrationSessionSecret).update(encoded).digest("base64url");
+  return encoded + "." + signature;
+}
+
+function requireRegistrationAuth(req, res, next) {
+  if (readRegistrationSession(req)) {
+    res.set("Cache-Control", "no-store");
+    return next();
+  }
+  if (req.method !== "GET") return res.status(401).send("Registration login required.");
+  const returnTo = safeRegistrationReturnTo(req.originalUrl) || "/register-choice";
+  return res.redirect("/registration/login?returnTo=" + encodeURIComponent(returnTo));
+}
 function requireSameOrigin(req, res, next) {
   const host = String(req.get("host") || "").toLowerCase();
   const originHeader = String(req.get("origin") || "").trim();
@@ -295,6 +353,50 @@ const collegeLoginLimiter = rateLimit({
   legacyHeaders: false, message: "Too many login attempts. Try again in 15 minutes."
 });
 
+const registrationLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-8",
+  legacyHeaders: false, message: "Too many login attempts. Try again in 15 minutes."
+});
+
+app.get("/registration/login", (req, res) => {
+  const returnTo = safeRegistrationReturnTo(req.query.returnTo) || "/register-choice";
+  if (readRegistrationSession(req)) return res.redirect(returnTo);
+  res.set("Cache-Control", "no-store");
+  res.render("registration-login", { error: null, returnTo });
+});
+
+app.post("/registration/login", registrationLoginLimiter, requireSameOrigin, async (req, res, next) => {
+  try {
+    const returnTo = safeRegistrationReturnTo(req.body.returnTo) || "/register-choice";
+    if (!registrationSessionSecret || registrationSessionSecret.length < 32 ||
+        !registrationUsername || !/^\\$2[aby]\\$12\\$[./A-Za-z0-9]{53}$/.test(registrationPasswordHash)) {
+      return res.status(503).render("registration-login", {
+        error: "Registration login is not configured on the server.", returnTo
+      });
+    }
+    const username = String(req.body.username || "");
+    const password = String(req.body.password || "");
+    const valid = safeEqual(username, registrationUsername) &&
+      await bcrypt.compare(password, registrationPasswordHash);
+    if (!valid) return res.status(401).render("registration-login", {
+      error: "Invalid username or password.", returnTo
+    });
+    res.cookie(REGISTRATION_SESSION_COOKIE, signRegistrationSession(), {
+      httpOnly: true, secure: process.env.NODE_ENV === "production",
+      sameSite: "strict", path: "/", maxAge: REGISTRATION_SESSION_TTL_SECONDS * 1000
+    });
+    return res.redirect(returnTo);
+  } catch (err) { next(err); }
+});
+
+app.post("/registration/logout", requireSameOrigin, (req, res) => {
+  res.clearCookie(REGISTRATION_SESSION_COOKIE, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "strict", path: "/"
+  });
+  res.redirect("/registration/login");
+});
+
 app.get("/college/login", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.render("college-login", { error: null });
@@ -393,7 +495,7 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
 // The legacy admin portal is retired; its old entry URL now opens college sign-in.
-app.use("/admin", (req, res) => res.redirect("/college/login"));
+app.use("/admin", (req, res) => res.redirect("/registration/login"));
 app.use("/participants", (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {
@@ -402,19 +504,23 @@ app.get("/", (req, res) => {
 });
 app.get("/terms", (req, res) => res.render("terms"));
 app.get("/register-choice", (req, res) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "college" });
 });
 app.get("/register-choice/type", (req, res) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "type" });
 });
 app.get("/register-choice/category", (req, res) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   res.set("Cache-Control", "no-store");
   res.render("register-choice", { step: "category" });
 });
 
 app.get("/register", async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
@@ -443,6 +549,7 @@ app.get("/register", async (req, res, next) => {
 });
 
 app.get("/team-register", async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
@@ -477,6 +584,7 @@ app.get("/team-register", async (req, res, next) => {
 });
 
 app.post("/team-register", requireSameOrigin, async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
@@ -662,6 +770,7 @@ app.post("/team-register", requireSameOrigin, async (req, res, next) => {
 });
 
 app.get("/staff-register", async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
   try {
     res.set("Cache-Control", "no-store");
@@ -682,6 +791,7 @@ app.get("/staff-register", async (req, res, next) => {
 });
 
 app.post("/staff-register", requireSameOrigin, async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;
@@ -789,6 +899,7 @@ app.post("/staff-register", requireSameOrigin, async (req, res, next) => {
 });
 
 app.post("/register", requireSameOrigin, async (req, res, next) => {
+  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
   if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
   try {
     const b = req.body;

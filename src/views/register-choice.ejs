@@ -13,40 +13,45 @@
   </div>
 
   <h2 class="section-heading">1. Select participation type</h2>
-  <div class="registration-choice-grid">
-    <article class="feature">
+  <div class="registration-choice-grid" id="participationGrid">
+    <article class="feature choice-card">
       <span class="number">INDIVIDUAL</span>
       <h3>Individual Registration</h3>
       <p>Register one student or eligible staff member.</p>
-      <button class="btn choice-option" type="button" data-participation="individual" aria-pressed="false">Choose Individual</button>
+      <button class="choice-option" type="button" data-participation="individual" aria-pressed="false">Individual</button>
     </article>
-    <article class="feature">
+    <article class="feature choice-card">
       <span class="number">TEAM</span>
       <h3>Team Registration</h3>
       <p>Register a sports team with its captain and roster.</p>
-      <button class="btn choice-option" type="button" data-participation="team" aria-pressed="false">Choose Team</button>
+      <button class="choice-option" type="button" data-participation="team" aria-pressed="false">Team</button>
     </article>
   </div>
-
+  
   <section class="choice-step" id="categoryStep" hidden aria-labelledby="categoryHeading">
     <h2 class="section-heading" id="categoryHeading">2. Select participant category</h2>
     <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team first.</p>
     <div class="registration-choice-grid registration-category-grid">
       <article class="feature">
+  <div class="choice-step" id="categoryStep" hidden>
+    <h2 class="section-heading">2. Select category</h2>
+    <div class="registration-choice-grid registration-category-grid" id="categoryGrid">
+      <article class="feature choice-card">
         <span class="number">STUDENT</span>
-        <h3>Student</h3>
+        <h3>Student Registration</h3>
         <p>For eligible bonafide Polytechnic students.</p>
-        <button class="btn choice-option" type="button" data-category="student" aria-pressed="false">Choose Student</button>
+        <button class="choice-option" type="button" data-category="student" aria-pressed="false">Student</button>
       </article>
-      <article class="feature">
-        <span class="number">STAFF</span>
-        <h3>Staff</h3>
+      <article class="feature choice-card">
+        <span class="number">FACULTY / STAFF</span>
+        <h3>Staff Registration</h3>
         <p>For eligible Department of Higher Education staff.</p>
-        <button class="btn choice-option" type="button" data-category="staff" aria-pressed="false">Choose Staff</button>
+        <button class="choice-option" type="button" data-category="staff" aria-pressed="false">Staff</button>
       </article>
     </div>
   </section>
 
+  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
   <button class="btn" id="continueRegistration" type="button" disabled>Continue</button>
 </section>
 
@@ -103,31 +108,50 @@
     }
   });
 
+  const categoryStep = document.getElementById("categoryStep");
+  const hint = document.getElementById("selectionHint");
+  const proceed = document.getElementById("continueRegistration");
+
+  function syncCards(attr, activeBtn) {
+    document.querySelectorAll("[" + attr + "]").forEach((btn) => {
+      const active = btn === activeBtn;
+      btn.setAttribute("aria-pressed", String(active));
+      btn.closest(".choice-card")?.classList.toggle("is-selected", active);
+    });
+  }
+
   document.querySelectorAll("[data-participation]").forEach((button) => {
-    button.addEventListener("click", () => {
+    const select = () => {
       participation = button.dataset.participation;
       category = "";
-      document.querySelectorAll("[data-participation]").forEach((item) => {
-        item.setAttribute("aria-pressed", String(item === button));
-      });
-      document.querySelectorAll("[data-category]").forEach((item) => {
-        item.setAttribute("aria-pressed", "false");
-      });
+      syncCards("data-participation", button);
+      syncCards("data-category", null);
       categoryStep.hidden = false;
-      hint.textContent = "Now choose Student or Staff.";
+      hint.textContent = "Now select Student or Staff.";
       proceed.disabled = true;
+    };
+    button.closest(".choice-card")?.addEventListener("click", (e) => {
+      if (e.target !== button) select();
     });
+    button.addEventListener("click", select);
   });
 
   document.querySelectorAll("[data-category]").forEach((button) => {
-    button.addEventListener("click", () => {
+    const select = () => {
       category = button.dataset.category;
       document.querySelectorAll("[data-category]").forEach((item) => {
         item.setAttribute("aria-pressed", String(item === button));
       });
       hint.textContent = "Your selection is ready.";
       proceed.disabled = !participation || !category;
+      syncCards("data-category", button);
+      hint.textContent = "Selected: " + (participation === "team" ? "Team" : "Individual") + " · " + (category === "staff" ? "Staff" : "Student") + ".";
+      proceed.disabled = false;
+    };
+    button.closest(".choice-card")?.addEventListener("click", (e) => {
+      if (e.target !== button) select();
     });
+    button.addEventListener("click", select);
   });
 
   proceed.addEventListener("click", () => {
@@ -157,6 +181,7 @@
   });
 
   document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (event) => {
+  document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (e) => {
     picker.commitIfTyped();
     let hasCollege = false;
     try {
@@ -165,6 +190,7 @@
 
     if (!hasCollege) {
       event.preventDefault();
+      e.preventDefault();
       input.setCustomValidity("Please select or enter your college/institution.");
       input.reportValidity();
       input.focus();
@@ -176,6 +202,7 @@
     if (pageHint) {
       pageHint.textContent = "Select your college first, then click Participants in the header.";
     }
+    document.querySelector(".registration-card > .hint").textContent = "Select your college first, then click Participants in the header.";
     input.focus();
   }
 })();

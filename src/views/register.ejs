@@ -2,12 +2,13 @@
 <% const p = typeof prefill !== 'undefined' && prefill ? prefill : {}; %>
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27 · REGIONAL LEVEL</p>
-  <h1>Student Registration</h1>
+  <h1><%= p.reference ? "Edit Student Registration" : "Student Registration" %></h1>
   <p class="hint">Enter your Polytechnic PIN number. The first two digits identify your joining year and are used to check eligibility.</p>
   <% if (error) { %>
     <p class="error" role="alert"><%= error %></p>
   <% } %>
   <form method="post" action="/register" class="grid" data-selected-events="<%= JSON.stringify(p.selected_events || []) %>">
+    <input type="hidden" name="editReference" value="<%= p.reference || '' %>">
 
     <label>
       Student full name *
@@ -94,8 +95,21 @@
       I confirm these details are correct and agree to the IPSGM Regional Level registration conditions.
     </label>
 
-    <button class="btn wide" type="submit">Check Eligibility &amp; Submit</button>
+    <div class="wide form-actions">
+      <button class="btn preview-btn" type="button" id="previewStudentBtn">Preview Registration</button>
+      <button class="btn" type="submit">Save and Continue <span aria-hidden="true">→</span></button>
+    </div>
   </form>
+  <div class="team-preview-backdrop" id="studentPreview" hidden role="dialog" aria-modal="true" aria-labelledby="studentPreviewTitle">
+    <section class="team-preview-card">
+      <div class="team-preview-head">
+        <div><p class="step-kicker">REGISTRATION REVIEW</p><h2 id="studentPreviewTitle">Student registration preview</h2></div>
+        <button type="button" class="preview-close" id="closeStudentPreview" aria-label="Close preview">×</button>
+      </div>
+      <div id="studentPreviewContent"></div>
+      <button type="button" class="btn" id="editStudentDetails">Back to edit</button>
+    </section>
+  </div>
 </section>
 <script src="/catalog.js"></script>
 <script src="/form.js"></script>

@@ -42,16 +42,12 @@ const G = {
   BOYS: [
     "Chess",
     "Table Tennis (Singles)",
-    "Table Tennis (Doubles)",
     "Badminton (Singles)",
-    "Badminton (Doubles)",
   ],
   GIRLS: [
     "Chess",
     "Table Tennis (Singles)",
-    "Table Tennis (Doubles)",
     "Badminton (Singles)",
-    "Badminton (Doubles)",
   ],
 };
 
@@ -252,10 +248,17 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) document.querySelector(".registration-card > .error")?.remove();
 });
 
-document.querySelector("form").addEventListener("submit", (e) => {
+function validateStudentForm() {
   collegePicker.commitIfTyped();
   branchPicker.commitIfTyped();
-
+  const form = document.querySelector("form");
+  for (const el of form.querySelectorAll('input:not([type="checkbox"]), select')) {
+    if (!el.checkValidity()) {
+      el.reportValidity();
+      el.focus();
+      return false;
+    }
+  }
   const selected = [
     ...document.querySelectorAll('input[name="selectedEvents"]:checked'),
   ].map((x) => x.value);
@@ -264,36 +267,32 @@ document.querySelector("form").addEventListener("submit", (e) => {
   const aLimit = gender.value === "GIRLS" ? 2 : 3;
 
   if (!aSel.length && !gCount) {
-    e.preventDefault();
     alert("Select at least 1 Athletics event or 1 Game.");
     athBox.querySelector("input")?.focus();
-    return;
+    return false;
   }
   if (aSel.length > aLimit || gCount > 2) {
-    e.preventDefault();
     alert(
       gender.value === "GIRLS"
         ? "Girls may select up to 2 Athletics events and up to 2 Games."
         : "Boys may select up to 3 Athletics events and up to 2 Games."
     );
     athBox.querySelector("input")?.focus();
-    return;
+    return false;
   }
   if (!institution.value || !collegeCode.value) {
-    e.preventDefault();
     alert(
       "Choose your Polytechnic from the searchable dropdown list or enter it under Other."
     );
     collegeInput.focus();
-    return;
+    return false;
   }
   if (!branchName.value || !branchCode.value) {
-    e.preventDefault();
     alert(
       "Choose your diploma branch from the searchable dropdown list or enter it under Other."
     );
     branchInput.focus();
-    return;
+    return false;
   }
 
   const m = pin.value
@@ -307,13 +306,77 @@ document.querySelector("form").addEventListener("submit", (e) => {
     (m && branchMatchesPin(branchCode.value, m[3]));
 
   if (!m || !collegeOk || !branchOk) {
-    e.preventDefault();
     alert(
       "Your selected Polytechnic and branch must match the college and branch codes in your PIN number."
     );
     pin.focus();
+    return false;
   }
+  return true;
+}
+
+document.querySelector("form").addEventListener("submit", (e) => {
+  if (!validateStudentForm()) e.preventDefault();
 });
+
+(() => {
+  const previewBtn = document.getElementById("previewStudentBtn");
+  const layer = document.getElementById("studentPreview");
+  const content = document.getElementById("studentPreviewContent");
+  if (!previewBtn || !layer || !content) return;
+  const val = (name) => document.querySelector(`[name="${name}"]`)?.value?.trim() || "—";
+  const addSection = (title, items) => {
+    const sec = document.createElement("section");
+    sec.className = "preview-section";
+    const h = document.createElement("h3");
+    h.textContent = title;
+    const ul = document.createElement("ul");
+    items.forEach((t) => {
+      const li = document.createElement("li");
+      li.textContent = t;
+      ul.append(li);
+    });
+    sec.append(h, ul);
+    content.append(sec);
+  };
+  const closePreview = () => {
+    layer.hidden = true;
+    document.body.classList.remove("team-preview-open");
+    previewBtn.focus();
+  };
+  previewBtn.addEventListener("click", () => {
+    if (!validateStudentForm()) return;
+    content.replaceChildren();
+    addSection("Student details", [
+      "Full name: " + val("fullName"),
+      "Date of birth: " + val("dateOfBirth"),
+      "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
+      "Mobile: " + val("mobile"),
+      "College: " + (institution.value.trim() || "—"),
+      "Diploma branch: " + (branchName.value.trim() || "—"),
+      "District: " + val("district"),
+      "Polytechnic PIN: " + val("pinNo").toUpperCase(),
+      "Body weight (kg): " + val("bodyWeightKg"),
+      "Competition stage: Regional Level · 28 Dec 2026 – 2 Jan 2027",
+      "Registration fee: ₹400",
+    ]);
+    const events = [
+      ...document.querySelectorAll('input[name="selectedEvents"]:checked'),
+    ].map((x) => x.value.replace("|", ": "));
+    addSection("Selected events", events.length ? events : ["None"]);
+    layer.hidden = false;
+    document.body.classList.add("team-preview-open");
+    document.getElementById("closeStudentPreview")?.focus();
+  });
+  document.getElementById("closeStudentPreview")?.addEventListener("click", closePreview);
+  document.getElementById("editStudentDetails")?.addEventListener("click", closePreview);
+  layer.addEventListener("click", (e) => {
+    if (e.target === layer) closePreview();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !layer.hidden) closePreview();
+  });
+})();
 
 (() => {
   const form = document.querySelector("form[data-selected-events]");

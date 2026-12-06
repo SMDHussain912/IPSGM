@@ -8,7 +8,7 @@
   <div class="status-dialog" role="dialog" aria-label="Registration status">
     <strong>Registration Status: <%= registration.status || "Submitted Successfully" %></strong>
     <% if (isTeam) { %>
-      <span>Reference: <b><%= registration.reference %></b> · Category: <b><%= registration.stage === "STAFF_TEAM" ? "Staff Team" : "Student Team" %></b></span>
+      <span>Reference: <b><%= registration.reference %></b> · Category: <b><%= registration.stage === "STAFF_TEAM" ? "Staff Team" : "Student Team" %></b> · Fee: <b>₹<%= Math.round((registration.feeAmountPaise || 0) / 100).toLocaleString("en-IN") %></b></span>
     <% } else { %>
       <span>Reference: <b><%= registration.reference %></b> · Stage: <b><%= registration.stage === "REGIONAL" ? "Regional Level" : registration.stage === "STAFF" ? "Staff" : registration.stage %></b> · Fee: <b><%= registration.feeAmountPaise > 0 ? "₹" + (registration.feeAmountPaise/100).toFixed(2) : "₹400 / ₹500" %></b></span>
     <% } %>

@@ -2,7 +2,7 @@
 <section class="card participants-card">
   <p class="tag">IPSGM 2026–27 · PARTICIPANTS</p>
   <h1>Registered Participants</h1>
-  <p class="hint">View, search, edit, remove, or export individual and team registrations to Excel (CSV).</p>
+  <p class="hint">View, search, edit, remove, or export individual and team registrations to Excel (.xlsx).</p>
 
   <div class="toolbar">
     <input id="searchParticipants" type="search" placeholder="Search by name, PIN / CFMS ID, team, or district...">
@@ -12,6 +12,7 @@
         <option value="staff">Individual Staff Registrations</option>
         <option value="student-teams">Student Team Registrations</option>
         <option value="staff-teams">Staff Team Registrations</option>
+        <option value="all">All Registrations (Total College Fee)</option>
       </select>
       <button class="btn sm" id="exportBtn" type="button">Export (Excel)</button>
     </div>
@@ -106,39 +107,59 @@
   <h2 class="section-heading">Student Team Registrations (<span id="studentTeamsCount"><%= studentTeams.length %></span>)</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Student team registrations">
     <table class="data-table">
-      <thead><tr><th scope="col">Ref</th><th scope="col">Team</th><th scope="col">Event</th><th scope="col">Gender</th><th scope="col">College</th><th scope="col">District</th><th scope="col">Captain</th><th scope="col">Roster</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Ref</th><th scope="col">Team</th><th scope="col">Event</th><th scope="col">Gender</th><th scope="col">College</th><th scope="col">District</th><th scope="col">Captain</th><th scope="col">Roster</th><th scope="col">Fee</th><th scope="col">Actions</th></tr></thead>
       <tbody>
-        <tr id="studentTeamsEmptyRow" <%= studentTeams.length ? 'hidden' : '' %>><td colspan="9" class="hint">No student team registrations found.</td></tr>
-        <% studentTeams.forEach(t => { %>
-          <tr class="team-row" data-team-type="student" data-college="<%= t.institution_name %>">
+        <tr id="studentTeamsEmptyRow" <%= studentTeams.length ? 'hidden' : '' %>><td colspan="10" class="hint">No student team registrations found.</td></tr>
+        <% let studentTeamsTotalFee = 0; %>
+        <% studentTeams.forEach(t => { const tMembers = (t.playing_members || []).length + (t.substitutes || []).length; const tFee = tMembers * 400; studentTeamsTotalFee += tFee; %>
+          <tr class="team-row" data-team-type="student" data-college="<%= t.institution_name %>" data-fee="<%= tFee %>">
             <td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td>
             <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
             <td><%= t.captain?.full_name || '—' %></td>
             <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= m.pin_no %></span><% }) %></div><% if ((t.substitutes || []).length) { %><small class="hint"><%= t.substitutes.length %> substitute(s)</small><% } %></td>
+            <td class="fee-cell">₹<%= tFee.toLocaleString("en-IN") %></td>
             <td class="row-actions"><a class="btn sm" href="/team-register?edit=<%= t.reference %>">Edit</a><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
+  <div class="table-total" aria-live="polite">
+    <span id="studentTeamsTotalLabel">Total Student Team Fee</span>
+    <strong id="studentTeamsTotalFee">₹<%= studentTeamsTotalFee.toLocaleString("en-IN") %></strong>
+  </div>
 
   <h2 class="section-heading">Staff Team Registrations (<span id="staffTeamsCount"><%= staffTeams.length %></span>)</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Staff team registrations">
     <table class="data-table">
-      <thead><tr><th scope="col">Ref</th><th scope="col">Team</th><th scope="col">Event</th><th scope="col">Gender</th><th scope="col">College</th><th scope="col">District</th><th scope="col">Captain</th><th scope="col">Roster</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Ref</th><th scope="col">Team</th><th scope="col">Event</th><th scope="col">Gender</th><th scope="col">College</th><th scope="col">District</th><th scope="col">Captain</th><th scope="col">Roster</th><th scope="col">Fee</th><th scope="col">Actions</th></tr></thead>
       <tbody>
-        <tr id="staffTeamsEmptyRow" <%= staffTeams.length ? 'hidden' : '' %>><td colspan="9" class="hint">No staff team registrations found.</td></tr>
-        <% staffTeams.forEach(t => { %>
-          <tr class="team-row" data-team-type="staff" data-college="<%= t.institution_name %>">
+        <tr id="staffTeamsEmptyRow" <%= staffTeams.length ? 'hidden' : '' %>><td colspan="10" class="hint">No staff team registrations found.</td></tr>
+        <% let staffTeamsTotalFee = 0; %>
+        <% staffTeams.forEach(t => { const tMembers = (t.playing_members || []).length + (t.substitutes || []).length; const tFee = tMembers * 500; staffTeamsTotalFee += tFee; %>
+          <tr class="team-row" data-team-type="staff" data-college="<%= t.institution_name %>" data-fee="<%= tFee %>">
             <td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td>
             <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
             <td><%= t.captain?.full_name || '—' %></td>
             <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= m.cfms_id %></span><% }) %></div><% if ((t.substitutes || []).length) { %><small class="hint"><%= t.substitutes.length %> substitute(s)</small><% } %></td>
+            <td class="fee-cell">₹<%= tFee.toLocaleString("en-IN") %></td>
             <td class="row-actions"><a class="btn sm" href="/team-register?edit=<%= t.reference %>">Edit</a><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
           </tr>
         <% }) %>
       </tbody>
     </table>
+  </div>
+  <div class="table-total" aria-live="polite">
+    <span id="staffTeamsTotalLabel">Total Staff Team Fee</span>
+    <strong id="staffTeamsTotalFee">₹<%= staffTeamsTotalFee.toLocaleString("en-IN") %></strong>
+  </div>
+
+  <div class="table-total college-total-card" aria-live="polite">
+    <div>
+      <span id="collegeTotalLabel">Total College Fee</span>
+      <small class="hint" id="collegeTotalBreakdown" style="display:block"></small>
+    </div>
+    <strong id="collegeTotalFee">₹<%= (studentTotalFee + staffTotalFee + studentTeamsTotalFee + staffTeamsTotalFee).toLocaleString("en-IN") %></strong>
   </div>
 </section>
 <script>
@@ -159,7 +180,7 @@ if (!selectedCollege) {
 collegeDisplay.value = selectedCollege;
 function filterRows() {
   const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();
-  const totals = { students: 0, staff: 0 };
+  const totals = { students: 0, staff: 0, studentTeams: 0, staffTeams: 0 };
   const counts = { students: 0, staff: 0, studentTeams: 0, staffTeams: 0 };
   document.querySelectorAll(".p-row").forEach(tr => {
     const matchText = !term || tr.textContent.toLowerCase().includes(term);
@@ -180,7 +201,9 @@ function filterRows() {
     const visible = matchText && matchCol;
     tr.hidden = !visible;
     if (visible) {
-      counts[tr.dataset.teamType === "staff" ? "staffTeams" : "studentTeams"]++;
+      const key = tr.dataset.teamType === "staff" ? "staffTeams" : "studentTeams";
+      counts[key]++;
+      totals[key] += Number(tr.dataset.fee || 0);
     }
   });
   document.getElementById("studentTeamsCount").textContent = counts.studentTeams;
@@ -196,6 +219,15 @@ function filterRows() {
   document.getElementById("studentsTotalFee").textContent = "₹" + totals.students.toLocaleString("en-IN");
   document.getElementById("staffTotalLabel").textContent = `Total Staff Fee (${scope})`;
   document.getElementById("staffTotalFee").textContent = "₹" + totals.staff.toLocaleString("en-IN");
+  document.getElementById("studentTeamsTotalLabel").textContent = `Total Student Team Fee (${scope})`;
+  document.getElementById("studentTeamsTotalFee").textContent = "₹" + totals.studentTeams.toLocaleString("en-IN");
+  document.getElementById("staffTeamsTotalLabel").textContent = `Total Staff Team Fee (${scope})`;
+  document.getElementById("staffTeamsTotalFee").textContent = "₹" + totals.staffTeams.toLocaleString("en-IN");
+  const collegeTotal = totals.students + totals.staff + totals.studentTeams + totals.staffTeams;
+  document.getElementById("collegeTotalLabel").textContent = `Total College Fee (${scope})`;
+  document.getElementById("collegeTotalBreakdown").textContent =
+    `Students: ₹${totals.students.toLocaleString("en-IN")} · Staff: ₹${totals.staff.toLocaleString("en-IN")} · Student Teams: ₹${totals.studentTeams.toLocaleString("en-IN")} · Staff Teams: ₹${totals.staffTeams.toLocaleString("en-IN")}`;
+  document.getElementById("collegeTotalFee").textContent = "₹" + collegeTotal.toLocaleString("en-IN");
 }
 exportBtn.addEventListener("click", () => {
   location.href = "/participants/export?type=" + encodeURIComponent(exportType.value) + "&college=" + encodeURIComponent(selectedCollege);

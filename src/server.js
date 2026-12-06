@@ -7,6 +7,7 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const morgan = require("morgan");
 const { createClient } = require("@supabase/supabase-js");
+const { buildXlsx } = require("./xlsx");
 
 const competitionYear = Number(process.env.IPSGM_YEAR || 2026);
 const app = express();
@@ -78,32 +79,23 @@ const games = {
   BOYS: [
     "Chess",
     "Table Tennis (Singles)",
-    "Table Tennis (Doubles)",
     "Badminton (Singles)",
-    "Badminton (Doubles)",
   ],
   GIRLS: [
     "Chess",
     "Table Tennis (Singles)",
-    "Table Tennis (Doubles)",
     "Badminton (Singles)",
-    "Badminton (Doubles)",
   ],
 };
 
 const staffGames = {
   MEN: [
     "Table Tennis - Singles",
-    "Table Tennis - Doubles",
     "Badminton - Singles",
-    "Badminton - Doubles",
-    "Cricket",
   ],
   WOMEN: [
     "Table Tennis - Singles",
-    "Table Tennis - Doubles",
     "Badminton - Singles",
-    "Badminton - Doubles",
   ],
 };
 
@@ -167,12 +159,6 @@ const pinBranchAliases = {
   CAI: ["CS"],
 };
 
-const csvCell = (v) => {
-  const s = String(v ?? "");
-  const safe = /^[=+\-@]/.test(s) ? "'" + s : s;
-  return '"' + safe.replace(/"/g, '""') + '"';
-};
-
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
 app.get("/college-viewer", (req, res) => res.redirect("/participants"));
@@ -221,13 +207,149 @@ app.post("/participants/delete", async (req, res, next) => {
 app.get("/participants/export", async (req, res, next) => {
   try {
     const exportType = String(req.query.type || "students");
-    const isStaff = exportType === "staff";
-    const isStudentTeams = exportType === "student-teams";
-    const isStaffTeams = exportType === "staff-teams";
-    const isTeamExport = isStudentTeams || isStaffTeams;
     const college = String(req.query.college || "").trim();
+    const fmtDob = (d) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d.split("-").reverse().join("-") : d || "";
+    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);
 
+    const buildSheetRows = (title, headers, rows, mapRow) => {
+      const sheetRows = [
+        { style: 1, cells: [title], mergeCols: headers.length, height: 26 },
+        { style: 2, cells: headers, height: 22 },
+      ];
+      const feeIdx = headers.indexOf("Fee");
+      let totalFee = 0;
+      const pushRow = (r) => {
+        const { cells, fee } = mapRow(r);
+        totalFee += fee;
+        sheetRows.push({ style: 0, cells });
+        return fee;
+      };
+      if (college) {
+        rows.forEach(pushRow);
+        const totalRow = new Array(headers.length).fill("");
+        totalRow[feeIdx - 1] = "Total Fee";
+        totalRow[feeIdx] = totalFee;
+        sheetRows.push({ style: 3, cells: totalRow, height: 20 });
+      } else {
+        const byCol = new Map();
+        for (const r of rows) {
+          const k = r.institution_name || "Unknown";
+          if (!byCol.has(k)) byCol.set(k, []);
+          byCol.get(k).push(r);
+        }
+        for (const colName of [...byCol.keys()].sort()) {
+          let colTotal = 0;
+          for (const r of byCol.get(colName)) colTotal += pushRow(r);
+          const sub = new Array(headers.length).fill("");
+          sub[feeIdx - 1] = "Total Fee (" + colName + ")";
+          sub[feeIdx] = colTotal;
+          sheetRows.push({ style: 3, cells: sub, height: 20 }, { cells: [] });
+        }
+        const grand = new Array(headers.length).fill("");
+        grand[feeIdx - 1] = "Grand Total";
+        grand[feeIdx] = totalFee;
+        sheetRows.push({ style: 3, cells: grand, height: 22 });
+      }
+      return { sheetRows, totalFee };
+    };
+
+    const individualSpec = (isStaff) => ({
+      title: `IPSGM 2026–27 · Individual ${isStaff ? "Staff" : "Student"} Registrations` + (college ? ` (${college})` : " (All Colleges)"),
+      headers: isStaff
+        ? ["CFMS ID", "Full Name", "Gender", "Designation", "Mobile", "College", "District", "Events", "Fee"]
+        : ["PIN Number", "Full Name", "Date of Birth", "Gender", "Mobile", "College", "District", "Branch", "Body Weight (kg)", "Athletics", "Games", "Fee"],
+      mapRow: (r) => {
+        const list = r.selected_events || [];
+        const fee = isStaff ? 500 : 400;
+        const ath = list.filter((e) => e.startsWith("ATHLETICS|")).map((e) => e.slice(10)).join(", ");
+        const gam = list.filter((e) => e.startsWith("GAMES|")).map((e) => e.slice(6)).join(", ");
+        return {
+          fee,
+          cells: isStaff
+            ? [r.cfms_id, r.full_name, fmtGender(r.gender), r.designation, r.mobile, r.institution_name, r.district, list.join(", "), fee]
+            : [r.pin_no, r.full_name, fmtDob(r.date_of_birth), fmtGender(r.gender), r.mobile, r.institution_name, r.district, r.branch, r.body_weight_kg ?? "", ath, gam, fee],
+        };
+      },
+    });
+
+    const teamSpec = (isStaffTeams) => ({
+      title: `IPSGM 2026–27 · ${isStaffTeams ? "Staff" : "Student"} Team Registrations` + (college ? ` (${college})` : " (All Colleges)"),
+      headers: [
+        "Reference", "Team Name", "Event", "Gender", "College", "District",
+        "Captain Name", isStaffTeams ? "Captain CFMS ID" : "Captain PIN", "Captain Mobile",
+        "Playing Players", "Substitutes", "Fee",
+      ],
+      mapRow: (r) => {
+        const cap = r.captain || {};
+        const fmtMember = (m) =>
+          isStaffTeams
+            ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
+            : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
+        const memberCount = (r.playing_members || []).length + (r.substitutes || []).length;
+        const fee = memberCount * (isStaffTeams ? 500 : 400);
+        return {
+          fee,
+          cells: [
+            r.reference, r.team_name, r.event_name, r.gender, r.institution_name, r.district,
+            cap.full_name || "", isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""), cap.mobile || "",
+            (r.playing_members || []).map(fmtMember).join("; "),
+            (r.substitutes || []).map(fmtMember).join("; "),
+            fee,
+          ],
+        };
+      },
+    });
+
+    const slug = college
+      ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
+      : "";
+    const sendWorkbook = (filename, rows, sheetName) => {
+      const buf = buildXlsx(rows, sheetName);
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.send(buf);
+    };
+
+    if (exportType === "all") {
+      const fetchTable = (table) => {
+        let q = supabase.from(table).select("*").order("id", { ascending: false });
+        if (college) q = q.eq("institution_name", college);
+        return q;
+      };
+      const [
+        { data: stuRows, error: e1 },
+        { data: stfRows, error: e2 },
+        { data: tmRows, error: e3 },
+      ] = await Promise.all([
+        fetchTable("registrations"),
+        fetchTable("staff_registrations"),
+        fetchTable("team_registrations"),
+      ]);
+      if (e1 || e2 || e3) throw e1 || e2 || e3;
+      const stuTeams = (tmRows || []).filter((t) => t.participation_type !== "STAFF_TEAM");
+      const stfTeams = (tmRows || []).filter((t) => t.participation_type === "STAFF_TEAM");
+      const sp1 = individualSpec(false), sp2 = individualSpec(true), sp3 = teamSpec(false), sp4 = teamSpec(true);
+      const s1 = buildSheetRows("Individual Student Registrations", sp1.headers, stuRows || [], sp1.mapRow);
+      const s2 = buildSheetRows("Individual Staff Registrations", sp2.headers, stfRows || [], sp2.mapRow);
+      const s3 = buildSheetRows("Student Team Registrations", sp3.headers, stuTeams, sp3.mapRow);
+      const s4 = buildSheetRows("Staff Team Registrations", sp4.headers, stfTeams, sp4.mapRow);
+      const totalCollegeFee = s1.totalFee + s2.totalFee + s3.totalFee + s4.totalFee;
+      const allRows = [
+        { style: 1, cells: ["IPSGM 2026–27 · All Registrations" + (college ? ` (${college})` : " (All Colleges)")], mergeCols: 12, height: 28 },
+        { cells: [] },
+        ...s1.sheetRows, { cells: [] },
+        ...s2.sheetRows, { cells: [] },
+        ...s3.sheetRows, { cells: [] },
+        ...s4.sheetRows, { cells: [] },
+        { style: 3, cells: ["Total College Fee" + (college ? ` (${college})` : ""), totalCollegeFee], height: 24 },
+      ];
+      return sendWorkbook(`ipsgm-all-registrations${slug}.xlsx`, allRows, "All Registrations");
+    }
+
+    const isTeamExport = exportType === "student-teams" || exportType === "staff-teams";
     if (isTeamExport) {
+      const isStaffTeams = exportType === "staff-teams";
       let query = supabase
         .from("team_registrations")
         .select("*")
@@ -236,173 +358,22 @@ app.get("/participants/export", async (req, res, next) => {
       if (college) query = query.eq("institution_name", college);
       const { data, error } = await query;
       if (error) throw error;
-      const rows = data || [];
-      const headers = isStaffTeams
-        ? ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain CFMS ID", "Captain Mobile", "Playing Players", "Substitutes"]
-        : ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain PIN", "Captain Mobile", "Playing Players", "Substitutes"];
-      const fmtMember = (m) =>
-        isStaffTeams
-          ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
-          : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
-      const lines = [headers.map(csvCell).join(",")];
-      for (const r of rows) {
-        const cap = r.captain || {};
-        lines.push([
-          r.reference,
-          r.team_name,
-          r.event_name,
-          r.gender,
-          r.institution_name,
-          r.district,
-          cap.full_name || "",
-          isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
-          cap.mobile || "",
-          (r.playing_members || []).map(fmtMember).join("; "),
-          (r.substitutes || []).map(fmtMember).join("; "),
-        ].map(csvCell).join(","));
-      }
-      const slug = college
-        ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
-        : "";
-      res.setHeader("Content-Type", "text/csv; charset=utf-8");
-      res.setHeader("Content-Disposition", `attachment; filename="ipsgm-${exportType}${slug}.csv"`);
-      return res.send("\uFEFF" + lines.join("\r\n"));
+      const spec = teamSpec(isStaffTeams);
+      const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+      return sendWorkbook(`ipsgm-${exportType}${slug}.xlsx`, sheetRows, isStaffTeams ? "Staff Teams" : "Student Teams");
     }
 
+    const isStaff = exportType === "staff";
     let query = supabase
       .from(isStaff ? "staff_registrations" : "registrations")
       .select("*")
       .order("id", { ascending: false });
     if (college) query = query.eq("institution_name", college);
-
     const { data, error } = await query;
     if (error) throw error;
-
-    const rows = data || [];
-    const headers = isStaff
-      ? [
-          "CFMS ID",
-          "Full Name",
-          "Gender",
-          "Designation",
-          "Mobile",
-          "College",
-          "District",
-          "Events",
-          "Fee",
-        ]
-      : [
-          "PIN Number",
-          "Full Name",
-          "Date of Birth",
-          "Gender",
-          "Mobile",
-          "College",
-          "District",
-          "Branch",
-          "Body Weight (kg)",
-          "Athletics",
-          "Games",
-          "Fee",
-        ];
-
-    const lines = [headers.map(csvCell).join(",")];
-    let totalFee = 0;
-    const feeIdx = headers.indexOf("Fee");
-
-    const fmtDob = (d) =>
-      /^\d{4}-\d{2}-\d{2}$/.test(d || "")
-        ? d.split("-").reverse().join("-")
-        : d || "";
-    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);
-
-    const pushRow = (r) => {
-      const list = r.selected_events || [];
-      const fee = isStaff ? 500 : 400;
-      const ath = list
-        .filter((e) => e.startsWith("ATHLETICS|"))
-        .map((e) => e.slice(10))
-        .join(", ");
-      const gam = list
-        .filter((e) => e.startsWith("GAMES|"))
-        .map((e) => e.slice(6))
-        .join(", ");
-      totalFee += fee;
-      lines.push(
-        (isStaff
-          ? [
-              r.cfms_id,
-              r.full_name,
-              fmtGender(r.gender),
-              r.designation,
-              r.mobile,
-              r.institution_name,
-              r.district,
-              list.join(", "),
-              fee,
-            ]
-          : [
-              r.pin_no,
-              r.full_name,
-              fmtDob(r.date_of_birth),
-              fmtGender(r.gender),
-              r.mobile,
-              r.institution_name,
-              r.district,
-              r.branch,
-              r.body_weight_kg ?? "",
-              ath,
-              gam,
-              fee,
-            ]
-        )
-          .map(csvCell)
-          .join(",")
-      );
-      return fee;
-    };
-
-    if (college) {
-      rows.forEach(pushRow);
-      const totalRow = new Array(headers.length).fill("");
-      totalRow[feeIdx - 1] = "Total Fee";
-      totalRow[feeIdx] = totalFee;
-      lines.push("", totalRow.map(csvCell).join(","));
-    } else {
-      const byCol = new Map();
-      for (const r of rows) {
-        const k = r.institution_name || "Unknown";
-        if (!byCol.has(k)) byCol.set(k, []);
-        byCol.get(k).push(r);
-      }
-      for (const colName of [...byCol.keys()].sort()) {
-        let colTotal = 0;
-        for (const r of byCol.get(colName)) colTotal += pushRow(r);
-        const sub = new Array(headers.length).fill("");
-        sub[feeIdx - 1] = "Total Fee (" + colName + ")";
-        sub[feeIdx] = colTotal;
-        lines.push(sub.map(csvCell).join(","), "");
-      }
-      const grand = new Array(headers.length).fill("");
-      grand[feeIdx - 1] = "Grand Total";
-      grand[feeIdx] = totalFee;
-      lines.push(grand.map(csvCell).join(","));
-    }
-
-    const slug = college
-      ? "-" +
-        college
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/(^-|-$)/g, "")
-          .slice(0, 40)
-      : "";
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="ipsgm-${isStaff ? "staff" : "students"}${slug}.csv"`
-    );
-    res.send("\uFEFF" + lines.join("\r\n"));
+    const spec = individualSpec(isStaff);
+    const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+    return sendWorkbook(`ipsgm-${isStaff ? "staff" : "students"}${slug}.xlsx`, sheetRows, isStaff ? "Staff" : "Students");
   } catch (err) {
     next(err);
   }
@@ -428,7 +399,18 @@ app.get("/register-choice/category", (req, res) => {
 app.get("/register", async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
-    const prefill = null;
+    let prefill = null;
+    if (req.query.edit) {
+      const { data, error } = await supabase
+        .from("registrations")
+        .select("*")
+        .eq("reference", String(req.query.edit).trim())
+        .maybeSingle();
+      if (error) throw error;
+      prefill = data
+        ? { ...data, body_weight_kg: req.query.w || data.body_weight_kg || "" }
+        : null;
+    }
     res.render("register", {
       error: null,
       athletics,
@@ -449,7 +431,7 @@ app.get("/team-register", async (req, res, next) => {
       const { data, error } = await supabase
         .from("team_registrations")
         .select("*")
-        .eq("reference", String(req.query.edit))
+        .eq("reference", String(req.query.edit).trim())
         .maybeSingle();
       if (error) throw error;
       if (data) {
@@ -546,12 +528,11 @@ app.post("/team-register", async (req, res, next) => {
       }
       const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
       if (!pinMatch) {
-        return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
+        return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number (e.g. 24010-CM-001 or 26010CS001).");
       }
       if (b.collegeCode && b.collegeCode !== "OTHER" && pinMatch[2] !== b.collegeCode) {
         return reject("Member " + (i + 1) + ": the PIN number does not match the selected college.");
       }
-      member.pin_no = pinMatch[1] + pinMatch[2] + "-" + pinMatch[3] + "-" + pinMatch[4];
       const joiningYear = 2000 + Number(pinMatch[1]);
       if (competitionYear - joiningYear < 0 || competitionYear - joiningYear > 2) {
         return reject("Member " + (i + 1) + ": only students in their first three academic years are eligible.");
@@ -560,10 +541,11 @@ app.post("/team-register", async (req, res, next) => {
         return reject("All team members must have PIN numbers from the same Polytechnic college code.");
       }
       teamCollegeCode = pinMatch[2];
-      if (seenPins.has(member.pin_no)) {
-        return reject("A PIN number cannot appear more than once in the same team.");
+      const normPin = normalizePin(member.pin_no);
+      if (seenPins.has(normPin)) {
+        return reject("Same PIN number cannot be registered more than once in the same team.");
       }
-      seenPins.add(member.pin_no);
+      seenPins.add(normPin);
     }
     // Count individual selections and team memberships together for every student.
     if (!isStaffTeam) {
@@ -612,12 +594,17 @@ app.post("/team-register", async (req, res, next) => {
       : await supabase.from("team_registrations").insert({ reference, ...teamPayload });
     if (error) throw error;
 
+    const totalMembers = members.length + substitutes.length;
+    const feePerMemberPaise = isStaffTeam ? 50000 : 40000;
+    const teamFeePaise = totalMembers * feePerMemberPaise;
+
     const details = [
       ["Team Name", b.teamName.trim()],
       ["Event", eventName],
       ["Gender", gender],
       ["College / Institution", b.institutionName.trim()],
       ["District", b.district.trim()],
+      ["Registration Fee", `₹${Math.round(teamFeePaise / 100).toLocaleString("en-IN")} (${totalMembers} × ₹${isStaffTeam ? 500 : 400})`],
       ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
     ];
     if (substitutes.length) {
@@ -628,7 +615,7 @@ app.post("/team-register", async (req, res, next) => {
       registration: {
         reference,
         stage: isStaffTeam ? "STAFF_TEAM" : "TEAM",
-        feeAmountPaise: 0,
+        feeAmountPaise: teamFeePaise,
         status: editRef
           ? (isStaffTeam ? "Staff Team Registration Updated" : "Team Registration Updated")
           : (isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted"),
@@ -648,7 +635,7 @@ app.get("/staff-register", async (req, res, next) => {
       const { data, error } = await supabase
         .from("staff_registrations")
         .select("*")
-        .eq("reference", String(req.query.edit))
+        .eq("reference", String(req.query.edit).trim())
         .maybeSingle();
       if (error) throw error;
       prefill = data;

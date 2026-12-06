@@ -154,13 +154,20 @@ const district = document.querySelector("#district");
 const branchName = document.querySelector("#branchName");
 const branchCode = document.querySelector("#branchCode");
 
+if (collegeInput && collegeInput.readOnly) {
+  const assignedCollege = catalog.colleges.find(c => c.name.toLocaleLowerCase() === collegeInput.value.trim().toLocaleLowerCase());
+  institution.value = collegeInput.value.trim();
+  collegeCode.value = assignedCollege?.code || "";
+  if (assignedCollege?.district && !district.value) district.value = assignedCollege.district;
+}
 const collegePicker = searchableSelect({
   input: collegeInput,
   list: collegeList,
   options: catalog.colleges,
-  appendOther: true,
+  appendOther: !collegeInput.readOnly,
   otherPlaceholder: "Enter college name...",
   onChoose: (o) => {
+    if (collegeInput.readOnly) return;
     if (o.isOther) {
       institution.value = "";
       collegeCode.value = "OTHER";
@@ -171,10 +178,12 @@ const collegePicker = searchableSelect({
     }
   },
   onManualInput: (v) => {
+    if (collegeInput.readOnly) return;
     institution.value = v.trim();
     collegeCode.value = "OTHER";
   },
   onClear: () => {
+    if (collegeInput.readOnly) return;
     institution.value = "";
     collegeCode.value = "";
   },

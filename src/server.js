@@ -175,55 +175,7 @@ const csvCell = (v) => {
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-app.get("/college-viewer", async (req, res, next) => {
-  try {
-    res.set("Cache-Control", "no-store");
-    const requestedCollege = String(req.query.college || "").trim().slice(0, 180);
-    const { data: collegeRows, error: collegeError } = await supabase
-      .from("registrations")
-      .select("institution_name")
-      .not("institution_name", "is", null)
-      .order("institution_name", { ascending: true })
-      .limit(2000);
-    if (collegeError) throw collegeError;
-
-    const colleges = [...new Set((collegeRows || [])
-      .map((row) => String(row.institution_name || "").trim())
-      .filter(Boolean))];
-    const college = colleges.find((name) => name === requestedCollege) || "";
-    let students = [];
-
-    if (college) {
-      const { data, error } = await supabase
-        .from("registrations")
-        .select("full_name, pin_no, gender, branch, selected_events, mobile")
-        .eq("institution_name", college)
-        .order("full_name", { ascending: true })
-        .limit(500);
-      if (error) throw error;
-
-      students = (data || []).map((student) => {
-        const digits = String(student.mobile || "").replace(/\D/g, "");
-        return {
-          full_name: student.full_name,
-          pin_no: student.pin_no,
-          gender: student.gender,
-          branch: student.branch,
-          selected_events: student.selected_events || [],
-          mobile_last4: digits.length >= 4 ? digits.slice(-4) : "",
-        };
-      });
-    }
-
-    res.render("college-viewer", {
-      colleges,
-      selectedCollege: college,
-      students,
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+app.get("/college-viewer", (req, res) => res.redirect("/participants"));
 
 app.get("/participants", async (req, res, next) => {
   try {

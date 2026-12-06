@@ -253,6 +253,20 @@ const csvCell = (v) => {
 const COLLEGE_SESSION_COOKIE = "ipsgm_college_session";
 const COLLEGE_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
+async function auditCollegeEvent(req, account, eventType, outcome, details = {}) {
+  const { error } = await supabase.from("security_audit_logs").insert({
+    actor_type: "COLLEGE",
+    actor_account_id: account?.id || null,
+    college_id: account?.college_id || null,
+    event_type: eventType,
+    outcome,
+    ip_address: req.ip || null,
+    user_agent: String(req.get("user-agent") || "").slice(0, 1000) || null,
+    details
+  });
+  if (error) throw error;
+}
+
 function readCollegeSession(req) {
   if (!sessionSecret || sessionSecret.length < 32) return null;
   const token = String(req.headers.cookie || "").split(";").map(v => v.trim())
@@ -283,7 +297,7 @@ async function loadCollegeAccount(req) {
   const session = readCollegeSession(req);
   if (!session) return null;
   const { data, error } = await supabase.from("college_accounts")
-    .select("id, username, institution_name, password_hash, must_change_credentials, is_active, session_version")
+    .select("id, college_id, username, institution_name, password_hash, must_change_credentials, is_active, session_version")
     .eq("id", session.id).maybeSingle();
   if (error) throw error;
   if (!data || !data.is_active || data.session_version !== session.version) return null;
@@ -339,8 +353,11 @@ app.post("/college/login", collegeLoginLimiter, requireSameOrigin, async (req, r
       passwordValid = safeEqual(actual, parts[2]);
     }
     if (!account || !account.is_active || !passwordValid) {
+      await auditCollegeEvent(req, account, "LOGIN", "FAILURE");
       return res.status(401).render("college-login", { error: "Invalid username or password." });
     }
+    await auditCollegeEvent(req, account, "LOGIN", "SUCCESS");
+    await supabase.from("college_accounts").update({ last_login_at: new Date().toISOString() }).eq("id", account.id);
     setCollegeSession(res, account);
     return res.redirect(account.must_change_credentials ? "/college/setup" : "/college/dashboard");
   } catch (err) { next(err); }
@@ -383,6 +400,7 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
       throw error;
     }
     if (!updated) return res.status(409).send("Account setup has already been completed. Sign in again.");
+    await auditCollegeEvent(req, updated, "CREDENTIALS_CHANGED", "SUCCESS");
     setCollegeSession(res, updated);
     return res.redirect("/college/dashboard");
   } catch (err) { next(err); }
@@ -402,6 +420,7 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
   try {
     const { error } = await supabase.from("college_accounts").update({ session_version: req.collegeAccount.session_version + 1 }).eq("id", req.collegeAccount.id);
     if (error) throw error;
+    await auditCollegeEvent(req, req.collegeAccount, "LOGOUT", "SUCCESS");
     res.clearCookie(COLLEGE_SESSION_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
     res.redirect("/college/login");
   } catch (err) { next(err); }

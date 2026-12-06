@@ -98,8 +98,19 @@ function requireAdmin(req, res, next) {
     res.set("Cache-Control", "no-store");
     return next();
   }
-  if (req.accepts("html")) return res.redirect("/admin/login");
+  if (req.accepts("html")) {
+    const returnTo = req.originalUrl || "/register-choice";
+    return res.redirect("/admin/login?returnTo=" + encodeURIComponent(returnTo));
+  }
   return res.status(401).send("Authentication required.");
+}
+
+function safeAdminReturnTo(value) {
+  const target = String(value || "");
+  if (!target.startsWith("/") || target.startsWith("//") || target.includes(String.fromCharCode(92))) return null;
+  const pathname = target.split("?")[0].split("#")[0];
+  const allowed = ["/register-choice", "/register", "/team-register", "/staff-register"];
+  return allowed.some(path => pathname === path || pathname.startsWith(path + "/")) ? target : null;
 }
 
 function requireAdminForEdit(req, res, next) {
@@ -458,20 +469,21 @@ const adminLoginLimiter = rateLimit({
 });
 
 app.get("/admin/login", (req, res) => {
-  if (readAdminSession(req)) return res.redirect("/participants");
+  const returnTo = safeAdminReturnTo(req.query.returnTo);
+  if (readAdminSession(req)) return res.redirect(returnTo || "/participants");
   res.set("Cache-Control", "no-store");
-  res.render("admin-login", { error: null });
+  res.render("admin-login", { error: null, returnTo: returnTo || "" });
 });
 
 app.post("/admin/login", adminLoginLimiter, requireSameOrigin, async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!sessionSecret || sessionSecret.length < 32 || !adminUsername || !adminPasswordHash) {
-    return res.status(503).render("admin-login", { error: "Admin authentication is not configured on the server." });
+    return res.status(503).render("admin-login", { error: "Admin authentication is not configured on the server.", returnTo: safeAdminReturnTo(req.body.returnTo) || "" });
   }
   const username = String(req.body.username || "");
   const password = String(req.body.password || "");
   if (!safeEqual(username, adminUsername) || !(await verifyAdminPassword(password))) {
-    return res.status(401).render("admin-login", { error: "Invalid username or password." });
+    return res.status(401).render("admin-login", { error: "Invalid username or password.", returnTo: safeAdminReturnTo(req.body.returnTo) || "" });
   }
   const token = signAdminJwt();
   res.cookie(SESSION_COOKIE, token, {
@@ -481,7 +493,7 @@ app.post("/admin/login", adminLoginLimiter, requireSameOrigin, async (req, res) 
     path: "/",
     maxAge: SESSION_TTL_SECONDS * 1000,
   });
-  res.redirect("/participants");
+  res.redirect(safeAdminReturnTo(req.body.returnTo) || "/participants");
 });
 
 app.post("/admin/logout", requireSameOrigin, (req, res) => {
@@ -681,8 +693,8 @@ app.get("/participants/export", requireAdmin, async (req, res, next) => {
 });
 
 app.get("/", (req, res) => {
-  if (readAdminSession(req)) return res.redirect("/participants");
-  return res.redirect("/admin/login");
+  res.set("Cache-Control", "no-store");
+  return res.render("home");
 });
 app.get("/terms", (req, res) => res.render("terms"));
 app.get("/register-choice", requireAdmin, (req, res) => {

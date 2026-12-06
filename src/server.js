@@ -283,7 +283,7 @@ async function loadCollegeAccount(req) {
   const session = readCollegeSession(req);
   if (!session) return null;
   const { data, error } = await supabase.from("college_accounts")
-    .select("id, username, institution_name, must_change_credentials, is_active, session_version")
+    .select("id, username, institution_name, password_hash, must_change_credentials, is_active, session_version")
     .eq("id", session.id).maybeSingle();
   if (error) throw error;
   if (!data || !data.is_active || data.session_version !== session.version) return null;
@@ -324,7 +324,7 @@ app.get("/college/login", (req, res) => {
 
 app.post("/college/login", collegeLoginLimiter, requireSameOrigin, async (req, res, next) => {
   try {
-    const username = String(req.body.username || "").trim();
+    const username = String(req.body.username || "").trim().toLowerCase();
     const password = String(req.body.password || "");
     const { data: account, error } = await supabase.from("college_accounts")
       .select("id, username, institution_name, password_hash, must_change_credentials, is_active, session_version")
@@ -364,6 +364,13 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
     }
     if (password !== confirm) {
       return res.status(400).render("college-setup", { error: "Passwords do not match.", currentUsername: req.collegeAccount.username });
+    }
+    const oldHashParts = String(req.collegeAccount.password_hash || "").split("$");
+    if (oldHashParts.length === 3 && oldHashParts[0] === "scrypt") {
+      const oldHash = crypto.scryptSync(password, oldHashParts[1], 64).toString("hex");
+      if (safeEqual(oldHash, oldHashParts[2])) {
+        return res.status(400).render("college-setup", { error: "Your new password must be different from the temporary password.", currentUsername: req.collegeAccount.username });
+      }
     }
     const salt = crypto.randomBytes(32).toString("hex");
     const hash = crypto.scryptSync(password, salt, 64).toString("hex");

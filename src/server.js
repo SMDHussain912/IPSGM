@@ -815,10 +815,14 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       }
       const pinMatch = member.pin_no.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
       if (!pinMatch) {
-      if (!/^\d{3}$/.test(String(b.collegeCode || "")) || pinMatch[2] !== String(b.collegeCode)) {
-        return reject("The selected college must match the college code in every student PIN.");
-      }
         return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
+      }
+      const selectedCollegeCode = String(b.collegeCode || "").trim().toUpperCase();
+      if (
+        (selectedCollegeCode !== "OTHER" && !/^\d{3}$/.test(selectedCollegeCode)) ||
+        (selectedCollegeCode !== "OTHER" && pinMatch[2] !== selectedCollegeCode)
+      ) {
+        return reject("The selected college must match the college code in every student PIN.");
       }
       const joiningYear = 2000 + Number(pinMatch[1]);
       if (competitionYear - joiningYear < 0 || competitionYear - joiningYear > 2) {

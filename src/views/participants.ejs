@@ -104,10 +104,10 @@
         <% if (!teams.length) { %><tr><td colspan="9" class="hint">No team registrations found.</td></tr><% } %>
         <% teams.forEach(t => { %>
           <tr>
-            <td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td>
+            <td><b><%= t.reference %></b></td><td><%= t.team_name %><br><span class="cell-chip"><%= t.participation_type === 'STAFF_TEAM' ? 'STAFF TEAM' : 'STUDENT TEAM' %></span></td><td><%= t.event_name %></td>
             <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
             <td><%= t.captain?.full_name || '—' %></td>
-            <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= m.pin_no %></span><% }) %></div></td>
+            <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= t.participation_type === 'STAFF_TEAM' ? m.cfms_id : m.pin_no %></span><% }) %></div><% if ((t.substitutes || []).length) { %><small class="hint"><%= t.substitutes.length %> substitute(s)</small><% } %></td>
             <td class="row-actions"><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
           </tr>
         <% }) %>

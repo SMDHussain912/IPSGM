@@ -45,18 +45,37 @@ function safeEqual(a, b) {
 }
 
 function requireSameOrigin(req, res, next) {
-  const origin = req.get("origin");
   const host = req.get("host");
-  if (!origin || !host) return res.status(403).send("Request origin could not be verified.");
+  if (!host) return res.status(403).send("Request host could not be verified.");
+
+  // Prefer the explicit Origin header. Some browser/proxy request paths omit it;
+  // in that case validate Referer, then fall back to Fetch Metadata.
+  const origin = req.get("origin");
+  const referer = req.get("referer");
+  const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
+
   try {
-    const parsed = new URL(origin);
-    if (parsed.host !== host || !["http:", "https:"].includes(parsed.protocol)) {
-      return res.status(403).send("Cross-origin request blocked.");
+    if (origin) {
+      const parsed = new URL(origin);
+      if (parsed.host !== host || !["http:", "https:"].includes(parsed.protocol)) {
+        return res.status(403).send("Cross-origin request blocked.");
+      }
+      return next();
     }
+
+    if (referer) {
+      const parsed = new URL(referer);
+      if (parsed.host !== host || !["http:", "https:"].includes(parsed.protocol)) {
+        return res.status(403).send("Cross-origin request blocked.");
+      }
+      return next();
+    }
+
+    if (fetchSite === "same-origin") return next();
+    return res.status(403).send("Request origin could not be verified.");
   } catch {
     return res.status(403).send("Invalid request origin.");
   }
-  return next();
 }
 
 app.use((req, res, next) => {

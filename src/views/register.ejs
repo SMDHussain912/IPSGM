@@ -36,9 +36,9 @@
     </label>
 
     <div class="search-select" id="collegeSelect">
-      <label for="collegeSearch">College</label>
-      <input id="collegeSearch" type="text" value="<%= collegeName %>" readonly aria-readonly="true" autocomplete="off">
-      <input type="hidden" name="institutionName" id="institutionName" value="<%= collegeName %>">
+      <label for="collegeSearch">College name *</label>
+      <input id="collegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required value="<%= p.institution_name || '' %>">
+      <input type="hidden" name="institutionName" id="institutionName" value="<%= p.institution_name || '' %>">
       <input type="hidden" name="collegeCode" id="collegeCode">
       <div class="search-options" id="collegeOptions" role="listbox"></div>
     </div>
@@ -95,10 +95,22 @@
       I confirm these details are correct and agree to the IPSGM Regional Level registration conditions.
     </label>
 
-    <button class="btn wide" type="submit">Check Eligibility &amp; Submit</button>
+    <div class="wide form-actions">
+      <button class="btn preview-btn" type="button" id="previewStudentBtn">Preview Registration</button>
+      <button class="btn" type="submit">Save and Continue <span aria-hidden="true">→</span></button>
+    </div>
   </form>
+  <div class="team-preview-backdrop" id="studentPreview" hidden role="dialog" aria-modal="true" aria-labelledby="studentPreviewTitle">
+    <section class="team-preview-card">
+      <div class="team-preview-head">
+        <div><p class="step-kicker">REGISTRATION REVIEW</p><h2 id="studentPreviewTitle">Student registration preview</h2></div>
+        <button type="button" class="preview-close" id="closeStudentPreview" aria-label="Close preview">×</button>
+      </div>
+      <div id="studentPreviewContent"></div>
+      <button type="button" class="btn" id="editStudentDetails">Back to edit</button>
+    </section>
+  </div>
 </section>
-
 <script src="/catalog.js"></script>
 <script src="/form.js"></script>
 <%- include("partials/foot") %>

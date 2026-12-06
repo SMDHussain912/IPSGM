@@ -1,6 +1,33 @@
 <%- include("partials/head",{title:"Choose Registration | IPSGM"}) %>
-<section class="card registration-card"><p class="tag">IPSGM 2026–27</p><h1>Choose Registration</h1><p class="hint">Select the registration category that applies to you.</p>
+<section class="card registration-card"><p class="tag">IPSGM 2026–27</p><h1>Choose Registration</h1><p class="hint">Select a default college (optional) and the registration category that applies to you.</p>
+<div class="choice-college">
+ <div class="search-select" id="defaultCollegeSelect">
+  <label for="defaultCollegeSearch">Default College / Institution</label>
+  <input id="defaultCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off">
+  <div class="search-options" id="defaultCollegeOptions" role="listbox"></div>
+ </div>
+</div>
 <div class="feature-grid">
  <article class="feature"><span class="number">STUDENT</span><h3>Student Registration</h3><p>For eligible bonafide Polytechnic students.</p><a class="btn" href="/register">Continue as Student</a></article>
  <article class="feature"><span class="number">FACULTY / STAFF</span><h3>Staff Registration</h3><p>For eligible Department of Higher Education staff members.</p><a class="btn" href="/staff-register">Continue as Staff</a></article>
-</div></section><%- include("partials/foot") %>
+</div></section>
+<script src="/catalog.js"></script>
+<script>
+(() => {
+  const KEY = "ipsgm_default_college";
+  const input = document.getElementById("defaultCollegeSearch");
+  const list = document.getElementById("defaultCollegeOptions");
+  const cols = window.IPSGM_CATALOG?.colleges || [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved?.name) input.value = saved.name;
+  } catch {}
+  const picker = window.IPSGM_SEARCH_SELECT({
+    input, list, options: cols,
+    onChoose: c => localStorage.setItem(KEY, JSON.stringify({ name: c.name, code: c.code, district: c.district || "" })),
+    onClear: () => { if (!input.value.trim()) localStorage.removeItem(KEY); }
+  });
+  document.querySelectorAll(".feature a.btn").forEach(a => a.addEventListener("click", () => picker.commitIfTyped()));
+})();
+</script>
+<%- include("partials/foot") %>

@@ -135,9 +135,8 @@ app.post("/register",async(req,res,next)=>{try{
  if(!b.bodyWeightKg||!/^\d{1,3}(\.\d{1,2})?$/.test(b.bodyWeightKg)||Number(b.bodyWeightKg)<=0||Number(b.bodyWeightKg)>200)return reject("Enter a valid body weight in kg.");
  if(hasKabaddi&&Number(b.bodyWeightKg)>80)return reject("For Kabaddi, the maximum permitted weight is 80 kg.");
  if(b.regularStudent!=="on")return reject("Registration is only for bonafide regular students of recognised Andhra Pradesh Polytechnics.");
- const athEvents=events.filter(e=>e.category==="ATHLETICS"),tCount=athEvents.filter(e=>trackEvents.has(e.name)).length,fCount=athEvents.length-tCount,gamesCount=events.filter(e=>e.category==="GAMES").length;
- const athOk=athEvents.length===3;
- if(!athOk||gamesCount>2)return reject("Select exactly 3 Athletics events and up to 2 Games.");
+ const athEvents=events.filter(e=>e.category==="ATHLETICS"),athLimit=gender==="GIRLS"?2:3,gamesCount=events.filter(e=>e.category==="GAMES").length;
+ if((!athEvents.length&&!gamesCount)||athEvents.length>athLimit||gamesCount>2)return reject(gender==="GIRLS"?"Select at least 1 Athletics event or 1 Game (Girls max: 2 Athletics, 2 Games).":"Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games).");
  if(b.termsAccepted!=="on")return reject("Accept the terms and conditions to continue.");
  const fee=40000,reference=editRef||"AP-"+crypto.randomUUID().slice(0,8).toUpperCase();
  let lookup=supabase.from("registrations").select("id").eq("pin_no",pin).eq("stage","REGIONAL");

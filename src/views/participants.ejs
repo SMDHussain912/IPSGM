@@ -104,6 +104,10 @@
 <script>
 const q = document.getElementById("searchParticipants"), cf = document.getElementById("collegeFilter"), cfOpts = document.getElementById("collegeFilterOptions"), cols = window.IPSGM_CATALOG?.colleges || [];
 let selectedCollege = "";
+try {
+  const def = JSON.parse(localStorage.getItem("ipsgm_default_college") || "null");
+  if (def?.name) { cf.value = def.name; selectedCollege = def.name; }
+} catch {}
 window.IPSGM_SEARCH_SELECT({
   input: cf,
   list: cfOpts,

@@ -147,6 +147,7 @@ footer{background:#f1f5f9;border-top:1px solid #cbd5e1}
 
 /* Centered 2-card layout on Choose Registration */
 .registration-card:has(.feature-grid){text-align:center}
+.choice-college{max-width:700px;margin:20px auto 0;text-align:left}
 .registration-card .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:700px;margin:24px auto 0}
 .registration-card .feature{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
 @media(max-width:760px){.registration-card .feature-grid .feature:last-child{grid-column:auto}}

@@ -223,7 +223,7 @@ function filterRows() {
   document.getElementById("collegeTotalFee").textContent = "₹" + collegeTotal.toLocaleString("en-IN");
 }
 exportBtn.addEventListener("click", () => {
-  location.href = "/participants/export?type=" + encodeURIComponent(exportType.value);
+  location.href = "/participants/export?type=" + encodeURIComponent(exportType.value) + "&college=" + encodeURIComponent(selectedCollege);
 });
 filterRows();
 q.addEventListener("input", filterRows);

@@ -1,3 +1,33 @@
 <%- include("partials/head",{title:"College Login | IPSGM 2026–27",hideParticipants:true}) %>
-<section class="card" style="max-width:460px;margin:48px auto;padding:32px"><p class="tag">COLLEGE PORTAL</p><h1>College Login</h1><p class="hint">Use the credentials issued by IPSGM organisers.</p><% if (error) { %><p role="alert" style="color:#b91c1c"><%= error %></p><% } %><form method="post" action="/college/login" autocomplete="on"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required maxlength="40"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"><button class="btn" type="submit">Sign in</button></form><button class="btn" type="button" id="forgotPasswordButton" aria-expanded="false" aria-controls="forgotPasswordHelp">Forgot password?</button><p class="hint" id="forgotPasswordHelp" hidden>For account recovery, contact the IPSGM Organising Committee. Your identity and college affiliation will be verified before credentials are reset. Self-service password reset is disabled.</p><script>document.getElementById("forgotPasswordButton")?.addEventListener("click",function(){const help=document.getElementById("forgotPasswordHelp");const expanded=this.getAttribute("aria-expanded")==="true";this.setAttribute("aria-expanded",String(!expanded));help.hidden=expanded;});</script></section>
+<section class="college-login">
+  <div class="college-login-card">
+    <p class="tag">COLLEGE PORTAL</p>
+    <h1>College Login</h1>
+    <p class="college-login-intro">Sign in with the college account credentials provided by the IPSGM organising committee.</p>
+    <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+    <form class="college-login-form" method="post" action="/college/login" autocomplete="on">
+      <div class="college-login-field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" required maxlength="40" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="college-login-field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      </div>
+      <button class="btn college-login-submit" type="submit">Sign in to College Portal</button>
+    </form>
+    <div class="college-login-recovery">
+      <button class="college-login-recovery-toggle" type="button" id="forgotPasswordButton" aria-expanded="false" aria-controls="forgotPasswordHelp">Forgot your password?</button>
+      <p class="hint" id="forgotPasswordHelp" hidden>Contact the IPSGM Organising Committee for account recovery. Your identity and college affiliation will be verified before credentials are reset.</p>
+    </div>
+  </div>
+</section>
+<script>
+  document.getElementById("forgotPasswordButton")?.addEventListener("click", function () {
+    const help = document.getElementById("forgotPasswordHelp");
+    const expanded = this.getAttribute("aria-expanded") === "true";
+    this.setAttribute("aria-expanded", String(!expanded));
+    help.hidden = expanded;
+  });
+</script>
 <%- include("partials/foot") %>

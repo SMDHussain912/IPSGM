@@ -185,7 +185,7 @@ app.get("/college-viewer", async (req, res, next) => {
 
 // This read-only version intentionally disables the unrestricted admin participants
 // page, its exports, and its mutation endpoint.
-app.use(["/participants", "/participants/delete", "/participants/export"], (req, res) =>
+app.use(["/participants", "/participants/delete", "/participants/export", "/staff-register", "/team-register"], (req, res) =>
   res.status(404).send("Not found")
 );
 

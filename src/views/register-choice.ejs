@@ -2,7 +2,7 @@
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27</p>
   <h1>Choose Registration</h1>
-  <p class="hint">Select your college / institution, then continue with student registration.</p>
+  <p class="hint">Select your college / institution, then choose how you want to register.</p>
 
   <div class="choice-college">
     <div class="search-select" id="defaultCollegeSelect">
@@ -12,25 +12,56 @@
     </div>
   </div>
 
-  <div class="feature-grid">
+  <h2 class="section-heading">1. Select participation type</h2>
+  <div class="registration-choice-grid">
     <article class="feature">
-      <span class="number">STUDENT</span>
-      <h3>Student Registration</h3>
-      <p>For eligible bonafide Polytechnic students.</p>
-      <a class="btn" href="/register">Continue as Student</a>
+      <span class="number">INDIVIDUAL</span>
+      <h3>Individual Registration</h3>
+      <p>Register one student or eligible staff member.</p>
+      <button class="btn choice-option" type="button" data-participation="individual" aria-pressed="false">Choose Individual</button>
+    </article>
+    <article class="feature">
+      <span class="number">TEAM</span>
+      <h3>Team Registration</h3>
+      <p>Register a sports team with its captain and roster.</p>
+      <button class="btn choice-option" type="button" data-participation="team" aria-pressed="false">Choose Team</button>
     </article>
   </div>
+
+  <div class="choice-step" id="categoryStep" hidden>
+    <h2 class="section-heading">2. Select category</h2>
+    <p class="hint" id="selectionHint">Choose Individual or Team first.</p>
+    <div class="registration-choice-grid registration-category-grid">
+      <article class="feature">
+        <span class="number">STUDENT</span>
+        <h3>Student</h3>
+        <p>For eligible bonafide Polytechnic students.</p>
+        <button class="btn choice-option" type="button" data-category="student" aria-pressed="false">Choose Student</button>
+      </article>
+      <article class="feature">
+        <span class="number">STAFF</span>
+        <h3>Staff</h3>
+        <p>For eligible Department of Higher Education staff.</p>
+        <button class="btn choice-option" type="button" data-category="staff" aria-pressed="false">Choose Staff</button>
+      </article>
+    </div>
+  </div>
+
+  <button class="btn" id="continueRegistration" type="button" disabled>Continue</button>
 </section>
 <script src="/catalog.js"></script>
 <script>
 (() => {
-<<<<<<< HEAD
   const KEY = "ipsgm_default_college";
   const input = document.getElementById("defaultCollegeSearch");
   const list = document.getElementById("defaultCollegeOptions");
   const cols = window.IPSGM_CATALOG?.colleges || [];
+  let participation = "";
+  let category = "";
+
   localStorage.removeItem(KEY);
   sessionStorage.removeItem(KEY);
+
   const picker = window.IPSGM_SEARCH_SELECT({
     input,
     list,
@@ -53,59 +84,72 @@
       sessionStorage.removeItem(KEY);
     },
   });
-  document.querySelectorAll(".feature a.btn").forEach((a) =>
-    a.addEventListener("click", (e) => {
-      picker.commitIfTyped();
-      let hasCollege = false;
-      try { hasCollege = !!JSON.parse(sessionStorage.getItem(KEY) || "null")?.name; } catch {}
-      if (!hasCollege) {
-        e.preventDefault();
-        input.setCustomValidity("Please select your college/institution from the list.");
-        input.reportValidity();
-        input.focus();
-      }
-    })
-  );
-  document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", () => {
-    picker.commitIfTyped();
+
+  const categoryStep = document.getElementById("categoryStep");
+  const hint = document.getElementById("selectionHint");
+  const proceed = document.getElementById("continueRegistration");
+
+  document.querySelectorAll("[data-participation]").forEach((button) => {
+    button.addEventListener("click", () => {
+      participation = button.dataset.participation;
+      category = "";
+      document.querySelectorAll("[data-participation]").forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === button));
+      });
+      document.querySelectorAll("[data-category]").forEach((item) => {
+        item.setAttribute("aria-pressed", "false");
+      });
+      categoryStep.hidden = false;
+      hint.textContent = "Now choose Student or Staff.";
+      proceed.disabled = true;
+    });
   });
-=======
- const KEY="ipsgm_default_college",input=document.getElementById("defaultCollegeSearch"),list=document.getElementById("defaultCollegeOptions"),cols=window.IPSGM_CATALOG?.colleges||[];
- let participation="",category="";
- localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);
- const picker=window.IPSGM_SEARCH_SELECT({input,list,options:cols,appendOther:true,otherPlaceholder:"Enter college / institution name...",
-  onChoose:c=>{input.setCustomValidity("");if(c.isOther)sessionStorage.removeItem(KEY);else sessionStorage.setItem(KEY,JSON.stringify({name:c.name,code:c.code,district:c.district||""}));},
-  onManualInput:v=>{input.setCustomValidity("");const val=v.trim();if(val)sessionStorage.setItem(KEY,JSON.stringify({name:val,code:"OTHER",district:"",isOther:true}));else sessionStorage.removeItem(KEY);},
-  onClear:()=>{input.setCustomValidity("");sessionStorage.removeItem(KEY);}
- });
- const categoryStep=document.getElementById("categoryStep"),hint=document.getElementById("selectionHint"),proceed=document.getElementById("continueRegistration");
- document.querySelectorAll("[data-participation]").forEach(button=>button.addEventListener("click",()=>{
-  participation=button.dataset.participation;category="";
-  document.querySelectorAll("[data-participation]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
-  document.querySelectorAll("[data-category]").forEach(x=>x.setAttribute("aria-pressed","false"));
-  categoryStep.hidden=false;hint.textContent="Now choose Student or Staff.";proceed.disabled=true;
- }));
- document.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{
-  category=button.dataset.category;
-  document.querySelectorAll("[data-category]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
-  hint.textContent="Your selection is ready.";proceed.disabled=false;
- }));
- proceed.addEventListener("click",()=>{
-  picker.commitIfTyped();let college=null;try{college=JSON.parse(sessionStorage.getItem(KEY)||"null")}catch{}
-  if(!college?.name){input.setCustomValidity("Please select or enter your college/institution.");input.reportValidity();input.focus();return;}
-  if(participation==="individual"&&category==="student")location.href="/register";
-  else if(participation==="individual"&&category==="staff")location.href="/staff-register";
-  else if(participation==="team"&&(category==="student"||category==="staff"))location.href="/team-register"+(category==="staff"?"?type=staff":"");
- });
- document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click",(e)=>{
-  picker.commitIfTyped();let hasCollege=false;try{hasCollege=!!JSON.parse(sessionStorage.getItem(KEY)||"null")?.name;}catch{}
-  if(!hasCollege){e.preventDefault();input.setCustomValidity("Please select or enter your college/institution.");input.reportValidity();input.focus();}
- });
- if(new URLSearchParams(location.search).get("next")==="participants"){
-  document.querySelector(".registration-card > .hint").textContent="Select your college first, then click Participants in the header.";
-  input.focus();
- }
->>>>>>> 5d673bd (chinna)
+
+  document.querySelectorAll("[data-category]").forEach((button) => {
+    button.addEventListener("click", () => {
+      category = button.dataset.category;
+      document.querySelectorAll("[data-category]").forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === button));
+      });
+      hint.textContent = "Your selection is ready.";
+      proceed.disabled = false;
+    });
+  });
+
+  proceed.addEventListener("click", () => {
+    picker.commitIfTyped();
+    let college = null;
+    try { college = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch {}
+    if (!college?.name) {
+      input.setCustomValidity("Please select or enter your college/institution.");
+      input.reportValidity();
+      input.focus();
+      return;
+    }
+    if (participation === "individual" && category === "student") location.href = "/register";
+    else if (participation === "individual" && category === "staff") location.href = "/staff-register";
+    else if (participation === "team" && (category === "student" || category === "staff")) {
+      location.href = "/team-register" + (category === "staff" ? "?type=staff" : "");
+    }
+  });
+
+  document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (event) => {
+    picker.commitIfTyped();
+    let hasCollege = false;
+    try { hasCollege = !!JSON.parse(sessionStorage.getItem(KEY) || "null")?.name; } catch {}
+    if (!hasCollege) {
+      event.preventDefault();
+      input.setCustomValidity("Please select or enter your college/institution.");
+      input.reportValidity();
+      input.focus();
+    }
+  });
+
+  if (new URLSearchParams(location.search).get("next") === "participants") {
+    document.querySelector(".registration-card > .hint").textContent =
+      "Select your college first, then click Participants in the header.";
+    input.focus();
+  }
 })();
 </script>
 <%- include("partials/foot") %>

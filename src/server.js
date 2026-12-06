@@ -328,12 +328,7 @@ const registrationLoginLimiter = rateLimit({
   legacyHeaders: false, message: "Too many login attempts. Try again in 15 minutes."
 });
 
-app.get("/registration/login", (req, res) => {
-  const returnTo = safeRegistrationReturnTo(req.query.returnTo) || "/register-choice";
-  if (readRegistrationSession(req)) return res.redirect(returnTo);
-  res.set("Cache-Control", "no-store");
-  res.render("registration-login", { error: null, returnTo });
-});
+app.get("/registration/login", (req, res) => res.redirect("/college/login"));
 
 app.post("/registration/login", registrationLoginLimiter, requireSameOrigin, async (req, res, next) => {
   try {
@@ -489,9 +484,7 @@ app.get("/register-choice/category", (req, res) => {
   res.render("register-choice", { step: "category" });
 });
 
-app.get("/register", async (req, res, next) => {
-  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
-  if (req.query.edit) return res.status(403).send("Registration editing is unavailable.");
+app.get("/register", requireCollegeAuth, async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -500,11 +493,11 @@ app.get("/register", async (req, res, next) => {
         .from("registrations")
         .select("*")
         .eq("reference", String(req.query.edit))
+        .eq("institution_name", req.collegeAccount.institution_name)
         .maybeSingle();
       if (error) throw error;
-      prefill = data
-        ? { ...data, body_weight_kg: req.query.w || data.body_weight_kg || "" }
-        : null;
+      if (!data) return res.status(404).send("Student registration not found in your college.");
+      prefill = { ...data, body_weight_kg: req.query.w || data.body_weight_kg || "" };
     }
     res.render("register", {
       error: null,
@@ -512,6 +505,7 @@ app.get("/register", async (req, res, next) => {
       games,
       competitionYear,
       prefill,
+      collegeName: req.collegeAccount.institution_name,
     });
   } catch (err) {
     next(err);
@@ -605,7 +599,7 @@ app.post("/team-register", requireSameOrigin, async (req, res, next) => {
           team_name: b.teamName || "",
           event_name: eventName,
           gender,
-          institution_name: b.institutionName || "",
+          institution_name: institutionName,
           college_code: b.collegeCode || "",
           district: b.district || "",
           members,
@@ -700,7 +694,7 @@ app.post("/team-register", requireSameOrigin, async (req, res, next) => {
       team_name: b.teamName.trim(),
       event_name: eventName,
       gender,
-      institution_name: b.institutionName.trim(),
+      institution_name: institutionName,
       district: b.district.trim(),
       playing_members: playingMembers,
       substitutes: substituteMembers,
@@ -768,6 +762,13 @@ app.post("/staff-register", requireSameOrigin, async (req, res, next) => {
     const events = [].concat(b.selectedEvents || []);
     const gender = b.gender;
     const editRef = (b.editReference || "").trim();
+    const institutionName = req.collegeAccount.institution_name;
+    if (editRef) {
+      const { data: ownedRecord, error: ownershipError } = await supabase.from("registrations")
+        .select("reference").eq("reference", editRef).eq("institution_name", institutionName).maybeSingle();
+      if (ownershipError) throw ownershipError;
+      if (!ownedRecord) return res.status(404).send("Student registration not found in your college.");
+    }
     const reject = (reason) =>
       res
         .status(400)
@@ -868,9 +869,7 @@ app.post("/staff-register", requireSameOrigin, async (req, res, next) => {
   }
 });
 
-app.post("/register", requireSameOrigin, async (req, res, next) => {
-  if (!readRegistrationSession(req)) return requireRegistrationAuth(req, res, () => {});
-  if (String(req.body.editReference || "").trim()) return res.status(403).send("Registration editing is unavailable.");
+app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const rawEvents = [].concat(b.selectedEvents || []);
@@ -934,7 +933,6 @@ app.post("/register", requireSameOrigin, async (req, res, next) => {
       return reject("Enter a valid 10-digit mobile number.");
     }
     if (
-      !b.institutionName?.trim() ||
       !b.district?.trim() ||
       !b.branch?.trim() ||
       !b.collegeCode?.trim() ||
@@ -952,10 +950,7 @@ app.post("/register", requireSameOrigin, async (req, res, next) => {
       b.branchCode === "OTHER" ||
       pinMatch[3] === b.branchCode ||
       (pinBranchAliases[b.branchCode] || []).includes(pinMatch[3]);
-    if (
-      (b.collegeCode !== "OTHER" && pinMatch[2] !== b.collegeCode) ||
-      !branchMatch
-    ) {
+    if (!branchMatch) {
       return reject(
         "The selected College and branch must match the college and branch codes in your PIN number."
       );

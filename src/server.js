@@ -421,6 +421,7 @@ app.post("/team-register", async (req, res, next) => {
           institution_name: b.institutionName || "",
           district: b.district || "",
           members,
+          substitutes,
         },
       });
 

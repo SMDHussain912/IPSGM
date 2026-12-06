@@ -95,6 +95,25 @@
     <span id="staffTotalLabel">Total Staff Fee (All Colleges)</span>
     <strong id="staffTotalFee">₹<%= staffTotalFee.toLocaleString("en-IN") %></strong>
   </div>
+
+  <h2 class="section-heading">Team Registrations (<%= teams.length %>)</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Team registrations">
+    <table class="data-table">
+      <thead><tr><th>Ref</th><th>Team</th><th>Event</th><th>Gender</th><th>College</th><th>District</th><th>Captain</th><th>Roster</th><th>Actions</th></tr></thead>
+      <tbody>
+        <% if (!teams.length) { %><tr><td colspan="9" class="hint">No team registrations found.</td></tr><% } %>
+        <% teams.forEach(t => { %>
+          <tr>
+            <td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td>
+            <td><%= t.gender %></td><td><%= t.institution_name %></td><td><%= t.district %></td>
+            <td><%= t.captain?.full_name || '—' %></td>
+            <td><div class="cell-chips"><% (t.playing_members || []).forEach(m => { %><span class="cell-chip"><%= m.full_name %> · <%= m.pin_no %></span><% }) %></div></td>
+            <td class="row-actions"><form method="post" action="/participants/delete" class="del-form"><input type="hidden" name="type" value="team"><input type="hidden" name="reference" value="<%= t.reference %>"><button class="btn sm danger" type="submit">Remove</button></form></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
 </section>
 <script src="/catalog.js"></script>
 <script>

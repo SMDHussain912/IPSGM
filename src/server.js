@@ -105,6 +105,7 @@ function requireSameOrigin(req, res, next) {
 
 app.use((req, res, next) => {
   res.locals.isAdmin = Boolean(readAdminSession(req));
+  res.locals.isCollege = Boolean(readCollegeSession(req));
   next();
 });
 
@@ -247,6 +248,153 @@ const csvCell = (v) => {
   const safe = /^[=+\-@]/.test(s) ? "'" + s : s;
   return '"' + safe.replace(/"/g, '""') + '"';
 };
+
+
+const COLLEGE_SESSION_COOKIE = "ipsgm_college_session";
+const COLLEGE_SESSION_TTL_SECONDS = 8 * 60 * 60;
+
+function readCollegeSession(req) {
+  if (!sessionSecret || sessionSecret.length < 32) return null;
+  const token = String(req.headers.cookie || "").split(";").map(v => v.trim())
+    .find(v => v.startsWith(COLLEGE_SESSION_COOKIE + "="))?.slice(COLLEGE_SESSION_COOKIE.length + 1);
+  if (!token) return null;
+  const [encoded, signature, extra] = token.split(".");
+  if (!encoded || !signature || extra) return null;
+  const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  if (!safeEqual(signature, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!payload.id || !Number.isInteger(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function signCollegeSession(account) {
+  const encoded = Buffer.from(JSON.stringify({
+    id: account.id,
+    version: account.session_version,
+    exp: Math.floor(Date.now() / 1000) + COLLEGE_SESSION_TTL_SECONDS
+  })).toString("base64url");
+  const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  return encoded + "." + signature;
+}
+
+async function loadCollegeAccount(req) {
+  const session = readCollegeSession(req);
+  if (!session) return null;
+  const { data, error } = await supabase.from("college_accounts")
+    .select("id, username, institution_name, must_change_credentials, is_active, session_version")
+    .eq("id", session.id).maybeSingle();
+  if (error) throw error;
+  if (!data || !data.is_active || data.session_version !== session.version) return null;
+  return data;
+}
+
+async function requireCollegeAuth(req, res, next) {
+  try {
+    const account = await loadCollegeAccount(req);
+    if (!account) {
+      res.clearCookie(COLLEGE_SESSION_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+      return res.redirect("/college/login");
+    }
+    req.collegeAccount = account;
+    res.set("Cache-Control", "no-store");
+    if (account.must_change_credentials && req.path !== "/setup") return res.redirect("/college/setup");
+    if (!account.must_change_credentials && req.path === "/setup") return res.redirect("/college/dashboard");
+    return next();
+  } catch (err) { next(err); }
+}
+
+function setCollegeSession(res, account) {
+  res.cookie(COLLEGE_SESSION_COOKIE, signCollegeSession(account), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "strict", path: "/", maxAge: COLLEGE_SESSION_TTL_SECONDS * 1000
+  });
+}
+
+const collegeLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-8",
+  legacyHeaders: false, message: "Too many login attempts. Try again in 15 minutes."
+});
+
+app.get("/college/login", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("college-login", { error: null });
+});
+
+app.post("/college/login", collegeLoginLimiter, requireSameOrigin, async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+    const { data: account, error } = await supabase.from("college_accounts")
+      .select("id, username, institution_name, password_hash, must_change_credentials, is_active, session_version")
+      .eq("username", username).maybeSingle();
+    if (error) throw error;
+    const validHash = account?.password_hash || "scrypt$00000000000000000000000000000000$" + "0".repeat(128);
+    const parts = validHash.split("$");
+    let passwordValid = false;
+    if (parts.length === 3 && parts[0] === "scrypt" &&
+        /^[a-f0-9]{32,128}$/i.test(parts[1]) && /^[a-f0-9]{128}$/i.test(parts[2])) {
+      const actual = crypto.scryptSync(password, parts[1], 64).toString("hex");
+      passwordValid = safeEqual(actual, parts[2]);
+    }
+    if (!account || !account.is_active || !passwordValid) {
+      return res.status(401).render("college-login", { error: "Invalid username or password." });
+    }
+    setCollegeSession(res, account);
+    return res.redirect(account.must_change_credentials ? "/college/setup" : "/college/dashboard");
+  } catch (err) { next(err); }
+});
+
+app.get("/college/setup", requireCollegeAuth, (req, res) => {
+  res.render("college-setup", { error: null, currentUsername: req.collegeAccount.username });
+});
+
+app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+    const confirm = String(req.body.confirmPassword || "");
+    if (!/^[A-Za-z0-9._-]{5,40}$/.test(username) || username === req.collegeAccount.username) {
+      return res.status(400).render("college-setup", { error: "Choose a new username (5–40 letters, numbers, dots, underscores or hyphens).", currentUsername: req.collegeAccount.username });
+    }
+    if (password.length < 12 || password.length > 200 || !/[a-z]/.test(password) ||
+        !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      return res.status(400).render("college-setup", { error: "Password must be 12–200 characters and include uppercase, lowercase, number and symbol.", currentUsername: req.collegeAccount.username });
+    }
+    if (password !== confirm) {
+      return res.status(400).render("college-setup", { error: "Passwords do not match.", currentUsername: req.collegeAccount.username });
+    }
+    const salt = crypto.randomBytes(32).toString("hex");
+    const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+    const { data: updated, error } = await supabase.from("college_accounts")
+      .update({ username, password_hash: "scrypt$" + salt + "$" + hash, must_change_credentials: false, session_version: req.collegeAccount.session_version + 1, credentials_changed_at: new Date().toISOString() })
+      .eq("id", req.collegeAccount.id).eq("must_change_credentials", true)
+      .select("id, username, institution_name, must_change_credentials, is_active, session_version").maybeSingle();
+    if (error) {
+      if (error.code === "23505") return res.status(409).render("college-setup", { error: "That username is already in use. Choose another.", currentUsername: req.collegeAccount.username });
+      throw error;
+    }
+    if (!updated) return res.status(409).send("Account setup has already been completed. Sign in again.");
+    setCollegeSession(res, updated);
+    return res.redirect("/college/dashboard");
+  } catch (err) { next(err); }
+});
+
+app.get("/college/dashboard", requireCollegeAuth, async (req, res, next) => {
+  try {
+    const { data, error } = await supabase.from("registrations").select("reference, full_name, pin_no, gender, branch, selected_events, mobile")
+      .eq("institution_name", req.collegeAccount.institution_name).order("id", { ascending: false });
+    if (error) throw error;
+    const students = (data || []).map(s => ({ ...s, mobile: s.mobile ? "••••••" + String(s.mobile).slice(-4) : "—" }));
+    res.render("college-dashboard", { collegeName: req.collegeAccount.institution_name, students });
+  } catch (err) { next(err); }
+});
+
+app.post("/college/logout", requireSameOrigin, (req, res) => {
+  res.clearCookie(COLLEGE_SESSION_COOKIE, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/" });
+  res.redirect("/college/login");
+});
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 

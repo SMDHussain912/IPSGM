@@ -74,9 +74,20 @@ function readAdminSession(req) {
 }
 
 function requireAdmin(req, res, next) {
-  if (readAdminSession(req)) return next();
+  if (readAdminSession(req)) {
+    res.set("Cache-Control", "no-store");
+    return next();
+  }
   if (req.accepts("html")) return res.redirect("/admin/login");
   return res.status(401).send("Authentication required.");
+}
+
+function requireAdminForEdit(req, res, next) {
+  return req.query.edit ? requireAdmin(req, res, next) : next();
+}
+
+function requireAdminForEditPost(req, res, next) {
+  return req.body.editReference ? requireAdmin(req, res, next) : next();
 }
 
 function requireSameOrigin(req, res, next) {
@@ -476,7 +487,7 @@ app.get("/", (req, res) =>
 app.get("/terms", (req, res) => res.render("terms"));
 app.get("/register-choice", (req, res) => res.render("register-choice"));
 
-app.get("/register", async (req, res, next) => {
+app.get("/register", requireAdminForEdit, async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -645,7 +656,7 @@ app.post("/team-register", async (req, res, next) => {
   }
 });
 
-app.get("/staff-register", async (req, res, next) => {
+app.get("/staff-register", requireAdminForEdit, async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     let prefill = null;
@@ -664,7 +675,7 @@ app.get("/staff-register", async (req, res, next) => {
   }
 });
 
-app.post("/staff-register", async (req, res, next) => {
+app.post("/staff-register", requireAdminForEditPost, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const events = [].concat(b.selectedEvents || []);
@@ -770,7 +781,7 @@ app.post("/staff-register", async (req, res, next) => {
   }
 });
 
-app.post("/register", async (req, res, next) => {
+app.post("/register", requireAdminForEditPost, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
     const rawEvents = [].concat(b.selectedEvents || []);

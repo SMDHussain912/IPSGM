@@ -915,3 +915,45 @@ main:has(.participants-card){max-width:1360px}
   box-shadow:0 0 0 4px #2563eb2e,0 12px 26px #1d4ed826!important;
   transform:translateY(-2px);
 }
+
+
+/* Registration selection cards: two columns on desktop, matching the original horizontal layout */
+.registration-card .registration-choice-grid{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:16px!important;
+  width:100%;
+  max-width:100%;
+  margin:18px 0 24px;
+}
+.registration-card .registration-choice-grid .choice-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:150px;
+  padding:22px 18px;
+  margin:0;
+  text-align:center;
+  cursor:pointer;
+  border:1px solid #94a3b8;
+  border-radius:14px;
+  transition:border-color .15s,box-shadow .15s,transform .15s;
+}
+.registration-card .registration-choice-grid .choice-card.is-selected,
+.registration-card .registration-choice-grid .choice-card:focus-visible{
+  outline:none;
+  border:2px solid #1d4ed8!important;
+  box-shadow:0 0 0 4px #2563eb2e,0 12px 26px #1d4ed826!important;
+  transform:translateY(-2px);
+}
+.registration-card .registration-choice-grid .choice-card h3{margin:10px 0 5px}
+.registration-card .registration-choice-grid .choice-card p{margin:0;color:#475569;font-size:13px;line-height:1.5}
+.registration-card .registration-choice-grid .choice-card:first-child{background:#dbeafe;border-color:#60a5fa}
+.registration-card .registration-choice-grid .choice-card:last-child{background:#fef3c7;border-color:#f59e0b}
+.registration-card .registration-choice-grid .choice-card .number{color:#0f172a}
+@media(max-width:560px){
+  .registration-card .registration-choice-grid{grid-template-columns:1fr!important;gap:10px!important}
+  .registration-card .registration-choice-grid .choice-card{min-height:120px;padding:18px 14px}
+}

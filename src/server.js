@@ -31,7 +31,12 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
-const sessionSecret = process.env.COLLEGE_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || "";
+// Derive the college-session signing key from the existing Supabase secret.
+// This avoids a separate COLLEGE_SESSION_SECRET / ADMIN_SESSION_SECRET deployment variable.
+const sessionSecret = crypto.createHash("sha256")
+  .update("IPSGM_COLLEGE_SESSION_V1:")
+  .update(process.env.SUPABASE_SECRET_KEY)
+  .digest("hex");
 
 function safeEqual(a, b) {
   const left = Buffer.from(String(a));

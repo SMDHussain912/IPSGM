@@ -876,6 +876,13 @@ app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, ne
     const gender = b.gender;
     const pin = (b.pinNo || "").trim().toUpperCase();
     const editRef = (b.editReference || "").trim();
+    const institutionName = req.collegeAccount.institution_name;
+    if (editRef) {
+      const { data: ownedRecord, error: ownershipError } = await supabase.from("registrations")
+        .select("reference").eq("reference", editRef).eq("institution_name", institutionName).maybeSingle();
+      if (ownershipError) throw ownershipError;
+      if (!ownedRecord) return res.status(404).send("Student registration not found in your college.");
+    }
 
     const events = rawEvents.map((v) => {
       const i = v.indexOf("|");
@@ -891,6 +898,7 @@ app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, ne
         athletics,
         games,
         competitionYear,
+        collegeName: institutionName,
         prefill: {
           reference: editRef,
           full_name: b.fullName || "",

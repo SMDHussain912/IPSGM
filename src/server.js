@@ -737,16 +737,57 @@ app.get("/register", requireAdmin, async (req, res, next) => {
   }
 });
 
-app.get("/team-register", requireAdmin, (req, res) => {
-  res.set("Cache-Control", "no-store");
-  const prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
-  res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
+app.get("/team-register", requireAdmin, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    let prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
+    if (req.query.edit) {
+      const editRef = String(req.query.edit).trim();
+      if (editRef.length > 80) return res.status(400).send("Invalid team reference.");
+      const { data, error } = await supabase.from("team_registrations")
+        .select("reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes")
+        .eq("reference", editRef).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).send("Team registration not found.");
+      const firstStudentPin = (data.playing_members || []).find(member => member.pin_no)?.pin_no || "";
+      const pinMatch = String(firstStudentPin).match(/^\\d{2}(\\d{3})/);
+      prefill = {
+        reference: data.reference,
+        participation_type: data.participation_type,
+        team_name: data.team_name,
+        event_name: data.event_name,
+        gender: data.gender,
+        institution_name: data.institution_name,
+        college_code: pinMatch ? pinMatch[1] : "",
+        district: data.district,
+        members: data.playing_members || [],
+        substitutes: data.substitutes || [],
+      };
+    }
+    res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, next) => {
   try {
     const b = req.body;
+    const editRef = String(b.editReference || "").trim();
+    let existingTeam = null;
+    if (editRef) {
+      if (editRef.length > 80) return res.status(400).send("Invalid team reference.");
+      const { data, error } = await supabase.from("team_registrations")
+        .select("reference, participation_type")
+        .eq("reference", editRef).maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).send("Team registration not found.");
+      existingTeam = data;
+    }
     const participationType = b.participationType === "STAFF_TEAM" ? "STAFF_TEAM" : "TEAM";
+    if (existingTeam && existingTeam.participation_type !== participationType) {
+      return res.status(400).send("A team registration cannot change its participation category.");
+    }
     const gender = b.gender;
     const eventName = String(b.eventName || "").trim();
     const isStaffTeam = participationType === "STAFF_TEAM";
@@ -774,6 +815,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
         staffTeamEvents,
         staffTeamRosterRules,
         prefill: {
+          reference: editRef || "",
           participation_type: participationType,
           team_name: b.teamName || "",
           event_name: eventName,
@@ -846,7 +888,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       for (const member of [...members, ...substitutes]) {
         const key = normalizePin(member.pin_no);
         const individual = (individualRows || []).find((row) => normalizePin(row.pin_no) === key);
-        const memberships = (existingTeams || []).filter((team) => [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
+        const memberships = (existingTeams || []).filter((team) => team.reference !== editRef && [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
         const sportsCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("ATHLETICS|")).length;
         const gamesCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("GAMES|")).length + memberships.length;
         const sportsLimit = gender === "GIRLS" ? 2 : 3;
@@ -858,7 +900,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       return reject(isStaffTeam ? "Confirm that all listed members are eligible Department of Higher Education staff and accept the registration conditions." : "Confirm that all listed members are bonafide regular students and accept the registration conditions.");
     }
 
-    const reference = (isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const reference = editRef || ((isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase());
     const playingMembers = members.map((member, index) => ({
       ...member,
       role: index === 0 ? "CAPTAIN" : "PLAYER",
@@ -868,8 +910,7 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       role: "SUBSTITUTE",
     }));
     const captain = playingMembers[0];
-    const { error } = await supabase.from("team_registrations").insert({
-      reference,
+    const teamPayload = {
       participation_type: participationType,
       team_name: b.teamName.trim(),
       event_name: eventName,
@@ -879,18 +920,24 @@ app.post("/team-register", requireAdmin, requireSameOrigin, async (req, res, nex
       playing_members: playingMembers,
       substitutes: substituteMembers,
       captain,
-    });
+    };
+    const { data: savedTeam, error } = editRef
+      ? await supabase.from("team_registrations").update(teamPayload).eq("reference", editRef).select("reference").maybeSingle()
+      : await supabase.from("team_registrations").insert({ reference, ...teamPayload }).select("reference").maybeSingle();
     if (error) {
       if (error.code === "P0001") return reject(error.message);
       throw error;
     }
+    if (!savedTeam) return res.status(404).send("Team registration not found.");
 
     res.render("success", {
       registration: {
         reference,
         stage: isStaffTeam ? "STAFF_TEAM" : "TEAM",
         feeAmountPaise: 0,
-        status: isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted",
+        status: editRef
+          ? (isStaffTeam ? "Staff Team Registration Updated" : "Team Registration Updated")
+          : (isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted"),
         details: [
           ["Team Name", b.teamName.trim()],
           ["Event", eventName],

@@ -137,6 +137,15 @@ const teamEvents = {
 
 // Official IPSGM 2026-27 roster limits from the supplied guidelines (page 14).
 // Relay entry forms specify four participants per relay (pages 16-18).
+const staffTeamEvents = {
+  MEN: ["Table Tennis - Doubles", "Badminton - Doubles", "Cricket"],
+  WOMEN: ["Table Tennis - Doubles", "Badminton - Doubles"],
+};
+const staffTeamRosterRules = {
+  "Table Tennis - Doubles": { playing: 2, substitutes: 0 },
+  "Badminton - Doubles": { playing: 2, substitutes: 0 },
+  "Cricket": { playing: 11, substitutes: 4 },
+};
 const teamRosterRules = {
   "Volleyball": { playing: 6, substitutes: 6 },
   "Kabaddi": { playing: 7, substitutes: 5 },
@@ -384,14 +393,18 @@ app.get("/register", async (req, res, next) => {
 
 app.get("/team-register", (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.render("team-register", { error: null, teamEvents, teamRosterRules, prefill: null });
+  res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill: null });
 });
 
 app.post("/team-register", async (req, res, next) => {
   try {
     const b = req.body;
+    const participationType = b.participationType === "STAFF_TEAM" ? "STAFF_TEAM" : "TEAM";
     const gender = b.gender;
     const eventName = String(b.eventName || "").trim();
+    const isStaffTeam = participationType === "STAFF_TEAM";
+    const eventCatalog = isStaffTeam ? staffTeamEvents : teamEvents;
+    const rosterCatalog = isStaffTeam ? staffTeamRosterRules : teamRosterRules;
     const readRoster = (prefix) => {
       const names = [].concat(b[prefix + "Name"] || []);
       const pins = [].concat(b[prefix + "Pin"] || []);
@@ -399,6 +412,8 @@ app.post("/team-register", async (req, res, next) => {
       return names.map((name, i) => ({
         full_name: String(name || "").trim(),
         pin_no: String(pins[i] || "").trim().toUpperCase(),
+        cfms_id: String([].concat(b[prefix + "Cfms"] || [])[i] || "").trim(),
+        designation: String([].concat(b[prefix + "Designation"] || [])[i] || "").trim(),
         mobile: String(mobiles[i] || "").trim(),
       }));
     };
@@ -409,7 +424,10 @@ app.post("/team-register", async (req, res, next) => {
         error: message,
         teamEvents,
         teamRosterRules,
+        staffTeamEvents,
+        staffTeamRosterRules,
         prefill: {
+          participation_type: participationType,
           team_name: b.teamName || "",
           event_name: eventName,
           gender,
@@ -420,14 +438,14 @@ app.post("/team-register", async (req, res, next) => {
         },
       });
 
-    const allowed = teamEvents[gender];
+    const allowed = eventCatalog[gender];
     if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
       return reject("Enter the team name, choose a gender and select a valid team event.");
     }
     if (!b.institutionName?.trim() || !b.district?.trim()) {
       return reject("Enter the college/institution and district.");
     }
-    const rosterRule = teamRosterRules[eventName];
+    const rosterRule = rosterCatalog[eventName];
     if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
       return reject("This event requires exactly " + (rosterRule?.playing ?? 0) + " playing player(s) and " + (rosterRule?.substitutes ?? 0) + " substitute(s).");
     }
@@ -454,11 +472,11 @@ app.post("/team-register", async (req, res, next) => {
       }
       seenPins.add(member.pin_no);
     }
-    if (b.regularStudent !== "on" || b.termsAccepted !== "on") {
-      return reject("Confirm that all listed members are bonafide regular students and accept the registration conditions.");
+    if ((!isStaffTeam && b.regularStudent !== "on") || (isStaffTeam && b.staffEligibility !== "on") || b.termsAccepted !== "on") {
+      return reject(isStaffTeam ? "Confirm that all listed members are eligible Department of Higher Education staff and accept the registration conditions." : "Confirm that all listed members are bonafide regular students and accept the registration conditions.");
     }
 
-    const reference = "TM-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const reference = (isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase();
     const playingMembers = members.map((member, index) => ({
       ...member,
       role: index === 0 ? "CAPTAIN" : "PLAYER",
@@ -470,6 +488,7 @@ app.post("/team-register", async (req, res, next) => {
     const captain = playingMembers[0];
     const { error } = await supabase.from("team_registrations").insert({
       reference,
+      participation_type: participationType,
       team_name: b.teamName.trim(),
       event_name: eventName,
       gender,
@@ -484,9 +503,9 @@ app.post("/team-register", async (req, res, next) => {
     res.render("success", {
       registration: {
         reference,
-        stage: "TEAM",
+        stage: isStaffTeam ? "STAFF_TEAM" : "TEAM",
         feeAmountPaise: 0,
-        status: "Team Registration Submitted",
+        status: isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted",
         details: [
           ["Team Name", b.teamName.trim()],
           ["Event", eventName],

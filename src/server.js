@@ -45,6 +45,17 @@ function safeEqual(a, b) {
 }
 
 function requireSameOrigin(req, res, next) {
+  const origin = req.get("origin");
+  const host = req.get("host");
+  if (!origin || !host) return res.status(403).send("Request origin could not be verified.");
+  try {
+    const parsed = new URL(origin);
+    if (parsed.host !== host || !["http:", "https:"].includes(parsed.protocol)) {
+      return res.status(403).send("Cross-origin request blocked.");
+    }
+  } catch {
+    return res.status(403).send("Invalid request origin.");
+  }
   return next();
 }
 
@@ -353,11 +364,21 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
 
 app.get("/college/dashboard", requireCollegeAuth, async (req, res, next) => {
   try {
-    const { data, error } = await supabase.from("registrations").select("reference, full_name, pin_no, gender, branch, selected_events, mobile")
-      .eq("institution_name", req.collegeAccount.institution_name).order("id", { ascending: false });
-    if (error) throw error;
-    const students = (data || []).map(s => ({ ...s, mobile: s.mobile ? "••••••" + String(s.mobile).slice(-4) : "—" }));
-    res.render("college-dashboard", { collegeName: req.collegeAccount.institution_name, students });
+    const collegeName = req.collegeAccount.institution_name;
+    const [studentResult, staffResult, teamResult] = await Promise.all([
+      supabase.from("registrations").select("reference, full_name, pin_no, date_of_birth, gender, mobile, institution_name, district, branch, selected_events, body_weight_kg")
+        .eq("institution_name", collegeName).order("id", { ascending: false }),
+      supabase.from("staff_registrations").select("reference, cfms_id, full_name, gender, designation, mobile, institution_name, district, selected_events")
+        .eq("institution_name", collegeName).order("id", { ascending: false }),
+      supabase.from("team_registrations").select("reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes, captain")
+        .eq("institution_name", collegeName).order("id", { ascending: false })
+    ]);
+    for (const result of [studentResult, staffResult, teamResult]) if (result.error) throw result.error;
+    const students = studentResult.data || [];
+    const staff = staffResult.data || [];
+    const teams = teamResult.data || [];
+    res.set("Cache-Control", "no-store");
+    res.render("college-dashboard", { collegeName, students, staff, teams });
   } catch (err) { next(err); }
 });
 
@@ -373,6 +394,7 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
+app.get("/participants", requireCollegeAuth, (req, res) => res.redirect("/college/dashboard"));
 app.use("/participants", (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {
@@ -601,7 +623,7 @@ app.post("/team-register", requireCollegeAuth, requireSameOrigin, async (req, re
       team_name: b.teamName.trim(),
       event_name: eventName,
       gender,
-      institution_name: institutionName,
+      institution_name: req.collegeAccount.institution_name,
       district: b.district.trim(),
       playing_members: playingMembers,
       substitutes: substituteMembers,
@@ -726,7 +748,7 @@ app.post("/staff-register", requireCollegeAuth, requireSameOrigin, async (req, r
       gender,
       designation: b.designation.trim(),
       mobile: b.mobile,
-      institution_name: b.institutionName.trim(),
+      institution_name: req.collegeAccount.institution_name,
       district: b.district.trim(),
       selected_events: events,
       eligibility_confirmed: true,
@@ -954,7 +976,7 @@ app.post("/register", requireCollegeAuth, requireSameOrigin, async (req, res, ne
       date_of_birth: b.dateOfBirth,
       gender,
       mobile: b.mobile,
-      institution_name: b.institutionName.trim(),
+      institution_name: req.collegeAccount.institution_name,
       district: b.district.trim(),
       branch: b.branch.trim(),
       pin_no: pin,

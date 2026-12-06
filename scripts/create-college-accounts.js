@@ -21,7 +21,7 @@ if (!supabaseUrl || !supabaseSecretKey) {
   throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env");
 }
 const academicYear = "2026";
-if (!/^\d{2}$/.test(year)) throw new Error("IPSGM_YEAR must be a valid year.");
+const year = academicYear.slice(-2);
 const usernamePrefix = `ipsgm${year}-`;
 const PAGE_SIZE = 1000;
 const sourceTables = ["registrations", "staff_registrations", "team_registrations"];

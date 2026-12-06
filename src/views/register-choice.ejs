@@ -33,11 +33,17 @@
       </article>
     </div>
   </div>
+
+  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
+  <button class="btn" id="registerSelection" type="button" disabled hidden>Register</button>
 </section>
 <script>
 (() => {
   let participation = "";
+  let category = "";
   const categoryStep = document.getElementById("categoryStep");
+  const hint = document.getElementById("selectionHint");
+  const registerButton = document.getElementById("registerSelection");
 
   function markSelected(selector, selected) {
     document.querySelectorAll(selector).forEach(card => {
@@ -47,26 +53,32 @@
     });
   }
 
+  function updateRegisterButton() {
+    const ready = Boolean(participation && category);
+    registerButton.disabled = !ready;
+    registerButton.hidden = !ready;
+    if (ready) {
+      hint.textContent = "Selected: " + (participation === "team" ? "Team" : "Individual") +
+        " · " + (category === "staff" ? "Staff" : "Student") + ".";
+    }
+  }
+
   function activate(card) {
     if (card.dataset.participation) {
       participation = card.dataset.participation;
+      category = "";
       markSelected("[data-participation]", card);
       markSelected("[data-category]", null);
       categoryStep.hidden = false;
+      hint.textContent = "Now select Student or Staff.";
+      updateRegisterButton();
       return;
     }
 
-    const category = card.dataset.category;
-    if (!participation || !category) return;
+    if (!participation || !card.dataset.category) return;
+    category = card.dataset.category;
     markSelected("[data-category]", card);
-
-    if (participation === "individual" && category === "student") {
-      location.href = "/register";
-    } else if (participation === "individual" && category === "staff") {
-      location.href = "/staff-register";
-    } else if (participation === "team") {
-      location.href = "/team-register" + (category === "staff" ? "?type=staff" : "");
-    }
+    updateRegisterButton();
   }
 
   document.querySelectorAll("[data-participation], [data-category]").forEach(card => {
@@ -77,6 +89,17 @@
         activate(card);
       }
     });
+  });
+
+  registerButton.addEventListener("click", () => {
+    if (!participation || !category) return;
+    if (participation === "individual" && category === "student") {
+      location.href = "/register";
+    } else if (participation === "individual" && category === "staff") {
+      location.href = "/staff-register";
+    } else {
+      location.href = "/team-register" + (category === "staff" ? "?type=staff" : "");
+    }
   });
 })();
 </script>

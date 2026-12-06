@@ -92,7 +92,7 @@ BEGIN
       count(*) FILTER (WHERE event LIKE 'GAMES|%')
     INTO sports_count, games_count
     FROM public.registrations r,
-      LATERAL unnest(COALESCE(r.selected_events, ARRAY[]::TEXT[])) AS event
+      LATERAL unnest(COALESCE(r.selected_events, ARRAY[]::TEXT[])) AS selected(event)
     WHERE upper(regexp_replace(r.pin_no, '[^A-Za-z0-9]', '', 'g')) = normalized_pin;
 
     SELECT count(*)

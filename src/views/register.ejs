@@ -35,11 +35,12 @@
       <input name="mobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required value="<%= p.mobile || '' %>">
     </label>
 
-    <div>
-      <label>College</label>
-      <input value="<%= collegeName %>" readonly aria-readonly="true">
-      <input type="hidden" name="institutionName" value="<%= collegeName %>">
+    <div class="search-select" id="collegeSelect">
+      <label for="collegeSearch">College</label>
+      <input id="collegeSearch" type="text" value="<%= collegeName %>" readonly aria-readonly="true" autocomplete="off">
+      <input type="hidden" name="institutionName" id="institutionName" value="<%= collegeName %>">
       <input type="hidden" name="collegeCode" id="collegeCode">
+      <div class="search-options" id="collegeOptions" role="listbox"></div>
     </div>
 
     <div class="search-select" id="branchSelect">
@@ -97,18 +98,7 @@
     <button class="btn wide" type="submit">Check Eligibility &amp; Submit</button>
   </form>
 </section>
-<script>
-  (() => {
-    const pin = document.getElementById("pinNo");
-    const code = document.getElementById("collegeCode");
-    const syncCollegeCode = () => {
-      const match = String(pin?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").match(/^\\d{2}(\\d{3})/);
-      if (code) code.value = match ? match[1] : "";
-    };
-    pin?.addEventListener("input", syncCollegeCode);
-    syncCollegeCode();
-  })();
-</script>
+
 <script src="/catalog.js"></script>
 <script src="/form.js"></script>
 <%- include("partials/foot") %>

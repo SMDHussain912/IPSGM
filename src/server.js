@@ -84,13 +84,10 @@ const games = {
   ],
   GIRLS: [
     "Chess",
-    "Volleyball",
-    "Kabaddi",
     "Table Tennis (Singles)",
     "Table Tennis (Doubles)",
     "Badminton (Singles)",
     "Badminton (Doubles)",
-    "Kho-Kho",
   ],
 };
 

@@ -188,6 +188,26 @@ const collegePicker = searchableSelect({
   },
 });
 
+// Carry the college selected in step 1 into the student form.
+try {
+  const selectedCollege = JSON.parse(
+    sessionStorage.getItem("ipsgm_default_college") || "null"
+  );
+  if (selectedCollege?.name) {
+    const match = catalog.colleges.find(
+      (college) => college.name === selectedCollege.name
+    );
+    collegeInput.value = selectedCollege.name;
+    institution.value = selectedCollege.name;
+    collegeCode.value = match?.code || selectedCollege.code || "OTHER";
+    if (match?.district || selectedCollege.district) {
+      district.value = match?.district || selectedCollege.district;
+    }
+    collegeInput.readOnly = true;
+    collegeInput.setAttribute("aria-readonly", "true");
+  }
+} catch {}
+
 const branchPicker = searchableSelect({
   input: branchInput,
   list: branchList,

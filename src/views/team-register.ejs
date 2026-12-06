@@ -1,0 +1,35 @@
+<%- include("partials/head", { title: "Team Registration | IPSGM" }) %>
+<section class="card registration-card">
+<p class="tag">IPSGM 2026–27 · TEAM ENTRY</p><h1>Team Registration</h1>
+<p class="hint">Register a college team. The first listed member is the captain.</p>
+<% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
+<% const p = prefill || {}; const members = p.members?.length ? p.members : [{}, {}]; %>
+<form method="post" action="/team-register" class="grid" id="teamForm">
+<label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>"></label>
+<label>Gender *<select name="gender" id="teamGender" required><option value="">Select</option><option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option><option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option></select></label>
+<label class="wide">Team event *<select name="eventName" id="teamEvent" required><option value="">Choose gender first</option></select></label>
+<label class="wide">College / Institution *<input name="institutionName" id="teamCollege" required maxlength="180" value="<%= p.institution_name || '' %>"></label>
+<label class="wide">District *<input name="district" required maxlength="100" value="<%= p.district || '' %>"></label>
+<div class="wide"><h2>Team roster</h2><p class="hint">Add 2–20 players. The first player is captain. The 20-player ceiling is a technical form limit, not an official roster rule.</p>
+<div id="teamMembers"><% members.forEach((m, i) => { %><fieldset class="team-member"><legend>Member <%= i + 1 %><%= i === 0 ? ' · Captain' : '' %></legend>
+<label>Full name *<input name="memberName" required maxlength="100" value="<%= m.full_name || '' %>"></label>
+<label>Polytechnic PIN *<input name="memberPin" required maxlength="13" placeholder="26010CS001" value="<%= m.pin_no || '' %>"></label>
+<label>Mobile number *<input name="memberMobile" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= m.mobile || '' %>"></label>
+<% if (i > 1) { %><button type="button" class="btn sm danger remove-member">Remove member</button><% } %></fieldset><% }) %></div>
+<button type="button" class="btn secondary" id="addMember">+ Add team member</button></div>
+<label class="wide agree"><input type="checkbox" name="regularStudent" required>I confirm all listed members are bonafide regular students of recognised Andhra Pradesh Polytechnics.</label>
+<label class="wide agree"><input type="checkbox" name="termsAccepted" required>I confirm the information is correct and accept the IPSGM registration conditions.</label>
+<button class="btn wide" type="submit">Submit Team Registration</button></form></section>
+<script>
+(() => {
+const events=<%- JSON.stringify(teamEvents) %>, gender=document.getElementById("teamGender"), eventSelect=document.getElementById("teamEvent"), savedEvent=<%- JSON.stringify(p.event_name || "") %>;
+function refreshEvents(){const list=events[gender.value]||[];eventSelect.replaceChildren(new Option(list.length?"Select event":"Choose gender first",""));list.forEach(n=>eventSelect.add(new Option(n,n)));if(list.includes(savedEvent))eventSelect.value=savedEvent;}
+gender.addEventListener("change",refreshEvents);refreshEvents();
+const roster=document.getElementById("teamMembers"),add=document.getElementById("addMember");
+function update(){[...roster.querySelectorAll(".team-member")].forEach((f,i)=>{f.querySelector("legend").textContent="Member "+(i+1)+(i===0?" · Captain":"");const b=f.querySelector(".remove-member");if(b)b.hidden=i<2;});add.disabled=roster.querySelectorAll(".team-member").length>=20;}
+add.addEventListener("click",()=>{if(roster.querySelectorAll(".team-member").length>=20)return;const f=document.createElement("fieldset");f.className="team-member";f.innerHTML='<legend></legend><label>Full name *<input name="memberName" required maxlength="100"></label><label>Polytechnic PIN *<input name="memberPin" required maxlength="13" placeholder="26010CS001"></label><label>Mobile number *<input name="memberMobile" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10"></label><button type="button" class="btn sm danger remove-member">Remove member</button>';roster.append(f);update();f.querySelector("input").focus();});
+roster.addEventListener("click",e=>{if(e.target.closest(".remove-member")){e.target.closest(".team-member").remove();update();}});update();
+try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name&&!document.getElementById("teamCollege").value){document.getElementById("teamCollege").value=c.name;const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
+})();
+</script>
+<%- include("partials/foot") %>

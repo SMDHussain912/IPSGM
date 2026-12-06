@@ -383,24 +383,202 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
   } catch (err) { next(err); }
 });
 
-app.get("/college/dashboard", requireCollegeAuth, async (req, res, next) => {
+app.get("/participants", requireCollegeAuth, async (req, res, next) => {
+ try {
+  const collegeName=req.collegeAccount.institution_name;
+  const [students,staff,teams]=await Promise.all([
+   supabase.from("registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false}),
+   supabase.from("staff_registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false}),
+   supabase.from("team_registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false})
+  ]);
+  for(const r of [students,staff,teams])if(r.error)throw r.error;
+  res.set("Cache-Control","no-store");
+  res.render("participants",{collegeName,students:students.data||[],staff:staff.data||[],teams:teams.data||[]});
+ }catch(err){next(err);}
+});
+app.post("/participants/delete", requireCollegeAuth, requireSameOrigin, async (req,res,next)=>{
+ try{
+  const type=String(req.body.type||""),reference=String(req.body.reference||"").trim();
+  const table=type==="team"?"team_registrations":type==="staff"?"staff_registrations":type==="student"?"registrations":null;
+  if(!table||!reference||reference.length>80)return res.status(400).send("Invalid registration reference.");
+  const {data,error}=await supabase.from(table).delete().eq("reference",reference).eq("institution_name",req.collegeAccount.institution_name).select("reference").maybeSingle();
+  if(error)throw error;if(!data)return res.status(404).send("Registration not found in your college.");
+  return res.redirect("/participants");
+ }catch(err){next(err);}
+});
+app.get("/participants/export", requireCollegeAuth, async (req, res, next) => {
   try {
-    const collegeName = req.collegeAccount.institution_name;
-    const [studentResult, staffResult, teamResult] = await Promise.all([
-      supabase.from("registrations").select("reference, full_name, pin_no, date_of_birth, gender, mobile, institution_name, district, branch, selected_events, body_weight_kg")
-        .eq("institution_name", collegeName).order("id", { ascending: false }),
-      supabase.from("staff_registrations").select("reference, cfms_id, full_name, gender, designation, mobile, institution_name, district, selected_events")
-        .eq("institution_name", collegeName).order("id", { ascending: false }),
-      supabase.from("team_registrations").select("reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes, captain")
-        .eq("institution_name", collegeName).order("id", { ascending: false })
-    ]);
-    for (const result of [studentResult, staffResult, teamResult]) if (result.error) throw result.error;
-    const students = studentResult.data || [];
-    const staff = staffResult.data || [];
-    const teams = teamResult.data || [];
-    res.set("Cache-Control", "no-store");
-    res.render("college-dashboard", { collegeName, students, staff, teams });
-  } catch (err) { next(err); }
+    const exportType = String(req.query.type || "students");
+    const college = req.collegeAccount.institution_name;
+    const fmtDob = (d) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d.split("-").reverse().join("-") : d || "";
+    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);
+
+    const buildSheetRows = (title, headers, rows, mapRow) => {
+      const sheetRows = [
+        { style: 1, cells: [title], mergeCols: headers.length, height: 26 },
+        { style: 2, cells: headers, height: 22 },
+      ];
+      const feeIdx = headers.indexOf("Fee");
+      let totalFee = 0;
+      const pushRow = (r) => {
+        const { cells, fee } = mapRow(r);
+        totalFee += fee;
+        sheetRows.push({ style: 0, cells });
+        return fee;
+      };
+      if (college) {
+        rows.forEach(pushRow);
+        const totalRow = new Array(headers.length).fill("");
+        totalRow[feeIdx - 1] = "Total Fee";
+        totalRow[feeIdx] = totalFee;
+        sheetRows.push({ style: 3, cells: totalRow, height: 20 });
+      } else {
+        const byCol = new Map();
+        for (const r of rows) {
+          const k = r.institution_name || "Unknown";
+          if (!byCol.has(k)) byCol.set(k, []);
+          byCol.get(k).push(r);
+        }
+        for (const colName of [...byCol.keys()].sort()) {
+          let colTotal = 0;
+          for (const r of byCol.get(colName)) colTotal += pushRow(r);
+          const sub = new Array(headers.length).fill("");
+          sub[feeIdx - 1] = "Total Fee (" + colName + ")";
+          sub[feeIdx] = colTotal;
+          sheetRows.push({ style: 3, cells: sub, height: 20 }, { cells: [] });
+        }
+        const grand = new Array(headers.length).fill("");
+        grand[feeIdx - 1] = "Grand Total";
+        grand[feeIdx] = totalFee;
+        sheetRows.push({ style: 3, cells: grand, height: 22 });
+      }
+      return { sheetRows, totalFee };
+    };
+
+    const individualSpec = (isStaff) => ({
+      title: `IPSGM 2026–27 · Individual ${isStaff ? "Staff" : "Student"} Registrations` + (college ? ` (${college})` : " (All Colleges)"),
+      headers: isStaff
+        ? ["CFMS ID", "Full Name", "Gender", "Designation", "Mobile", "College", "District", "Events", "Fee"]
+        : ["PIN Number", "Full Name", "Date of Birth", "Gender", "Mobile", "College", "District", "Branch", "Body Weight (kg)", "Athletics", "Games", "Fee"],
+      mapRow: (r) => {
+        const list = r.selected_events || [];
+        const fee = isStaff ? 500 : 400;
+        const ath = list.filter((e) => e.startsWith("ATHLETICS|")).map((e) => e.slice(10)).join(", ");
+        const gam = list.filter((e) => e.startsWith("GAMES|")).map((e) => e.slice(6)).join(", ");
+        return {
+          fee,
+          cells: isStaff
+            ? [r.cfms_id, r.full_name, fmtGender(r.gender), r.designation, r.mobile, r.institution_name, r.district, list.join(", "), fee]
+            : [r.pin_no, r.full_name, fmtDob(r.date_of_birth), fmtGender(r.gender), r.mobile, r.institution_name, r.district, r.branch, r.body_weight_kg ?? "", ath, gam, fee],
+        };
+      },
+    });
+
+    const teamSpec = (isStaffTeams) => ({
+      title: `IPSGM 2026–27 · ${isStaffTeams ? "Staff" : "Student"} Team Registrations` + (college ? ` (${college})` : " (All Colleges)"),
+      headers: [
+        "Reference", "Team Name", "Event", "Gender", "College", "District",
+        "Captain Name", isStaffTeams ? "Captain CFMS ID" : "Captain PIN", "Captain Mobile",
+        "Playing Players", "Substitutes", "Fee",
+      ],
+      mapRow: (r) => {
+        const cap = r.captain || {};
+        const fmtMember = (m) =>
+          isStaffTeams
+            ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
+            : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
+        const memberCount = (r.playing_members || []).length + (r.substitutes || []).length;
+        const fee = memberCount * (isStaffTeams ? 500 : 400);
+        return {
+          fee,
+          cells: [
+            r.reference, r.team_name, r.event_name, r.gender, r.institution_name, r.district,
+            cap.full_name || "", isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""), cap.mobile || "",
+            (r.playing_members || []).map(fmtMember).join("; "),
+            (r.substitutes || []).map(fmtMember).join("; "),
+            fee,
+          ],
+        };
+      },
+    });
+
+    const slug = college
+      ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
+      : "";
+    const sendWorkbook = (filename, rows, sheetName) => {
+      const buf = buildXlsx(rows, sheetName);
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.send(buf);
+    };
+
+    if (exportType === "all") {
+      const fetchTable = (table) => {
+        let q = supabase.from(table).select("*").order("id", { ascending: false });
+        q = q.eq("institution_name", college);
+        return q;
+      };
+      const [
+        { data: stuRows, error: e1 },
+        { data: stfRows, error: e2 },
+        { data: tmRows, error: e3 },
+      ] = await Promise.all([
+        fetchTable("registrations"),
+        fetchTable("staff_registrations"),
+        fetchTable("team_registrations"),
+      ]);
+      if (e1 || e2 || e3) throw e1 || e2 || e3;
+      const stuTeams = (tmRows || []).filter((t) => t.participation_type !== "STAFF_TEAM");
+      const stfTeams = (tmRows || []).filter((t) => t.participation_type === "STAFF_TEAM");
+      const sp1 = individualSpec(false), sp2 = individualSpec(true), sp3 = teamSpec(false), sp4 = teamSpec(true);
+      const s1 = buildSheetRows("Individual Student Registrations", sp1.headers, stuRows || [], sp1.mapRow);
+      const s2 = buildSheetRows("Individual Staff Registrations", sp2.headers, stfRows || [], sp2.mapRow);
+      const s3 = buildSheetRows("Student Team Registrations", sp3.headers, stuTeams, sp3.mapRow);
+      const s4 = buildSheetRows("Staff Team Registrations", sp4.headers, stfTeams, sp4.mapRow);
+      const totalCollegeFee = s1.totalFee + s2.totalFee + s3.totalFee + s4.totalFee;
+      const allRows = [
+        { style: 1, cells: ["IPSGM 2026–27 · All Registrations" + (college ? ` (${college})` : " (All Colleges)")], mergeCols: 12, height: 28 },
+        { cells: [] },
+        ...s1.sheetRows, { cells: [] },
+        ...s2.sheetRows, { cells: [] },
+        ...s3.sheetRows, { cells: [] },
+        ...s4.sheetRows, { cells: [] },
+        { style: 3, cells: ["Total College Fee" + (college ? ` (${college})` : ""), totalCollegeFee], height: 24 },
+      ];
+      return sendWorkbook(`ipsgm-all-registrations${slug}.xlsx`, allRows, "All Registrations");
+    }
+
+    const isTeamExport = exportType === "student-teams" || exportType === "staff-teams";
+    if (isTeamExport) {
+      const isStaffTeams = exportType === "staff-teams";
+      let query = supabase
+        .from("team_registrations")
+        .select("*")
+        .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
+        .order("id", { ascending: false });
+      query = query.eq("institution_name", college);
+      const { data, error } = await query;
+      if (error) throw error;
+      const spec = teamSpec(isStaffTeams);
+      const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+      return sendWorkbook(`ipsgm-${exportType}${slug}.xlsx`, sheetRows, isStaffTeams ? "Staff Teams" : "Student Teams");
+    }
+
+    const isStaff = exportType === "staff";
+    let query = supabase
+      .from(isStaff ? "staff_registrations" : "registrations")
+      .select("*")
+      .order("id", { ascending: false });
+    if (college) query = query.eq("institution_name", college);
+    const { data, error } = await query;
+    if (error) throw error;
+    const spec = individualSpec(isStaff);
+    const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+    return sendWorkbook(`ipsgm-${isStaff ? "staff" : "students"}${slug}.xlsx`, sheetRows, isStaff ? "Staff" : "Students");
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, res, next) => {
@@ -415,7 +593,6 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-app.get("/participants", requireCollegeAuth, (req, res) => res.redirect("/college/dashboard"));
 app.use("/participants", (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {
@@ -425,15 +602,7 @@ app.get("/", (req, res) => {
 app.get("/terms", (req, res) => res.render("terms"));
 app.get("/register-choice", requireCollegeAuth, (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.render("register-choice", { step: "college" });
-});
-app.get("/register-choice/type", requireCollegeAuth, (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.render("register-choice", { step: "type" });
-});
-app.get("/register-choice/category", requireCollegeAuth, (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.render("register-choice", { step: "category" });
+  res.render("register-choice", { collegeName: req.collegeAccount.institution_name });
 });
 
 app.get("/register", requireCollegeAuth, async (req, res, next) => {

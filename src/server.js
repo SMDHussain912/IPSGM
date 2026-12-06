@@ -31,6 +31,72 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+const SESSION_COOKIE = "ipsgm_admin_session";
+const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
+const adminUsername = process.env.ADMIN_USERNAME || "";
+const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH || "";
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function verifyAdminPassword(password) {
+  const parts = adminPasswordHash.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, expected] = parts;
+  if (!/^[a-f0-9]{32,128}$/i.test(salt) || !/^[a-f0-9]{128}$/i.test(expected)) return false;
+  const actual = crypto.scryptSync(String(password), salt, 64).toString("hex");
+  return safeEqual(actual, expected);
+}
+
+function signSession(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  return encoded + "." + signature;
+}
+
+function readAdminSession(req) {
+  if (!sessionSecret || sessionSecret.length < 32) return null;
+  const token = String(req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(SESSION_COOKIE + "="))?.slice(SESSION_COOKIE.length + 1);
+  if (!token) return null;
+  const [encoded, signature, extra] = token.split(".");
+  if (!encoded || !signature || extra) return null;
+  const expected = crypto.createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  if (!safeEqual(signature, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (payload.user !== adminUsername || !Number.isInteger(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function requireAdmin(req, res, next) {
+  if (readAdminSession(req)) return next();
+  if (req.accepts("html")) return res.redirect("/admin/login");
+  return res.status(401).send("Authentication required.");
+}
+
+function requireSameOrigin(req, res, next) {
+  const origin = req.get("origin");
+  const host = req.get("host");
+  if (!origin || !host) return res.status(403).send("Request origin could not be verified.");
+  try {
+    const parsed = new URL(origin);
+    if (parsed.host !== host || (process.env.NODE_ENV === "production" && parsed.protocol !== "https:")) {
+      return res.status(403).send("Cross-origin request blocked.");
+    }
+  } catch { return res.status(403).send("Invalid request origin."); }
+  next();
+}
+
+app.use((req, res, next) => {
+  res.locals.isAdmin = Boolean(readAdminSession(req));
+  next();
+});
+
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.urlencoded({ extended: true, limit: "30kb" }));
@@ -173,7 +239,53 @@ const csvCell = (v) => {
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-app.get("/participants", async (req, res, next) => {
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 *  60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: "Too many login attempts. Try again in 15 minutes.",
+});
+
+app.get("/admin/login", (req, res) => {
+  if (readAdminSession(req)) return res.redirect("/participants");
+  res.set("Cache-Control", "no-store");
+  res.render("admin-login", { error: null });
+});
+
+app.post("/admin/login", adminLoginLimiter, requireSameOrigin, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!sessionSecret || sessionSecret.length < 32 || !adminUsername || !adminPasswordHash) {
+    return res.status(503).render("admin-login", { error: "Admin authentication is not configured on the server." });
+  }
+  const username = String(req.body.username || "");
+  const password = String(req.body.password || "");
+  if (!safeEqual(username, adminUsername) || !verifyAdminPassword(password)) {
+    return res.status(401).render("admin-login", { error: "Invalid username or password." });
+  }
+  const token = signSession({ user: adminUsername, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS });
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS * 1000,
+  });
+  res.redirect("/participants");
+});
+
+app.post("/admin/logout", requireSameOrigin, (req, res) => {
+  res.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+  });
+  res.redirect("/");
+});
+
+
+app.get("/participants", requireAdmin, async (req, res, next) => {
   try {
     const [
       { data: students, error: e1 },
@@ -197,7 +309,7 @@ app.get("/participants", async (req, res, next) => {
   }
 });
 
-app.post("/participants/delete", async (req, res, next) => {
+app.post("/participants/delete", requireAdmin, requireSameOrigin, async (req, res, next) => {
   try {
     const { type, reference } = req.body;
     const table = type === "team" ? "team_registrations" : type === "staff" ? "staff_registrations" : "registrations";
@@ -214,7 +326,7 @@ app.post("/participants/delete", async (req, res, next) => {
   }
 });
 
-app.get("/participants/export", async (req, res, next) => {
+app.get("/participants/export", requireAdmin, async (req, res, next) => {
   try {
     const isStaff = req.query.type === "staff";
     const college = String(req.query.college || "").trim();

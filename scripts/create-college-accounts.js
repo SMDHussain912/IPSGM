@@ -35,8 +35,45 @@ function normalizeCollegeName(value) {
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
 }
-function makeTemporaryPassword() {
-  return crypto.randomBytes(18).toString("base64url");
+function collegeCodeFromPin(value) {
+  const match = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "")
+    .match(/^\\d{2}(\\d{3})[A-Z]{1,3}\\d{3}$/);
+  return match ? match[1] : null;
+}
+async function readCollegeCodes() {
+  const codesByCollege = new Map();
+  const addCode = (institutionName, pin) => {
+    const name = normalizeCollegeName(institutionName);
+    const code = collegeCodeFromPin(pin);
+    if (!name || !code) return;
+    const key = name.toLocaleLowerCase("en-IN");
+    if (!codesByCollege.has(key)) codesByCollege.set(key, new Set());
+    codesByCollege.get(key).add(code);
+  };
+
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase.from("registrations")
+      .select("institution_name, pin_no").range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error(`Could not read college codes from registrations: ${error.message}`);
+    for (const row of data || []) addCode(row.institution_name, row.pin_no);
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase.from("team_registrations")
+      .select("institution_name, playing_members, substitutes").range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error(`Could not read college codes from team registrations: ${error.message}`);
+    for (const row of data || []) {
+      for (const member of [...(row.playing_members || []), ...(row.substitutes || [])]) {
+        addCode(row.institution_name, member.pin_no);
+      }
+    }
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return codesByCollege;
+}
+function makeTemporaryPassword(collegeCode) {
+  return `IPSGM@${collegeCode}@${academicYear}`;
 }
 function makePasswordHash(password) {
   const salt = crypto.randomBytes(32).toString("hex");
@@ -84,6 +121,7 @@ async function main() {
     console.log("No college names found in registration tables. No accounts created.");
     return;
   }
+  const collegeCodes = await readCollegeCodes();
   const existingAccounts = await readExistingAccounts();
   const existingCollegeKeys = new Set(existingAccounts.map(row =>
     normalizeCollegeName(row.institution_name).toLocaleLowerCase("en-IN")
@@ -100,6 +138,20 @@ async function main() {
   if (!pending.length) {
     console.log(`Found ${colleges.length} colleges; all already have accounts. Nothing to create.`);
     return;
+  }
+
+  // Validate every pending college before creating any account.
+  const codeByCollege = new Map();
+  for (const institutionName of pending) {
+    const key = institutionName.toLocaleLowerCase("en-IN");
+    const codes = collegeCodes.get(key);
+    if (!codes || codes.size !== 1) {
+      const detail = !codes || codes.size === 0
+        ? "no three-digit code could be derived from a student PIN"
+        : `multiple college codes were found: ${[...codes].join(", ")}`;
+      throw new Error(`Cannot create credentials for "${institutionName}": ${detail}.`);
+    }
+    codeByCollege.set(key, [...codes][0]);
   }
 
   const outputDir = path.resolve(__dirname, "..", "private");
@@ -120,7 +172,8 @@ async function main() {
         sequence += 1;
         username = `${usernamePrefix}${String(sequence).padStart(3, "0")}`;
       }
-      const temporaryPassword = makeTemporaryPassword();
+      const collegeCode = codeByCollege.get(institutionName.toLocaleLowerCase("en-IN"));
+      const temporaryPassword = makeTemporaryPassword(collegeCode);
       const { data, error } = await supabase.from("college_accounts").insert({
         institution_name: institutionName,
         username: username.toLowerCase(),

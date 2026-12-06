@@ -28,7 +28,8 @@
       </div>
       <div class="team-panel">
         <p class="step-kicker">STEP 02</p><h2>Institution details</h2>
-        <label>College / Institution *<input name="institutionName" id="teamCollege" required maxlength="180" value="<%= p.institution_name || '' %>" placeholder="College name"></label>
+        <label>College / Institution *<input name="institutionName" id="teamCollege" list="teamCollegeOptions" required maxlength="180" value="<%= p.institution_name || '' %>" placeholder="Search and select college"><datalist id="teamCollegeOptions"></datalist></label>
+        <input type="hidden" name="collegeCode" id="teamCollegeCode" value="<%= p.college_code || '' %>">
         <label>District *<input name="district" required maxlength="100" value="<%= p.district || '' %>" placeholder="District"></label>
       </div>
       <div class="team-help"><strong>Before submitting</strong><p>Check every name and ID carefully. All roster sizes are validated again by the server.</p></div>
@@ -56,6 +57,7 @@
     </div>
   </form>
 </section>
+<script src="/catalog.js"></script>
 <script>
 (() => {
  const studentEvents=<%- JSON.stringify(teamEvents) %>;
@@ -147,7 +149,20 @@
  eventSelect.addEventListener("change",refreshRoster);
  if(savedType)type.value=savedType;
  refreshType();
- try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name){const collegeInput=document.getElementById("teamCollege");if(!collegeInput.value)collegeInput.value=c.name;collegeInput.readOnly=true;collegeInput.setAttribute("aria-readonly","true");collegeInput.title="College was selected on the registration page and cannot be changed here.";const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
+ const collegeInput=document.getElementById("teamCollege");
+ const collegeCodeInput=document.getElementById("teamCollegeCode");
+ const collegeOptions=document.getElementById("teamCollegeOptions");
+ const colleges=window.IPSGM_CATALOG?.colleges||[];
+ colleges.forEach((college)=>{const option=document.createElement("option");option.value=college.name;collegeOptions.append(option);});
+ function syncCollegeCode(){
+  const selected=colleges.find((college)=>college.name.toLowerCase()===collegeInput.value.trim().toLowerCase());
+  collegeCodeInput.value=selected?selected.code:"";
+  return selected;
+ }
+ collegeInput.addEventListener("input",syncCollegeCode);
+ const initialCollege=syncCollegeCode();
+ if(initialCollege?.district){const d=document.querySelector('input[name="district"]');if(!d.value)d.value=initialCollege.district;}
+ try{const c=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(c?.name){const match=colleges.find((college)=>college.name===c.name);collegeInput.value=match?.name||c.name;collegeCodeInput.value=match?.code||c.code||"";collegeInput.readOnly=true;collegeInput.setAttribute("aria-readonly","true");collegeInput.title="College was selected on the registration page and cannot be changed here.";const d=document.querySelector('input[name="district"]');if(c.district&&!d.value)d.value=c.district;}}catch{}
 })();
 </script>
 <style>

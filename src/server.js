@@ -258,8 +258,8 @@ async function requireCollegeAuth(req, res, next) {
     }
     req.collegeAccount = account;
     res.set("Cache-Control", "no-store");
-    if (account.must_change_credentials && req.path !== "/setup") return res.redirect("/college/setup");
-    if (!account.must_change_credentials && req.path === "/setup") return res.redirect("/college/dashboard");
+    if (account.must_change_credentials && req.path !== "/college/setup") return res.redirect("/college/setup");
+    if (!account.must_change_credentials && req.path === "/college/setup") return res.redirect("/college/dashboard");
     return next();
   } catch (err) { next(err); }
 }

@@ -396,9 +396,9 @@ app.get("/participants", requireCollegeAuth, async (req, res, next) => {
  try {
   const collegeName=req.collegeAccount.institution_name;
   const [students,staff,teams]=await Promise.all([
-   supabase.from("registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false}),
-   supabase.from("staff_registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false}),
-   supabase.from("team_registrations").select("*").eq("institution_name",collegeName).order("id",{ascending:false})
+   supabase.from("registrations").select("id, reference, full_name, date_of_birth, gender, mobile, institution_name, district, branch, pin_no, selected_events, body_weight_kg").eq("institution_name",collegeName).order("id",{ascending:false}),
+   supabase.from("staff_registrations").select("id, reference, cfms_id, full_name, gender, designation, mobile, institution_name, district, selected_events").eq("institution_name",collegeName).order("id",{ascending:false}),
+   supabase.from("team_registrations").select("id, reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes, captain").eq("institution_name",collegeName).order("id",{ascending:false})
   ]);
   for(const r of [students,staff,teams])if(r.error)throw r.error;
   res.set("Cache-Control","no-store");
@@ -532,7 +532,12 @@ app.get("/participants/export", requireCollegeAuth, async (req, res, next) => {
 
     if (exportType === "all") {
       const fetchTable = (table) => {
-        let q = supabase.from(table).select("*").order("id", { ascending: false });
+        const columns = table === "registrations"
+          ? "id, reference, full_name, date_of_birth, gender, mobile, institution_name, district, branch, pin_no, selected_events, body_weight_kg"
+          : table === "staff_registrations"
+            ? "id, reference, cfms_id, full_name, gender, designation, mobile, institution_name, district, selected_events"
+            : "id, reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes, captain";
+        let q = supabase.from(table).select(columns).order("id", { ascending: false });
         q = q.eq("institution_name", college);
         return q;
       };
@@ -571,7 +576,7 @@ app.get("/participants/export", requireCollegeAuth, async (req, res, next) => {
       const isStaffTeams = exportType === "staff-teams";
       let query = supabase
         .from("team_registrations")
-        .select("*")
+        .select("id, reference, participation_type, team_name, event_name, gender, institution_name, district, playing_members, substitutes, captain")
         .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
         .order("id", { ascending: false });
       query = query.eq("institution_name", college);
@@ -585,7 +590,9 @@ app.get("/participants/export", requireCollegeAuth, async (req, res, next) => {
     const isStaff = exportType === "staff";
     let query = supabase
       .from(isStaff ? "staff_registrations" : "registrations")
-      .select("*")
+      .select(isStaff
+        ? "id, reference, cfms_id, full_name, gender, designation, mobile, institution_name, district, selected_events"
+        : "id, reference, full_name, date_of_birth, gender, mobile, institution_name, district, branch, pin_no, selected_events, body_weight_kg")
       .order("id", { ascending: false });
     if (college) query = query.eq("institution_name", college);
     const { data, error } = await query;

@@ -115,6 +115,29 @@ const staffGames = {
   ],
 };
 
+// Events that require a team entry. Individual-only events stay in /register.
+const teamEvents = {
+  BOYS: [
+    "4 x 100m Relay",
+    "4 x 400m Relay",
+    "Volleyball",
+    "Kabaddi",
+    "Table Tennis (Doubles)",
+    "Badminton (Doubles)",
+    "Ball Badminton",
+    "Kho-Kho",
+    "Cricket",
+  ],
+  GIRLS: [
+    "4 x 100m Relay",
+    "Volleyball",
+    "Kabaddi",
+    "Table Tennis (Doubles)",
+    "Badminton (Doubles)",
+    "Kho-Kho",
+  ],
+};
+
 const pinBranchAliases = {
   CIV: ["C"],
   MEC: ["M"],
@@ -336,6 +359,101 @@ app.get("/register", async (req, res, next) => {
       games,
       competitionYear,
       prefill,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/team-register", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.render("team-register", { error: null, teamEvents, prefill: null });
+});
+
+app.post("/team-register", async (req, res, next) => {
+  try {
+    const b = req.body;
+    const gender = b.gender;
+    const eventName = String(b.eventName || "").trim();
+    const members = [].concat(b.memberName || []).map((name, i) => ({
+      full_name: String(name || "").trim(),
+      pin_no: String([].concat(b.memberPin || [])[i] || "").trim().toUpperCase(),
+      mobile: String([].concat(b.memberMobile || [])[i] || "").trim(),
+    }));
+    const reject = (message) =>
+      res.status(400).render("team-register", {
+        error: message,
+        teamEvents,
+        prefill: {
+          team_name: b.teamName || "",
+          event_name: eventName,
+          gender,
+          institution_name: b.institutionName || "",
+          district: b.district || "",
+          members,
+        },
+      });
+
+    const allowed = teamEvents[gender];
+    if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
+      return reject("Enter the team name, choose a gender and select a valid team event.");
+    }
+    if (!b.institutionName?.trim() || !b.district?.trim()) {
+      return reject("Enter the college/institution and district.");
+    }
+    if (members.length < 2 || members.length > 20) {
+      return reject("Add between 2 and 20 team members. The form limit is technical; confirm official event roster sizes with the organisers.");
+    }
+    const seenPins = new Set();
+    for (const [i, member] of members.entries()) {
+      if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
+        return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
+      }
+      if (!/^(\\d{2})(\\d{3})-?([A-Z]{1,3})-?(\\d{3})$/.test(member.pin_no)) {
+        return reject("Member " + (i + 1) + ": enter a valid Polytechnic PIN number.");
+      }
+      if (seenPins.has(member.pin_no)) {
+        return reject("A PIN number cannot appear more than once in the same team.");
+      }
+      seenPins.add(member.pin_no);
+    }
+    if (b.regularStudent !== "on" || b.termsAccepted !== "on") {
+      return reject("Confirm that all listed members are bonafide regular students and accept the registration conditions.");
+    }
+
+    const reference = "TM-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const playingMembers = members.map((member, index) => ({
+      ...member,
+      role: index === 0 ? "CAPTAIN" : "PLAYER",
+    }));
+    const captain = playingMembers[0];
+    const { error } = await supabase.from("team_registrations").insert({
+      reference,
+      team_name: b.teamName.trim(),
+      event_name: eventName,
+      gender,
+      institution_name: b.institutionName.trim(),
+      district: b.district.trim(),
+      playing_members: playingMembers,
+      captain,
+    });
+    if (error) throw error;
+
+    res.render("success", {
+      registration: {
+        reference,
+        stage: "TEAM",
+        feeAmountPaise: 0,
+        status: "Team Registration Submitted",
+        details: [
+          ["Team Name", b.teamName.trim()],
+          ["Event", eventName],
+          ["Gender", gender],
+          ["College / Institution", b.institutionName.trim()],
+          ["District", b.district.trim()],
+          ["Team Members", members.map((m) => m.full_name + " (" + m.pin_no + ")")],
+        ],
+      },
     });
   } catch (err) {
     next(err);

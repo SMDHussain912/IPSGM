@@ -383,6 +383,29 @@ app.post("/college/setup", requireCollegeAuth, requireSameOrigin, async (req, re
   } catch (err) { next(err); }
 });
 
+app.get("/college/dashboard", requireCollegeAuth, async (req, res, next) => {
+  try {
+    const collegeName = req.collegeAccount.institution_name;
+    const [students, staff, teams] = await Promise.all([
+      supabase.from("registrations").select("*").eq("institution_name", collegeName).order("id", { ascending: false }),
+      supabase.from("staff_registrations").select("*").eq("institution_name", collegeName).order("id", { ascending: false }),
+      supabase.from("team_registrations").select("*").eq("institution_name", collegeName).order("id", { ascending: false })
+    ]);
+    for (const result of [students, staff, teams]) {
+      if (result.error) throw result.error;
+    }
+    res.set("Cache-Control", "no-store");
+    return res.render("college-dashboard", {
+      collegeName,
+      students: students.data || [],
+      staff: staff.data || [],
+      teams: teams.data || []
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.get("/participants", requireCollegeAuth, async (req, res, next) => {
  try {
   const collegeName=req.collegeAccount.institution_name;

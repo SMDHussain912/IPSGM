@@ -391,8 +391,9 @@ app.post("/college/logout", requireCollegeAuth, requireSameOrigin, async (req, r
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
-// The legacy admin authentication and participant-management portal has been removed.
-app.use(["/admin", "/participants"], (req, res) => res.status(404).send("Not found."));
+// The legacy admin portal is retired; its old entry URL now opens college sign-in.
+app.use("/admin", (req, res) => res.redirect("/college/login"));
+app.use("/participants", (req, res) => res.status(404).send("Not found."));
 
 app.get("/", (req, res) => {
   res.set("Cache-Control", "no-store");

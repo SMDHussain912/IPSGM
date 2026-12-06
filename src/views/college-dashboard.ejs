@@ -1,3 +1,43 @@
 <%- include("partials/head",{title:collegeName+" | IPSGM 2026–27",hideParticipants:true}) %>
-<section class="card"><div style="display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap"><div><p class="tag">COLLEGE PORTAL</p><h1><%= collegeName %></h1><p class="hint">Register students and manage registrations belonging to your college.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/register">Register Student</a><form method="post" action="/college/logout"><button class="btn secondary" type="submit">Logout</button></form></div></div><h2 class="section-heading">Student registrations (<%= students.length %>)</h2><div class="table-wrap" tabindex="0" role="region"><table class="data-table"><thead><tr><th>Reference</th><th>Name</th><th>PIN</th><th>Gender</th><th>Branch</th><th>Mobile</th><th>Selected events</th><th>Action</th></tr></thead><tbody><% if (!students.length) { %><tr><td colspan="8" class="hint">No student registrations found.</td></tr><% } %><% students.forEach(s => { %><tr><td><b><%= s.reference %></b></td><td><%= s.full_name %></td><td><%= s.pin_no %></td><td><%= s.gender %></td><td><%= s.branch %></td><td><%= s.mobile %></td><td><div class="cell-chips"><% (s.selected_events || []).forEach(e => { %><span class="cell-chip"><%= e.replace("|", ": ") %></span><% }) %></div></td><td><a href="/register?edit=<%= encodeURIComponent(s.reference) %>">Edit</a></td></tr><% }) %></tbody></table></div></section>
+<section class="card participants-card college-dashboard">
+  <div class="college-dashboard-heading">
+    <div><p class="tag">COLLEGE PORTAL</p><h1><%= collegeName %></h1><p class="hint">Your college registrations only. Search, review and edit your entries.</p></div>
+    <div class="college-dashboard-actions"><a class="btn" href="/register-choice">New Registration</a><form method="post" action="/college/logout"><button class="btn secondary" type="submit">Logout</button></form></div>
+  </div>
+  <div class="college-summary-grid">
+    <article><span>Students</span><strong><%= students.length %></strong></article>
+    <article><span>Staff</span><strong><%= staff.length %></strong></article>
+    <article><span>Student teams</span><strong><%= teams.filter(t => t.participation_type !== "STAFF_TEAM").length %></strong></article>
+    <article><span>Staff teams</span><strong><%= teams.filter(t => t.participation_type === "STAFF_TEAM").length %></strong></article>
+  </div>
+  <div class="toolbar"><input id="collegeSearch" type="search" placeholder="Search name, PIN, CFMS ID, team or event..." aria-label="Search your college registrations"></div>
+
+  <h2 class="section-heading">Individual Student Registrations (<span><%= students.length %></span>)</h2>
+  <div class="table-wrap" role="region" tabindex="0"><table class="data-table"><thead><tr><th>Reference</th><th>Name</th><th>PIN</th><th>Gender</th><th>Branch</th><th>Mobile</th><th>Events</th><th>Action</th></tr></thead><tbody>
+  <% students.forEach(s => { %><tr class="college-row"><td><b><%= s.reference %></b></td><td><%= s.full_name %></td><td><%= s.pin_no %></td><td><%= s.gender %></td><td><%= s.branch %></td><td><%= s.mobile ? "••••••" + String(s.mobile).slice(-4) : "—" %></td><td><div class="cell-chips"><% (s.selected_events || []).forEach(e => { %><span class="cell-chip"><%= String(e).replace("|", ": ") %></span><% }) %></div></td><td><a class="btn sm" href="/register?edit=<%= encodeURIComponent(s.reference) %>">Edit</a></td></tr><% }) %>
+  <% if (!students.length) { %><tr><td colspan="8" class="hint">No student registrations yet.</td></tr><% } %>
+  </tbody></table></div>
+
+  <h2 class="section-heading">Individual Staff Registrations (<%= staff.length %>)</h2>
+  <div class="table-wrap" role="region" tabindex="0"><table class="data-table"><thead><tr><th>Reference</th><th>Name</th><th>CFMS ID</th><th>Gender</th><th>Designation</th><th>Mobile</th><th>Events</th><th>Action</th></tr></thead><tbody>
+  <% staff.forEach(s => { %><tr class="college-row"><td><b><%= s.reference %></b></td><td><%= s.full_name %></td><td><%= s.cfms_id %></td><td><%= s.gender %></td><td><%= s.designation %></td><td><%= s.mobile %></td><td><div class="cell-chips"><% (s.selected_events || []).forEach(e => { %><span class="cell-chip"><%= e %></span><% }) %></div></td><td><a class="btn sm" href="/staff-register?edit=<%= encodeURIComponent(s.reference) %>">Edit</a></td></tr><% }) %>
+  <% if (!staff.length) { %><tr><td colspan="8" class="hint">No staff registrations yet.</td></tr><% } %>
+  </tbody></table></div>
+
+  <% const studentTeams = teams.filter(t => t.participation_type !== "STAFF_TEAM"); const staffTeams = teams.filter(t => t.participation_type === "STAFF_TEAM"); %>
+  <h2 class="section-heading">Student Team Registrations (<%= studentTeams.length %>)</h2>
+  <div class="table-wrap" role="region" tabindex="0"><table class="data-table"><thead><tr><th>Reference</th><th>Team</th><th>Event</th><th>Gender</th><th>Captain</th><th>Roster</th><th>Action</th></tr></thead><tbody>
+  <% studentTeams.forEach(t => { %><tr class="college-row"><td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td><td><%= t.gender %></td><td><%= t.captain?.full_name || "—" %></td><td><%= (t.playing_members || []).length %> playing · <%= (t.substitutes || []).length %> substitutes</td><td><a class="btn sm" href="/team-register?edit=<%= encodeURIComponent(t.reference) %>">Edit</a></td></tr><% }) %>
+  <% if (!studentTeams.length) { %><tr><td colspan="7" class="hint">No student team registrations yet.</td></tr><% } %>
+  </tbody></table></div>
+
+  <h2 class="section-heading">Staff Team Registrations (<%= staffTeams.length %>)</h2>
+  <div class="table-wrap" role="region" tabindex="0"><table class="data-table"><thead><tr><th>Reference</th><th>Team</th><th>Event</th><th>Gender</th><th>Captain</th><th>Roster</th><th>Action</th></tr></thead><tbody>
+  <% staffTeams.forEach(t => { %><tr class="college-row"><td><b><%= t.reference %></b></td><td><%= t.team_name %></td><td><%= t.event_name %></td><td><%= t.gender %></td><td><%= t.captain?.full_name || "—" %></td><td><%= (t.playing_members || []).length %> playing · <%= (t.substitutes || []).length %> substitutes</td><td><a class="btn sm" href="/team-register?edit=<%= encodeURIComponent(t.reference) %>">Edit</a></td></tr><% }) %>
+  <% if (!staffTeams.length) { %><tr><td colspan="7" class="hint">No staff team registrations yet.</td></tr><% } %>
+  </tbody></table></div>
+</section>
+<script>
+(() => { const input=document.getElementById("collegeSearch"); input?.addEventListener("input",()=>{const q=input.value.trim().toLowerCase();document.querySelectorAll(".college-row").forEach(row=>{row.hidden=q && !row.textContent.toLowerCase().includes(q);});}); })();
+</script>
 <%- include("partials/foot") %>

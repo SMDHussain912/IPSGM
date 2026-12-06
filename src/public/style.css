@@ -957,3 +957,19 @@ main:has(.participants-card){max-width:1360px}
   .registration-card .registration-choice-grid{grid-template-columns:1fr!important;gap:10px!important}
   .registration-card .registration-choice-grid .choice-card{min-height:120px;padding:18px 14px}
 }
+
+
+/* Center the final registration action beneath the two selection steps */
+#registerSelection{
+  display:block;
+  width:min(100%,280px);
+  margin:24px auto 8px;
+}
+#registerSelection[hidden]{display:none!important}
+
+/* Keep contextual back navigation visible without crowding the header */
+.back-pill{white-space:nowrap}
+@media(max-width:700px){
+  .header-right{gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .back-pill{order:3}
+}

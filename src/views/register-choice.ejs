@@ -1,8 +1,8 @@
 <%- include("partials/head", { title: "Choose Registration | IPSGM" }) %>
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27</p>
-  <h1>Choose Registration</h1>
-  <p class="hint">Select your college / institution and the registration category that applies to you.</p>
+  <h1>Registration</h1>
+  <p class="hint">Complete the two selections below to continue.</p>
 
   <div class="choice-college">
     <div class="search-select" id="defaultCollegeSelect">
@@ -12,27 +12,34 @@
     </div>
   </div>
 
-  <div class="feature-grid">
-    <article class="feature">
-      <span class="number">STUDENT</span>
-      <h3>Student Registration</h3>
-      <p>For eligible bonafide Polytechnic students.</p>
-      <a class="btn" href="/register">Continue as Student</a>
-    </article>
-    <article class="feature">
-      <span class="number">TEAM ENTRY</span>
-      <h3>Team Registration</h3>
-      <p>For college teams participating in team events and relays.</p>
-      <a class="btn" href="/team-register">Continue as Team</a>
-    </article>
-    <article class="feature">
-      <span class="number">FACULTY / STAFF</span>
-      <h3>Staff Registration</h3>
-      <p>For eligible Department of Higher Education staff members.</p>
-      <a class="btn" href="/staff-register">Continue as Staff</a>
-    </article>
-  </div>
+  <section class="wide" aria-labelledby="participationHeading">
+    <h2 id="participationHeading">1. Choose participation type</h2>
+    <div class="feature-grid" id="participationChoices">
+      <button type="button" class="feature choice-button" data-participation="individual" aria-pressed="false">
+        <span class="number">INDIVIDUAL</span><h3>Individual</h3><p>Register as one participant.</p>
+      </button>
+      <button type="button" class="feature choice-button" data-participation="team" aria-pressed="false">
+        <span class="number">TEAM</span><h3>Team</h3><p>Register a college team for team events.</p>
+      </button>
+    </div>
+  </section>
+
+  <section class="wide" id="categoryStep" hidden aria-labelledby="categoryHeading">
+    <h2 id="categoryHeading">2. Choose participant category</h2>
+    <div class="feature-grid">
+      <button type="button" class="feature choice-button" data-category="student" aria-pressed="false">
+        <span class="number">STUDENT</span><h3>Student</h3><p>For eligible Polytechnic students.</p>
+      </button>
+      <button type="button" class="feature choice-button" data-category="staff" aria-pressed="false">
+        <span class="number">STAFF</span><h3>Staff</h3><p>For eligible faculty and staff members.</p>
+      </button>
+    </div>
+  </section>
+
+  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
+  <button type="button" class="btn wide" id="continueRegistration" disabled>Continue</button>
 </section>
+
 <script src="/catalog.js"></script>
 <script>
 (() => {
@@ -40,62 +47,74 @@
   const input = document.getElementById("defaultCollegeSearch");
   const list = document.getElementById("defaultCollegeOptions");
   const cols = window.IPSGM_CATALOG?.colleges || [];
+  let participation = "";
+  let category = "";
 
   localStorage.removeItem(KEY);
   sessionStorage.removeItem(KEY);
 
   const picker = window.IPSGM_SEARCH_SELECT({
-    input,
-    list,
-    options: cols,
-    appendOther: true,
+    input, list, options: cols, appendOther: true,
     otherPlaceholder: "Enter college / institution name...",
-    onChoose: (c) => {
+    onChoose: c => {
       input.setCustomValidity("");
-      if (c.isOther) {
-        sessionStorage.removeItem(KEY);
-      } else {
-        sessionStorage.setItem(
-          KEY,
-          JSON.stringify({ name: c.name, code: c.code, district: c.district || "" })
-        );
-      }
+      if (c.isOther) sessionStorage.removeItem(KEY);
+      else sessionStorage.setItem(KEY, JSON.stringify({name:c.name,code:c.code,district:c.district||""}));
     },
-    onManualInput: (v) => {
+    onManualInput: v => {
       input.setCustomValidity("");
-      const val = v.trim();
-      if (val) {
-        sessionStorage.setItem(
-          KEY,
-          JSON.stringify({ name: val, code: "OTHER", district: "", isOther: true })
-        );
-      } else {
-        sessionStorage.removeItem(KEY);
-      }
+      const val=v.trim();
+      if(val) sessionStorage.setItem(KEY,JSON.stringify({name:val,code:"OTHER",district:"",isOther:true}));
+      else sessionStorage.removeItem(KEY);
     },
-    onClear: () => {
-      input.setCustomValidity("");
-      sessionStorage.removeItem(KEY);
-    },
+    onClear: () => { input.setCustomValidity(""); sessionStorage.removeItem(KEY); }
   });
 
-  document
-    .querySelectorAll('.feature a.btn, a.nav-pill[href="/participants"]')
-    .forEach((a) =>
-      a.addEventListener("click", (e) => {
-        picker.commitIfTyped();
-        let hasCollege = false;
-        try {
-          hasCollege = !!JSON.parse(sessionStorage.getItem(KEY) || "null")?.name;
-        } catch {}
-        if (!hasCollege) {
-          e.preventDefault();
-          input.setCustomValidity("Please select your college/institution from the list.");
-          input.reportValidity();
-          input.focus();
-        }
-      })
-    );
+  const categoryStep=document.getElementById("categoryStep");
+  const hint=document.getElementById("selectionHint");
+  const proceed=document.getElementById("continueRegistration");
+
+  document.querySelectorAll("[data-participation]").forEach(button => {
+    button.addEventListener("click", () => {
+      participation=button.dataset.participation;
+      category="";
+      document.querySelectorAll("[data-participation]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
+      document.querySelectorAll("[data-category]").forEach(x=>x.setAttribute("aria-pressed","false"));
+      categoryStep.hidden=false;
+      hint.textContent="Now choose Student or Staff.";
+      proceed.disabled=true;
+    });
+  });
+
+  document.querySelectorAll("[data-category]").forEach(button => {
+    button.addEventListener("click", () => {
+      category=button.dataset.category;
+      document.querySelectorAll("[data-category]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
+      hint.textContent=participation==="team" && category==="staff"
+        ? "Team Staff registration is not available yet."
+        : "Your selection is ready.";
+      proceed.disabled=!(participation==="individual" || (participation==="team" && category==="student"));
+    });
+  });
+
+  proceed.addEventListener("click", () => {
+    picker.commitIfTyped();
+    let college=null;
+    try { college=JSON.parse(sessionStorage.getItem(KEY)||"null"); } catch {}
+    if(!college?.name) {
+      input.setCustomValidity("Please select or enter your college/institution.");
+      input.reportValidity(); input.focus(); return;
+    }
+    if(participation==="individual" && category==="student") location.href="/register";
+    else if(participation==="individual" && category==="staff") location.href="/staff-register";
+    else if(participation==="team" && category==="student") location.href="/team-register";
+  });
 })();
 </script>
+<style>
+.choice-button{font:inherit;color:inherit;text-align:left;cursor:pointer;background:var(--card,transparent);border:1px solid var(--border,#888);width:100%}
+.choice-button[aria-pressed="true"]{outline:2px solid var(--accent,#3878d8);border-color:var(--accent,#3878d8)}
+#categoryStep{margin-top:1.5rem}
+#continueRegistration:disabled{opacity:.5;cursor:not-allowed}
+</style>
 <%- include("partials/foot") %>

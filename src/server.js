@@ -267,8 +267,54 @@ app.post("/participants/delete", async (req, res, next) => {
 
 app.get("/participants/export", async (req, res, next) => {
   try {
-    const isStaff = req.query.type === "staff";
+    const exportType = String(req.query.type || "students");
+    const isStaff = exportType === "staff";
+    const isStudentTeams = exportType === "student-teams";
+    const isStaffTeams = exportType === "staff-teams";
+    const isTeamExport = isStudentTeams || isStaffTeams;
     const college = String(req.query.college || "").trim();
+
+    if (isTeamExport) {
+      let query = supabase
+        .from("team_registrations")
+        .select("*")
+        .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
+        .order("id", { ascending: false });
+      if (college) query = query.eq("institution_name", college);
+      const { data, error } = await query;
+      if (error) throw error;
+      const rows = data || [];
+      const headers = isStaffTeams
+        ? ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain CFMS ID", "Captain Mobile", "Playing Players", "Substitutes"]
+        : ["Reference", "Team Name", "Event", "Gender", "College", "District", "Captain Name", "Captain PIN", "Captain Mobile", "Playing Players", "Substitutes"];
+      const fmtMember = (m) =>
+        isStaffTeams
+          ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
+          : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
+      const lines = [headers.map(csvCell).join(",")];
+      for (const r of rows) {
+        const cap = r.captain || {};
+        lines.push([
+          r.reference,
+          r.team_name,
+          r.event_name,
+          r.gender,
+          r.institution_name,
+          r.district,
+          cap.full_name || "",
+          isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
+          cap.mobile || "",
+          (r.playing_members || []).map(fmtMember).join("; "),
+          (r.substitutes || []).map(fmtMember).join("; "),
+        ].map(csvCell).join(","));
+      }
+      const slug = college
+        ? "-" + college.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40)
+        : "";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="ipsgm-${exportType}${slug}.csv"`);
+      return res.send("\uFEFF" + lines.join("\r\n"));
+    }
 
     let query = supabase
       .from(isStaff ? "staff_registrations" : "registrations")
@@ -442,15 +488,41 @@ app.get("/register", async (req, res, next) => {
   }
 });
 
-app.get("/team-register", (req, res) => {
-  res.set("Cache-Control", "no-store");
-  const prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
-  res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
+app.get("/team-register", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    let prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
+    if (req.query.edit) {
+      const { data, error } = await supabase
+        .from("team_registrations")
+        .select("*")
+        .eq("reference", String(req.query.edit))
+        .maybeSingle();
+      if (error) throw error;
+      if (data) {
+        prefill = {
+          reference: data.reference,
+          participation_type: data.participation_type,
+          team_name: data.team_name,
+          event_name: data.event_name,
+          gender: data.gender,
+          institution_name: data.institution_name,
+          district: data.district,
+          members: data.playing_members || [],
+          substitutes: data.substitutes || [],
+        };
+      }
+    }
+    res.render("team-register", { error: null, teamEvents, teamRosterRules, staffTeamEvents, staffTeamRosterRules, prefill });
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.post("/team-register", async (req, res, next) => {
   try {
     const b = req.body;
+    const editRef = String(b.editReference || "").trim();
     const participationType = b.participationType === "STAFF_TEAM" ? "STAFF_TEAM" : "TEAM";
     const gender = b.gender;
     const eventName = String(b.eventName || "").trim();
@@ -479,6 +551,7 @@ app.post("/team-register", async (req, res, next) => {
         staffTeamEvents,
         staffTeamRosterRules,
         prefill: {
+          reference: editRef,
           participation_type: participationType,
           team_name: b.teamName || "",
           event_name: eventName,
@@ -560,7 +633,7 @@ app.post("/team-register", async (req, res, next) => {
       return reject(isStaffTeam ? "Confirm that all listed members are eligible Department of Higher Education staff and accept the registration conditions." : "Confirm that all listed members are bonafide regular students and accept the registration conditions.");
     }
 
-    const reference = (isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase();
+    const reference = editRef || ((isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase());
     const playingMembers = members.map((member, index) => ({
       ...member,
       role: index === 0 ? "CAPTAIN" : "PLAYER",
@@ -570,8 +643,7 @@ app.post("/team-register", async (req, res, next) => {
       role: "SUBSTITUTE",
     }));
     const captain = playingMembers[0];
-    const { error } = await supabase.from("team_registrations").insert({
-      reference,
+    const teamPayload = {
       participation_type: participationType,
       team_name: b.teamName.trim(),
       event_name: eventName,
@@ -581,24 +653,33 @@ app.post("/team-register", async (req, res, next) => {
       playing_members: playingMembers,
       substitutes: substituteMembers,
       captain,
-    });
+    };
+    const { error } = editRef
+      ? await supabase.from("team_registrations").update(teamPayload).eq("reference", editRef)
+      : await supabase.from("team_registrations").insert({ reference, ...teamPayload });
     if (error) throw error;
+
+    const details = [
+      ["Team Name", b.teamName.trim()],
+      ["Event", eventName],
+      ["Gender", gender],
+      ["College / Institution", b.institutionName.trim()],
+      ["District", b.district.trim()],
+      ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
+    ];
+    if (substitutes.length) {
+      details.push(["Substitutes", substitutes.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")]);
+    }
 
     res.render("success", {
       registration: {
         reference,
         stage: isStaffTeam ? "STAFF_TEAM" : "TEAM",
         feeAmountPaise: 0,
-        status: isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted",
-        details: [
-          ["Team Name", b.teamName.trim()],
-          ["Event", eventName],
-          ["Gender", gender],
-          ["College / Institution", b.institutionName.trim()],
-          ["District", b.district.trim()],
-          ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
-          ["Substitutes", substitutes.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
-        ],
+        status: editRef
+          ? (isStaffTeam ? "Staff Team Registration Updated" : "Team Registration Updated")
+          : (isStaffTeam ? "Staff Team Registration Submitted" : "Team Registration Submitted"),
+        details,
       },
     });
   } catch (err) {

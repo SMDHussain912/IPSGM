@@ -22,4 +22,15 @@
                 <a class="nav-pill" href="/participants">Participants</a>
             </div>
         </header>
+        <script>
+        document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (e) => {
+          if (document.getElementById("defaultCollegeSearch")) return;
+          let hasCollege = false;
+          try { hasCollege = !!JSON.parse(sessionStorage.getItem("ipsgm_default_college") || "null")?.name; } catch {}
+          if (!hasCollege) {
+            e.preventDefault();
+            location.href = "/register-choice?next=participants";s
+          }
+        });
+        </script>
         <main>

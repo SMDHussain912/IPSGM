@@ -104,31 +104,14 @@
 <script>
 const q = document.getElementById("searchParticipants"), cf = document.getElementById("collegeFilter"), cfOpts = document.getElementById("collegeFilterOptions"), cols = window.IPSGM_CATALOG?.colleges || [];
 let selectedCollege = "";
-function drawCollegeFilter() {
-  const term = cf.value.toLowerCase().trim();
-  const items = cols.filter(c => (c.name + " " + c.code).toLowerCase().includes(term));
-  cfOpts.replaceChildren();
-  const allBtn = document.createElement("button");
-  allBtn.type = "button"; allBtn.className = "search-option";
-  allBtn.innerHTML = "<span>All Colleges</span><small>Reset</small>";
-  allBtn.addEventListener("mousedown", e => e.preventDefault());
-  allBtn.addEventListener("click", () => { cf.value = ""; selectedCollege = ""; cfOpts.classList.remove("open"); filterRows(); });
-  cfOpts.append(allBtn);
-  items.forEach(c => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "search-option";
-    const n = document.createElement("span"); n.textContent = c.name;
-    const m = document.createElement("small"); m.textContent = c.code;
-    b.append(n, m);
-    b.addEventListener("mousedown", e => e.preventDefault());
-    b.addEventListener("click", () => { cf.value = c.name; selectedCollege = c.name; cfOpts.classList.remove("open"); filterRows(); });
-    cfOpts.append(b);
-  });
-  cfOpts.classList.add("open");
-}
-cf.addEventListener("focus", drawCollegeFilter);
-cf.addEventListener("input", () => { selectedCollege = cf.value.trim(); drawCollegeFilter(); filterRows(); });
-document.addEventListener("pointerdown", e => { if (!cf.parentElement.contains(e.target)) cfOpts.classList.remove("open"); });
+window.IPSGM_SEARCH_SELECT({
+  input: cf,
+  list: cfOpts,
+  options: cols,
+  prependAll: true,
+  onChoose: c => { selectedCollege = c.isAll ? "" : c.name; filterRows(); },
+  onClear: () => { selectedCollege = cf.value.trim(); filterRows(); }
+});
 function filterRows() {
   const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();
   const totals = { students: 0, staff: 0 };

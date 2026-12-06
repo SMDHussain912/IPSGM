@@ -1,0 +1,15 @@
+<%- include("partials/head",{title:"Admin Login | IPSGM 2026–27",hideParticipants:true}) %>
+<section class="card" style="max-width:460px;margin:48px auto;padding:32px">
+  <p class="tag">RESTRICTED AREA</p>
+  <h1>Administrator Login</h1>
+  <p class="hint">Sign in to access participant records and administration tools.</p>
+  <% if (error) { %><p role="alert" style="color:#b91c1c"><%= error %></p><% } %>
+  <form method="post" action="/admin/login" autocomplete="on">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" required maxlength="100">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</section>
+<%- include("partials/foot") %>

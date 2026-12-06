@@ -109,3 +109,18 @@ REVOKE ALL ON public.security_audit_logs FROM anon, authenticated;
 GRANT ALL ON public.colleges TO service_role;
 GRANT ALL ON public.college_accounts TO service_role;
 GRANT ALL ON public.security_audit_logs TO service_role;
+
+-- Prevent accidental alteration of the audit history, including by application code.
+CREATE OR REPLACE FUNCTION public.prevent_security_audit_log_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+BEGIN
+  RAISE EXCEPTION 'security_audit_logs is append-only';
+END;
+$;
+
+DROP TRIGGER IF EXISTS security_audit_logs_no_mutation ON public.security_audit_logs;
+CREATE TRIGGER security_audit_logs_no_mutation
+BEFORE UPDATE OR DELETE ON public.security_audit_logs
+FOR EACH ROW EXECUTE FUNCTION public.prevent_security_audit_log_mutation();

@@ -2,57 +2,82 @@
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27</p>
   <h1>Choose Registration</h1>
-  <p class="hint">Select your college / institution, then choose how you want to register.</p>
-
   <p class="hint">College: <strong><%= collegeName %></strong></p>
 
   <h2 class="section-heading">1. Select participation type</h2>
   <div class="registration-choice-grid" id="participationGrid">
-    <article class="feature choice-card">
+    <article class="feature choice-card" data-participation="individual" role="button" tabindex="0" aria-pressed="false">
       <span class="number">INDIVIDUAL</span>
       <h3>Individual Registration</h3>
       <p>Register one student or eligible staff member.</p>
-      <button class="choice-option" type="button" data-participation="individual" aria-pressed="false">Individual</button>
     </article>
-    <article class="feature choice-card">
+    <article class="feature choice-card" data-participation="team" role="button" tabindex="0" aria-pressed="false">
       <span class="number">TEAM</span>
       <h3>Team Registration</h3>
       <p>Register a sports team with its captain and roster.</p>
-      <button class="choice-option" type="button" data-participation="team" aria-pressed="false">Team</button>
     </article>
   </div>
 
   <div class="choice-step" id="categoryStep" hidden>
     <h2 class="section-heading">2. Select category</h2>
     <div class="registration-choice-grid registration-category-grid" id="categoryGrid">
-      <article class="feature choice-card">
+      <article class="feature choice-card" data-category="student" role="button" tabindex="0" aria-pressed="false">
         <span class="number">STUDENT</span>
         <h3>Student Registration</h3>
         <p>For eligible bonafide Polytechnic students.</p>
-        <button class="choice-option" type="button" data-category="student" aria-pressed="false">Student</button>
       </article>
-      <article class="feature choice-card">
+      <article class="feature choice-card" data-category="staff" role="button" tabindex="0" aria-pressed="false">
         <span class="number">FACULTY / STAFF</span>
         <h3>Staff Registration</h3>
         <p>For eligible Department of Higher Education staff.</p>
-        <button class="choice-option" type="button" data-category="staff" aria-pressed="false">Staff</button>
       </article>
     </div>
   </div>
-
-  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
-  <button class="btn" id="continueRegistration" type="button" disabled>Continue</button>
 </section>
-<script src="/catalog.js"></script>
 <script>
 (() => {
- let participation="",category="";
- const categoryStep=document.getElementById("categoryStep"),hint=document.getElementById("selectionHint"),proceed=document.getElementById("continueRegistration");
- function syncCards(attr,activeBtn){document.querySelectorAll("["+attr+"]").forEach(btn=>{const active=btn===activeBtn;btn.setAttribute("aria-pressed",String(active));btn.closest(".choice-card")?.classList.toggle("is-selected",active);});}
- document.querySelectorAll("[data-participation]").forEach(button=>{const select=()=>{participation=button.dataset.participation;category="";syncCards("data-participation",button);syncCards("data-category",null);categoryStep.hidden=false;hint.textContent="Now select Student or Staff.";proceed.disabled=true;};button.closest(".choice-card")?.addEventListener("click",e=>{if(e.target!==button)select();});button.addEventListener("click",select);});
- document.querySelectorAll("[data-category]").forEach(button=>{const select=()=>{category=button.dataset.category;syncCards("data-category",button);hint.textContent="Selected: "+(participation==="team"?"Team":"Individual")+" · "+(category==="staff"?"Staff":"Student")+".";
- proceed.disabled=false;};button.closest(".choice-card")?.addEventListener("click",e=>{if(e.target!==button)select();});button.addEventListener("click",select);});
- proceed.addEventListener("click",()=>{if(!participation||!category)return;if(participation==="individual"&&category==="student")location.href="/register";else if(participation==="individual"&&category==="staff")location.href="/staff-register";else if(participation==="team")location.href="/team-register"+(category==="staff"?"?type=staff":"");});
+  let participation = "";
+  const categoryStep = document.getElementById("categoryStep");
+
+  function markSelected(selector, selected) {
+    document.querySelectorAll(selector).forEach(card => {
+      const active = card === selected;
+      card.classList.toggle("is-selected", active);
+      card.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function activate(card) {
+    if (card.dataset.participation) {
+      participation = card.dataset.participation;
+      markSelected("[data-participation]", card);
+      markSelected("[data-category]", null);
+      categoryStep.hidden = false;
+      return;
+    }
+
+    const category = card.dataset.category;
+    if (!participation || !category) return;
+    markSelected("[data-category]", card);
+
+    if (participation === "individual" && category === "student") {
+      location.href = "/register";
+    } else if (participation === "individual" && category === "staff") {
+      location.href = "/staff-register";
+    } else if (participation === "team") {
+      location.href = "/team-register" + (category === "staff" ? "?type=staff" : "");
+    }
+  }
+
+  document.querySelectorAll("[data-participation], [data-category]").forEach(card => {
+    card.addEventListener("click", () => activate(card));
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        activate(card);
+      }
+    });
+  });
 })();
 </script>
 <%- include("partials/foot") %>

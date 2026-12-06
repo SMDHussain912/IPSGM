@@ -2,112 +2,57 @@
 <section class="card registration-card">
   <p class="tag">IPSGM 2026–27</p>
   <h1>Choose Registration</h1>
-  <p class="hint">Select your college / institution, then click the registration card you need.</p>
+  <p class="hint">Select your college / institution, then choose how you want to register.</p>
 
-  <div class="choice-college">
-    <div class="search-select" id="defaultCollegeSelect">
-      <label for="defaultCollegeSearch">College / Institution *</label>
-      <input id="defaultCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" required>
-      <div class="search-options" id="defaultCollegeOptions" role="listbox"></div>
+  <p class="hint">College: <strong><%= collegeName %></strong></p>
+
+  <h2 class="section-heading">1. Select participation type</h2>
+  <div class="registration-choice-grid" id="participationGrid">
+    <article class="feature choice-card">
+      <span class="number">INDIVIDUAL</span>
+      <h3>Individual Registration</h3>
+      <p>Register one student or eligible staff member.</p>
+      <button class="choice-option" type="button" data-participation="individual" aria-pressed="false">Individual</button>
+    </article>
+    <article class="feature choice-card">
+      <span class="number">TEAM</span>
+      <h3>Team Registration</h3>
+      <p>Register a sports team with its captain and roster.</p>
+      <button class="choice-option" type="button" data-participation="team" aria-pressed="false">Team</button>
+    </article>
+  </div>
+
+  <div class="choice-step" id="categoryStep" hidden>
+    <h2 class="section-heading">2. Select category</h2>
+    <div class="registration-choice-grid registration-category-grid" id="categoryGrid">
+      <article class="feature choice-card">
+        <span class="number">STUDENT</span>
+        <h3>Student Registration</h3>
+        <p>For eligible bonafide Polytechnic students.</p>
+        <button class="choice-option" type="button" data-category="student" aria-pressed="false">Student</button>
+      </article>
+      <article class="feature choice-card">
+        <span class="number">FACULTY / STAFF</span>
+        <h3>Staff Registration</h3>
+        <p>For eligible Department of Higher Education staff.</p>
+        <button class="choice-option" type="button" data-category="staff" aria-pressed="false">Staff</button>
+      </article>
     </div>
   </div>
 
-  <h2 class="section-heading">Individual Registration</h2>
-  <div class="registration-choice-grid">
-    <button class="feature direct-choice student-choice" type="button" data-route="/register">
-      <span class="number">STUDENT</span>
-      <h3>Individual Student</h3>
-      <p>Register one eligible Polytechnic student.</p>
-      <span class="choice-action">Click to register →</span>
-    </button>
-    <button class="feature direct-choice staff-choice" type="button" data-route="/staff-register">
-      <span class="number">STAFF</span>
-      <h3>Individual Staff</h3>
-      <p>Register one eligible faculty or staff member.</p>
-      <span class="choice-action">Click to register →</span>
-    </button>
-  </div>
-
-  <h2 class="section-heading">Team Registration</h2>
-  <div class="registration-choice-grid">
-    <button class="feature direct-choice student-choice" type="button" data-route="/team-register">
-      <span class="number">STUDENT TEAM</span>
-      <h3>Student Team</h3>
-      <p>Register a college sports team and its roster.</p>
-      <span class="choice-action">Click to register →</span>
-    </button>
-    <button class="feature direct-choice staff-choice" type="button" data-route="/team-register?type=staff">
-      <span class="number">STAFF TEAM</span>
-      <h3>Staff Team</h3>
-      <p>Register an eligible staff sports team.</p>
-      <span class="choice-action">Click to register →</span>
-    </button>
-  </div>
+  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
+  <button class="btn" id="continueRegistration" type="button" disabled>Continue</button>
 </section>
-
 <script src="/catalog.js"></script>
 <script>
 (() => {
-  const KEY = "ipsgm_default_college";
-  const input = document.getElementById("defaultCollegeSearch");
-  const list = document.getElementById("defaultCollegeOptions");
-  const cols = window.IPSGM_CATALOG?.colleges || [];
-
-  const picker = window.IPSGM_SEARCH_SELECT({
-    input,
-    list,
-    options: cols,
-    appendOther: true,
-    otherPlaceholder: "Enter college / institution name...",
-    onChoose: (college) => {
-      input.setCustomValidity("");
-      const value = college.isOther
-        ? { name: college.name, code: "OTHER", district: "", isOther: true }
-        : { name: college.name, code: college.code, district: college.district || "" };
-      sessionStorage.setItem(KEY, JSON.stringify(value));
-    },
-    onManualInput: (value) => {
-      input.setCustomValidity("");
-      const name = value.trim();
-      if (name) sessionStorage.setItem(KEY, JSON.stringify({
-        name, code: "OTHER", district: "", isOther: true
-      }));
-      else sessionStorage.removeItem(KEY);
-    },
-    onClear: () => {
-      input.setCustomValidity("");
-      sessionStorage.removeItem(KEY);
-    }
-  });
-
-  document.querySelectorAll("[data-route]").forEach((card) => {
-    card.addEventListener("click", () => {
-      picker.commitIfTyped();
-      let college = null;
-      try { college = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch {}
-      if (!college?.name?.trim()) {
-        input.setCustomValidity("Please select or enter your college/institution.");
-        input.reportValidity();
-        input.focus();
-        return;
-      }
-      location.href = card.dataset.route;
-    });
-  });
+ let participation="",category="";
+ const categoryStep=document.getElementById("categoryStep"),hint=document.getElementById("selectionHint"),proceed=document.getElementById("continueRegistration");
+ function syncCards(attr,activeBtn){document.querySelectorAll("["+attr+"]").forEach(btn=>{const active=btn===activeBtn;btn.setAttribute("aria-pressed",String(active));btn.closest(".choice-card")?.classList.toggle("is-selected",active);});}
+ document.querySelectorAll("[data-participation]").forEach(button=>{const select=()=>{participation=button.dataset.participation;category="";syncCards("data-participation",button);syncCards("data-category",null);categoryStep.hidden=false;hint.textContent="Now select Student or Staff.";proceed.disabled=true;};button.closest(".choice-card")?.addEventListener("click",e=>{if(e.target!==button)select();});button.addEventListener("click",select);});
+ document.querySelectorAll("[data-category]").forEach(button=>{const select=()=>{category=button.dataset.category;syncCards("data-category",button);hint.textContent="Selected: "+(participation==="team"?"Team":"Individual")+" · "+(category==="staff"?"Staff":"Student")+".";
+ proceed.disabled=false;};button.closest(".choice-card")?.addEventListener("click",e=>{if(e.target!==button)select();});button.addEventListener("click",select);});
+ proceed.addEventListener("click",()=>{if(!participation||!category)return;if(participation==="individual"&&category==="student")location.href="/register";else if(participation==="individual"&&category==="staff")location.href="/staff-register";else if(participation==="team")location.href="/team-register"+(category==="staff"?"?type=staff":"");});
 })();
 </script>
-
-<style>
-.registration-card{max-width:900px!important;margin:0 auto}
-.registration-card>.hint{color:var(--muted);margin:8px 0 24px}
-.registration-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0 28px}
-.direct-choice{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;padding:24px;border-radius:16px;transition:transform .15s,border-color .15s,box-shadow .15s}
-.direct-choice:hover,.direct-choice:focus-visible{transform:translateY(-2px);border-color:#2563eb;box-shadow:0 10px 28px rgba(37,99,235,.12);outline:none}
-.direct-choice h3{margin:12px 0 6px}
-.direct-choice p{color:#475569;font-size:13px;min-height:38px}
-.choice-action{display:block;color:#1d4ed8;font-weight:800;margin-top:16px}
-.student-choice{background:#dbeafe;border:1px solid #93c5fd}
-.staff-choice{background:#fef3c7;border:1px solid #fcd34d}
-@media(max-width:560px){.registration-choice-grid{grid-template-columns:1fr}.direct-choice{padding:20px}}
-</style>
 <%- include("partials/foot") %>

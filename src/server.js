@@ -55,7 +55,9 @@ function requireSameOrigin(req, res, next) {
   const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
 
   try {
-    if (origin) {
+    // The literal "null" is an opaque origin, not a parseable site origin.
+    // Treat it as absent and validate with Referer / Fetch Metadata instead.
+    if (origin && origin.toLowerCase() !== "null") {
       const parsed = new URL(origin);
       if (parsed.host !== host || !["http:", "https:"].includes(parsed.protocol)) {
         return res.status(403).send("Cross-origin request blocked.");

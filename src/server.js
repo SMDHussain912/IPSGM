@@ -111,7 +111,7 @@ app.post("/staff-register",async(req,res,next)=>{try{
  const {error:insertError}=editRef
   ?await supabase.from("staff_registrations").update(payload).eq("reference",editRef)
   :await supabase.from("staff_registrations").insert({reference,...payload});
- if(insertError){if(insertError.code==="23505")return reject("This CFMS ID has already been registered.");throw insertError;}
+ if(insertError){if(insertError.code==="23505"&&insertError.message?.includes("staff_registrations_cfms_id"))return reject("This CFMS ID has already been registered.");throw insertError;}
  res.render("success",{registration:{reference,stage:"STAFF",feeAmountPaise:fee,status:editRef?"Updated & Submitted":"Eligible & Submitted",details:[["CFMS ID",b.cfmsId],["Full Name",b.fullName.trim()],["Gender",gender],["Designation",b.designation.trim()],["Mobile",b.mobile],["College / Institution",b.institutionName.trim()],["District",b.district.trim()],["Selected Events",events]]}});
  }catch(err){next(err)}
 });
@@ -149,7 +149,7 @@ app.post("/register",async(req,res,next)=>{try{
  const {error:insertError}=editRef
   ?await supabase.from("registrations").update(payload).eq("reference",editRef)
   :await supabase.from("registrations").insert({reference,...payload});
- if(insertError){if(insertError.code==="23505")return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
+ if(insertError){if(insertError.code==="23505"&&insertError.message?.includes("registrations_pin_stage_unique"))return reject("This PIN number is already registered for the Regional meet.");throw insertError;}
  const dob=new Date(b.dateOfBirth+"T00:00:00Z"),refDate=new Date("2026-06-01T00:00:00Z");
  let age=refDate.getUTCFullYear()-dob.getUTCFullYear();
  if(refDate.getUTCMonth()<dob.getUTCMonth()||(refDate.getUTCMonth()===dob.getUTCMonth()&&refDate.getUTCDate()<dob.getUTCDate()))age--;

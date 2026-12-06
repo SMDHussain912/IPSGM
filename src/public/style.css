@@ -906,3 +906,12 @@ main:has(.participants-card){max-width:1360px}
 @media(max-width:720px){.college-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.college-dashboard-heading{align-items:flex-start}.college-dashboard-actions{width:100%}}
 @media(max-width:420px){.college-summary-grid{gap:8px}.college-summary-grid article{padding:13px}.college-summary-grid article strong{font-size:24px}}
 
+
+/* Dashboard actions use the same selected-card treatment as registration choices */
+#collegeActionGrid .choice-card:has(a:hover),
+#collegeActionGrid .choice-card:has(a:focus-visible),
+#collegeActionGrid .choice-card:has(a:active){
+  border:2px solid #1d4ed8!important;
+  box-shadow:0 0 0 4px #2563eb2e,0 12px 26px #1d4ed826!important;
+  transform:translateY(-2px);
+}

@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,11 +64,19 @@ class StudentServiceTests(unittest.TestCase):
         student_id = self.create_student()
         result = self.service.evaluate_eligibility(student_id, "Regional")
         self.assertIn(result["status"], {"ELIGIBLE", "NEEDS_REVIEW"})
+        self.assertTrue(any("Student status confirmed" in item for item in result["passed"]))
         saved = self.connection.execute(
             "SELECT status, rule_version, details_json FROM eligibility_checks"
         ).fetchone()
         self.assertEqual(saved["status"], result["status"])
         self.assertIn(result["rule_version"], saved["details_json"])
+
+    def test_gender_alias_is_normalized(self):
+        student_id = self.create_student(gender="m")
+        row = self.connection.execute(
+            "SELECT gender FROM students WHERE id=?", (student_id,)
+        ).fetchone()
+        self.assertEqual(row["gender"], "Male")
 
     def test_registration_rejects_gender_mismatch(self):
         student_id = self.create_student()
@@ -88,7 +97,7 @@ class StudentServiceTests(unittest.TestCase):
         student_id = self.create_student()
         event_id = self.create_event("T1", "Track 1", "track")
         self.service.register_for_event(student_id, event_id, "Regional")
-        with self.assertRaises(Exception):
+        with self.assertRaises(sqlite3.IntegrityError):
             self.service.register_for_event(student_id, event_id, "Regional")
 
 

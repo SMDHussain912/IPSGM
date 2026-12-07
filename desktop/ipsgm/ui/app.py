@@ -99,9 +99,6 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkButton(toolbar2, text="Fees", command=self.open_fee_summary, width=90).pack(side="left", padx=4)
         ctk.CTkButton(toolbar2, text="Rooms", command=self.open_room_management, width=100).pack(side="left", padx=4)
         ctk.CTkButton(toolbar2, text="Results & Points", command=self.open_event_results, width=150).pack(side="left", padx=4)
-        self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
-        self.count_label.pack(side="right")
-
         table_frame = ctk.CTkFrame(main)
         table_frame.pack(fill="both", expand=True)
         columns = ("code", "name", "district", "strength", "contact", "phone", "email")

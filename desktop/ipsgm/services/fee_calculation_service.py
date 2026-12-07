@@ -9,7 +9,6 @@ class FeeCalculationService:
 
     LEVEL_FEES_PAISE = {"REGIONAL": 40000, "STATE": 60000}
     FACULTY_EVENT_FEE_PAISE = 50000
-    PARTICIPANT_ACCOMMODATION_PAISE = 40000
     OFFICIATING_HONORARIUM_PAISE = 50000
     INSTITUTION_PER_STUDENT_PAISE = 5000
     INSTITUTION_MINIMUM_PAISE = 75000
@@ -66,18 +65,12 @@ class FeeCalculationService:
             "Charged for each participating faculty event at this competition level.",
         ))
 
-        accommodation_days = int(self.connection.execute(
+        room_bed_days = int(self.connection.execute(
             """SELECT COALESCE(SUM(a.occupied_beds * a.stay_days),0)
                FROM room_allocations a
                WHERE a.participant_college_id=? AND a.competition_level_id=?""",
             (college_id, level_id),
         ).fetchone()[0])
-        accommodation_total = accommodation_days * self.PARTICIPANT_ACCOMMODATION_PAISE
-        lines.append(self._line(
-            "Participant/team-member accommodation", accommodation_days,
-            self.PARTICIPANT_ACCOMMODATION_PAISE, accommodation_total,
-            "Calculated from occupied beds × stay days in the college-level room allocations.",
-        ))
 
         if college["student_strength"] is None:
             institution_amount = None
@@ -101,7 +94,7 @@ class FeeCalculationService:
             institution_line["level_independent"] = True
         lines.append(institution_line)
 
-        level_total = student_fee + faculty_fee + accommodation_total
+        level_total = student_fee + faculty_fee
         college_total = None if institution_amount is None else level_total + institution_amount
 
         officiating_days = self._validated_days(officiating_faculty_days or {})
@@ -118,6 +111,8 @@ class FeeCalculationService:
             "competition_level": level.title(),
             "participant_count": len(participant_ids),
             "faculty_event_count": staff_event_count,
+            "accommodation_bed_days": room_bed_days,
+            "accommodation_charge": 0,
             "level_dues": self._rupees(level_total),
             "institution_contribution": self._rupees(institution_amount) if institution_amount is not None else None,
             "total_college_dues": self._rupees(college_total) if college_total is not None else None,

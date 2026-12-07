@@ -40,7 +40,7 @@ class ParticipantImportService:
         if isinstance(value, (list, tuple, set)):
             raw = [str(item).strip() for item in value]
         else:
-            raw = re.split(r"[;|\n]+", str(value))
+            raw = re.split(r"[,;|\\n]+", str(value))
         result = []
         seen = set()
         for item in raw:

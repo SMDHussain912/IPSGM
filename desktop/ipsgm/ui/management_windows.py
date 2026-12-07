@@ -685,7 +685,7 @@ class FeeSummaryWindow(ctk.CTkToplevel):
         self.output.pack(fill="both", expand=True, padx=20, pady=(0, 12))
         ctk.CTkLabel(
             self,
-            text="Accommodation is not included in this estimate until room/stay-day allocation is implemented. Officiating honorarium is a host expense, not a college fee.",
+            text="Accommodation is calculated from occupied beds × stay days. Officiating honorarium is a host expense, not a college fee.",
             wraplength=840, text_color=("gray40", "gray70"),
         ).pack(anchor="w", padx=20, pady=(0, 16))
 
@@ -709,9 +709,9 @@ class FeeSummaryWindow(ctk.CTkToplevel):
                 self.output.insert("end", f'{line["description"]}: {amount}\n  {line["note"]}\n\n')
             self.output.insert("end", f'LEVEL DUES (excluding institution contribution): ₹{result["level_dues"]:,.2f}\n')
             if result["complete"]:
-                self.output.insert("end", f'TOTAL COLLEGE DUES: ₹{result["total_college_dues"]:,.2f}\n')
+                self.output.insert("end", f'TOTAL IF THE ONE-TIME INSTITUTION CONTRIBUTION IS STILL UNPAID: ₹{result["total_college_dues"]:,.2f}\n')
             else:
-                self.output.insert("end", "TOTAL COLLEGE DUES: Incomplete — enter total student strength in college details.\n")
+                self.output.insert("end", "TOTAL ESTIMATE: Incomplete — enter total student strength in college details.\n")
             self.output.insert("end", f'\nHOST-PAID OFFICIATING HONORARIUM (separate): ₹{result["host_expense_total"]:,.2f}\n')
         except Exception as exc:
             messagebox.showerror("Fee calculation failed", str(exc), parent=self)

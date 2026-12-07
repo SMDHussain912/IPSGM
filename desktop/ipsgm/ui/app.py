@@ -229,9 +229,11 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     suggestions = LocalMappingAssistant().suggest(columns, rows, model_id)
                     dialog.after(0, lambda: apply_ai_suggestions(suggestions))
                 except LocalModelError as exc:
-                    dialog.after(0, lambda: ai_failed(str(exc)))
+                    error_message = str(exc)
+                    dialog.after(0, lambda message=error_message: ai_failed(message))
                 except Exception as exc:
-                    dialog.after(0, lambda: ai_failed(f"Unexpected AI error: {exc}"))
+                    error_message = f"Unexpected AI error: {exc}"
+                    dialog.after(0, lambda message=error_message: ai_failed(message))
 
             def apply_ai_suggestions(suggestions):
                 used_fields = set()

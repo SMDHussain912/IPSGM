@@ -147,6 +147,12 @@ class ParticipantAssignmentService:
             if "uq_active_participant_event_level" in str(exc) or "UNIQUE constraint failed: event_assignments.student_id" in str(exc):
                 raise ValueError("This participant is already assigned to that event at this competition level.") from exc
             raise
+        self.connection.execute(
+            """UPDATE participant_event_preferences
+               SET match_status='ASSIGNED'
+               WHERE student_id=? AND event_id=? AND match_status='MATCHED'""",
+            (student_id, event_id),
+        )
         return {
             "assignment_id": assignment_id,
             "chest_number": chest_number,

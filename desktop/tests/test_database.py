@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -29,6 +30,54 @@ class DatabaseFoundationTests(unittest.TestCase):
         with get_connection(self.database_path) as connection:
             self.assertEqual(len(run_migrations(connection, self.migrations_dir)), 4)
             self.assertEqual(run_migrations(connection, self.migrations_dir), [])
+
+
+    def test_assignment_migration_preserves_legacy_rows_and_copies_only_approved(self):
+        partial_dir = Path(self.temp_dir.name) / "first_three_migrations"
+        partial_dir.mkdir()
+        for migration in sorted(self.migrations_dir.glob("000[1-3]_*.sql")):
+            shutil.copy2(migration, partial_dir / migration.name)
+
+        with get_connection(self.database_path) as connection:
+            run_migrations(connection, partial_dir)
+            college_id = connection.execute(
+                "INSERT INTO colleges (college_code, name) VALUES ('010', 'Test College')"
+            ).lastrowid
+            student_id = connection.execute(
+                """INSERT INTO students (college_id, pin_number, participant_name)
+                   VALUES (?, 'PIN-001', 'Student One')""",
+                (college_id,),
+            ).lastrowid
+            level_id = connection.execute(
+                "SELECT id FROM competition_levels WHERE code='REGIONAL'"
+            ).fetchone()["id"]
+            approved_event = connection.execute(
+                """INSERT INTO events (event_code, event_name, sport_type, event_type)
+                   VALUES ('100M', '100 Metres', 'athletics', 'track')"""
+            ).lastrowid
+            pending_event = connection.execute(
+                """INSERT INTO events (event_code, event_name, sport_type, event_type)
+                   VALUES ('200M', '200 Metres', 'athletics', 'track')"""
+            ).lastrowid
+            connection.execute(
+                """INSERT INTO event_registrations
+                   (student_id, event_id, competition_level_id, registration_status)
+                   VALUES (?, ?, ?, 'APPROVED')""",
+                (student_id, approved_event, level_id),
+            )
+            connection.execute(
+                """INSERT INTO event_registrations
+                   (student_id, event_id, competition_level_id, registration_status)
+                   VALUES (?, ?, ?, 'PENDING')""",
+                (student_id, pending_event, level_id),
+            )
+            run_migrations(connection, self.migrations_dir)
+            assigned = connection.execute("SELECT event_id FROM event_assignments").fetchall()
+            legacy_count = connection.execute(
+                "SELECT COUNT(*) FROM legacy_event_registrations"
+            ).fetchone()[0]
+            self.assertEqual([row["event_id"] for row in assigned], [approved_event])
+            self.assertEqual(legacy_count, 2)
 
     def test_foreign_keys_enabled(self):
         with get_connection(self.database_path) as connection:

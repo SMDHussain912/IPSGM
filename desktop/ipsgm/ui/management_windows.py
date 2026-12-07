@@ -261,7 +261,7 @@ class EventManagementWindow(ctk.CTkToplevel):
 
     def _build(self):
         ctk.CTkLabel(self, text="Event Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
-        ctk.CTkLabel(self, text="Maintain the athletics and games event catalogue.").pack(anchor="w", padx=20, pady=(0, 12))
+        ctk.CTkLabel(self, text="The official 2026–27 boys, girls and games catalogue is preloaded from the IPSGM guidelines. Add custom events only when officially instructed.").pack(anchor="w", padx=20, pady=(0, 12))
         form = ctk.CTkFrame(self)
         form.pack(fill="x", padx=20, pady=(0, 12))
         self.code_entry = ctk.CTkEntry(form, placeholder_text="Event code (e.g. 100m-m)")

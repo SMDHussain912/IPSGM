@@ -208,7 +208,6 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         dialog.protocol("WM_DELETE_WINDOW", lambda: (dialog.destroy(), self.deiconify(), self.lift()))
         dialog.title(f"Map Participant Columns - {result['file_name']}")
         dialog.geometry("1100x780")
-        dialog.transient(self)
         dialog.grab_set()
 
         ctk.CTkLabel(dialog, text="Participant Import Mapping", font=ctk.CTkFont(size=21, weight="bold")).pack(anchor="w", padx=18, pady=(16, 4))

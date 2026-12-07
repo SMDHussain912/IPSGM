@@ -1,3 +1,37 @@
 <%- include("partials/head",{title:"Secure College Account | IPSGM 2026–27",hideParticipants:true}) %>
-<section class="card" style="max-width:520px;margin:40px auto;padding:32px"><p class="tag">FIRST LOGIN · ACTION REQUIRED</p><h1>Secure your college account</h1><p>You must replace the temporary username and password before accessing college records.</p><p class="hint">Issued username: <strong><%= currentUsername %></strong></p><% if (error) { %><p role="alert" style="color:#b91c1c"><%= error %></p><% } %><form method="post" action="/college/setup" autocomplete="off"><label for="username">New username</label><input id="username" name="username" minlength="5" maxlength="40" pattern="[A-Za-z0-9._-]{5,40}" required><label for="password">New password</label><input id="password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" name="confirmPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" required><p class="hint">At least 12 characters with uppercase, lowercase, a number and a symbol.</p><button class="btn" type="submit">Save credentials and continue</button></form><p class="hint">Password recovery is handled only by IPSGM organisers.</p></section>
+<style>
+  .college-setup-page{width:min(100% - 32px,620px);margin:clamp(24px,6vh,64px) auto;padding:clamp(22px,5vw,40px);border:1px solid #dbe5f2;border-radius:24px;background:rgba(255,255,255,.94);box-shadow:0 18px 50px rgba(15,35,75,.10)}
+  .college-setup-page .setup-eyebrow{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:8px 12px;border-radius:999px;background:#eaf2ff;color:#2454a6;font-size:.76rem;font-weight:800;letter-spacing:.08em}
+  .college-setup-page h1{margin:0 0 12px;color:#101b33;font-size:clamp(1.8rem,5vw,2.45rem);line-height:1.12;letter-spacing:-.04em}
+  .college-setup-page .setup-intro{margin:0 0 22px;color:#526078;line-height:1.6}
+  .college-setup-page .issued-user{margin:0 0 24px;padding:13px 15px;border:1px solid #e1e9f4;border-radius:12px;background:#f7faff;color:#526078;font-size:.92rem;overflow-wrap:anywhere}
+  .college-setup-page .issued-user strong{color:#172b50}
+  .college-setup-page .setup-form{display:grid;gap:10px}
+  .college-setup-page .setup-form label{margin-top:7px;color:#24334d;font-size:.92rem;font-weight:700}
+  .college-setup-page .setup-form input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:50px;margin:0;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#172033;font:inherit;font-size:1rem;outline:none}
+  .college-setup-page .setup-form input:focus{border-color:#3478e5;box-shadow:0 0 0 3px rgba(52,120,229,.15)}
+  .college-setup-page .password-guidance{margin:8px 0 10px;color:#64748b;font-size:.85rem;line-height:1.5}
+  .college-setup-page .setup-submit{width:100%;min-height:54px;margin-top:8px;border:0;border-radius:13px;font-size:1rem;font-weight:800}
+  .college-setup-page .setup-error{padding:12px 14px;border:1px solid #fecaca;border-radius:12px;background:#fff1f2;color:#b91c1c}
+  .college-setup-page .setup-footer{margin:18px 0 0;color:#64748b;font-size:.84rem;line-height:1.5}
+  @media(max-width:480px){.college-setup-page{width:calc(100% - 24px);margin:18px auto;padding:22px 18px;border-radius:18px}.college-setup-page h1{font-size:1.8rem}}
+</style>
+<section class="college-setup-page">
+  <p class="setup-eyebrow">FIRST LOGIN <span aria-hidden="true">•</span> ACTION REQUIRED</p>
+  <h1>Secure your college account</h1>
+  <p class="setup-intro">Create your own login credentials before accessing college records. Keep them private and use a password you have not used elsewhere.</p>
+  <p class="issued-user">Issued username: <strong><%= currentUsername %></strong></p>
+  <% if (error) { %><p class="setup-error" role="alert"><%= error %></p><% } %>
+  <form class="setup-form" method="post" action="/college/setup" autocomplete="off">
+    <label for="username">New username</label>
+    <input id="username" name="username" minlength="5" maxlength="40" pattern="[A-Za-z0-9._-]{5,40}" autocapitalize="none" spellcheck="false" placeholder="Choose a username" required>
+    <label for="password">New password</label>
+    <input id="password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Create a strong password" required>
+    <label for="confirmPassword">Confirm new password</label>
+    <input id="confirmPassword" name="confirmPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Enter the password again" required>
+    <p class="password-guidance">Use at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
+    <button class="btn setup-submit" type="submit">Save credentials and continue</button>
+  </form>
+  <p class="setup-footer">Password recovery is handled by the IPSGM organising committee.</p>
+</section>
 <%- include("partials/foot") %>

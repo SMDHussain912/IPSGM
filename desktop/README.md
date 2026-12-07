@@ -47,7 +47,7 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 ## Current development status
 Participant workbook imports are now connected to SQLite. The operator selects the owning college and worksheet, reviews mappings and validation, then explicitly confirms importing valid rows. Existing PINs for that college are skipped; invalid rows are excluded; warnings remain visible for operator review. Each import records a batch ID, source file/sheet, inserted/duplicate/invalid counts and timestamp. Accepted rows and the batch audit record are committed together; a database error rolls the transaction back.
 
-The college screen is connected to SQLite. Separate Student Management, Event Management and Participant Assignment windows are connected to the local services. The operator manages the participant records imported from college workbooks, inspects eligibility, maintains the event catalogue, and assigns selected participants to events at Regional or State level. There is no student self-registration, application, approval or rejection workflow.
+The college screen is connected to SQLite. Separate Participant Management, Event Management and Participant Assignment windows are connected to the local services. The operator manages the participant records imported from college workbooks, inspects eligibility, maintains the event catalogue, and assigns selected participants to events at Regional or State level. There is no student self-registration, application, approval or rejection workflow.
 
 The import dialog currently imports one selected worksheet per batch. To process another worksheet in the same workbook, run the import again and select that worksheet. A dedicated import-history screen lists batches by college, source file, worksheet, status and aggregate inserted/duplicate/invalid counts. Student records can be selected, edited without changing their college/PIN identity, or soft-deactivated while retaining their history. The audit schema stores aggregate row outcomes only; it does not retain a per-source-row error/duplicate detail ledger. Operator-managed event assignments now have college/event/level filters, soft unassignment, eligibility-limit checks and automatic chest-number generation in the `college_code-event_short_name-sequence` format. The old registration table is retained as `legacy_event_registrations` for data preservation; it is no longer used by the application.
 
@@ -85,7 +85,7 @@ The service returns `ELIGIBLE`, `INELIGIBLE`, or `NEEDS_REVIEW`, with passed che
 
 **Intentionally not auto-decided:** previous participation-history limits (the academic-year interpretation is unresolved), Regional-to-State qualification, event-specific limits not yet fully transcribed, and unclassified athletics events. Missing DOB or unconfirmed student status produces review rather than a guessed decision. Verify the original official guidelines and confirm interpretations before production use.
 
-Eligibility checks are available from the Student Management window and are persisted with their rule version and decision details. The unresolved official rules remain review-only.
+Eligibility checks are available from the Participant Management window and are persisted with their rule version and decision details. The unresolved official rules remain review-only.
 
 ## Student and event database foundation
 
@@ -96,6 +96,6 @@ Migration `0002_students_events_eligibility.sql` adds:
 - The original migration created a legacy student event-registration table. Migration 0004 preserves it as `legacy_event_registrations` and creates operator-managed `event_assignments` with chest-number storage.
 - Append-only eligibility check history with rule version, reference date and JSON decision details.
 
-`StudentService` creates and maintains imported participant records and persists eligibility decisions. `ParticipantAssignmentService` checks event category compatibility, evaluates event limits using existing plus proposed assignments, blocks assignments that are definitely ineligible, and generates chest numbers. Outcomes marked `NEEDS_REVIEW` remain visible for operator review rather than being silently treated as ineligible.
+`StudentService` maintains imported participant records and persists eligibility decisions. `ParticipantAssignmentService` checks event category compatibility, evaluates event limits using existing plus proposed assignments, blocks assignments that are definitely ineligible, and generates chest numbers. Outcomes marked `NEEDS_REVIEW` remain visible for operator review rather than being silently treated as ineligible.
 
 Student and event management windows are now connected to these services. Student editing/deactivation and the import-history overview are implemented. Participant-to-event assignment management and chest-number generation are implemented. Fees, accommodation, room allocation, points, reporting and remaining operational modules are still pending.

@@ -355,6 +355,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     f"Inserted: {outcome['inserted']}\\n"
                     f"Existing PINs skipped: {len(outcome['duplicates'])}\\n"
                     f"Invalid rows skipped: {outcome['invalid']}\\n"
+                    f"Event choices matched: {outcome['event_preferences']['matched']}\\n"
+                    f"Event choices need review: {outcome['event_preferences']['unmatched']}\\n"
                     f"Batch ID: {outcome['batch_id']}",
                     parent=dialog,
                 )

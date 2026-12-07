@@ -66,3 +66,18 @@ llama-server -hf ggml-org/Qwen3.5-0.8B-GGUF -c 4096 --host 127.0.0.1 --port 9931
 For the balanced model, use its Q4 GGUF file with `-m /path/to/model.gguf` instead. Keep the server bound to `127.0.0.1`; the assistant does not need a network service or cloud API.
 
 Model download is a one-time setup per computer/model. The first download needs internet; subsequent use can be offline. Actual speed depends on CPU, available RAM and storage. The 0.8B model is the default recommendation for lower-spec systems; the 3B option is not guaranteed to run smoothly on every 8 GB PC.
+
+## Participant eligibility rules
+
+The eligibility service currently evaluates the rules that can be represented without inventing missing official policy:
+
+- Under 21 on the supplied guideline reference date, **2026-06-01**.
+- Bona fide regular student status, or industrial training that is part of the academic schedule.
+- Athletics event limits: boys/Male: maximum 3 track and 2 field; girls/Female: maximum 2 track and 2 field.
+- Existing and proposed athletics entries are counted together for the selected competition level.
+
+The service returns `ELIGIBLE`, `INELIGIBLE`, or `NEEDS_REVIEW`, with passed checks, errors, unresolved checks, reference date and rule version.
+
+**Intentionally not auto-decided:** previous participation-history limits (the academic-year interpretation is unresolved), Regional-to-State qualification, event-specific limits not yet fully transcribed, and unclassified athletics events. Missing DOB or unconfirmed student status produces review rather than a guessed decision. Verify the original official guidelines and confirm interpretations before production use.
+
+The service is currently a domain module with unit tests; it is not yet connected to the workbook UI or persisted eligibility history.

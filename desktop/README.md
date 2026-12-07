@@ -49,7 +49,7 @@ Participant workbook imports are now connected to SQLite. The operator selects t
 
 The college screen is connected to SQLite. Separate Student Management and Event Management windows are now connected to the student/event services. Operators can create students, search the student list, inspect eligibility, create athletics/games events, and register a selected student for an event at Regional or State level. Event registration blocks definite eligibility failures and duplicate registrations; `NEEDS_REVIEW` outcomes remain visible through the eligibility check instead of being guessed.
 
-The import dialog currently imports one selected worksheet per batch. To process another worksheet in the same workbook, run the import again and select that worksheet. A dedicated import-history screen, editable student records, registration approval/rejection, chest-number generation and the remaining operational modules are still pending.
+The import dialog currently imports one selected worksheet per batch. To process another worksheet in the same workbook, run the import again and select that worksheet. A dedicated import-history screen now lists batches by college, source file, worksheet, status and aggregate inserted/duplicate/invalid counts. Student records can be selected from the list, edited without changing their college/PIN identity, or soft-deactivated while retaining registrations and history. The current audit schema stores aggregate row outcomes only; it does not retain a per-source-row error/duplicate detail ledger. Registration approval/rejection, chest-number generation and the remaining operational modules are still pending.
 
 ## Optional local AI mapping assistant
 
@@ -98,4 +98,4 @@ Migration `0002_students_events_eligibility.sql` adds:
 
 `StudentService` creates student records, checks event category compatibility, evaluates event limits using existing plus proposed registrations, blocks registrations that are definitely ineligible, and persists eligibility decisions. Outcomes marked `NEEDS_REVIEW` are not silently treated as ineligible; the operator workflow still needs to resolve them.
 
-Student and event management windows are now connected to these services. Student editing/deactivation, registration approval/rejection controls, chest-number generation, import history UI and the remaining operational modules are still pending.
+Student and event management windows are now connected to these services. Student editing/deactivation and the import-history overview are implemented. Registration approval/rejection controls, chest-number generation and the remaining operational modules are still pending.

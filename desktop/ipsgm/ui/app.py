@@ -14,6 +14,8 @@ from ipsgm.ui.management_windows import EventManagementWindow, StudentManagement
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
 from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
+from ipsgm.services.participant_import_service import ParticipantImportService
+from ipsgm.database.connection import get_connection
 from ipsgm.services.local_mapping_assistant import LocalMappingAssistant, LocalModelError
 
 FORM_FIELDS = [
@@ -152,6 +154,22 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         sheet_picker = ctk.CTkOptionMenu(sheet_bar, values=sheet_names, variable=selected_sheet, width=260)
         sheet_picker.pack(side="left")
 
+        college_bar = ctk.CTkFrame(dialog, fg_color="transparent")
+        college_bar.pack(fill="x", padx=18, pady=(0, 8))
+        ctk.CTkLabel(college_bar, text="Import under college").pack(side="left", padx=(0, 10))
+        college_rows = self.colleges.list_colleges()
+        college_options = {
+            f"{row['college_code']} · {row['name']}": row["id"] for row in college_rows
+        }
+        college_var = tk.StringVar(value=next(iter(college_options), "No active colleges"))
+        college_picker = ctk.CTkOptionMenu(
+            college_bar, values=list(college_options) or ["No active colleges"],
+            variable=college_var, width=360,
+            state="normal" if college_options else "disabled",
+        )
+        college_picker.pack(side="left")
+        latest_validation = {"data": None, "sheet": None}
+
         mapping_frame = ctk.CTkScrollableFrame(dialog, height=300)
         mapping_frame.pack(fill="x", padx=18, pady=6)
         preview_box = ctk.CTkTextbox(dialog, height=270)
@@ -202,6 +220,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                 messagebox.showerror("Mapping error", str(exc), parent=dialog)
                 return
             result_data = ParticipantDataValidator().validate(records)
+            latest_validation["data"] = result_data
+            latest_validation["sheet"] = sheet["sheet"]
             summary = result_data["summary"]
             preview_box.configure(state="normal")
             preview_box.delete("1.0", "end")
@@ -278,6 +298,63 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ai_button = ctk.CTkButton(model_bar, text="AI Suggest", command=request_ai_suggestions, width=110)
         ai_button.pack(side="left", padx=6)
         ctk.CTkButton(controls, text="Validate Preview", command=validate_preview, width=150).pack(side="left")
+
+        def import_valid_rows():
+            validation = latest_validation["data"]
+            college_id = college_options.get(college_var.get())
+            if validation is None or latest_validation["sheet"] != selected_data()["sheet"]:
+                messagebox.showwarning("Validate first", "Validate this worksheet before importing.", parent=dialog)
+                return
+            if college_id is None:
+                messagebox.showwarning("Select college", "Register and select an active college first.", parent=dialog)
+                return
+            valid_records = [
+                item["record"] for item in validation["records"] if not item["errors"]
+            ]
+            invalid_count = validation["summary"]["invalid"]
+            if not valid_records:
+                messagebox.showwarning("Nothing to import", "This worksheet has no valid participant rows.", parent=dialog)
+                return
+            warnings = validation["summary"]["warnings"]
+            confirmed = messagebox.askyesno(
+                "Confirm participant import",
+                f"College: {college_var.get()}\\nWorksheet: {selected_data()['sheet']}\\n"
+                f"Valid rows: {len(valid_records)}\\nInvalid rows skipped: {invalid_count}\\n"
+                f"Rows with warnings: {warnings}\\n\\n"
+                "Existing PINs will be skipped. Import the valid rows?",
+                parent=dialog,
+            )
+            if not confirmed:
+                return
+            try:
+                with get_connection() as connection:
+                    outcome = ParticipantImportService(connection).import_records(
+                        college_id=college_id,
+                        source_file=result["file_name"],
+                        source_sheet=selected_data()["sheet"],
+                        records=valid_records,
+                        invalid_count=invalid_count,
+                    )
+                messagebox.showinfo(
+                    "Import completed",
+                    f"Inserted: {outcome['inserted']}\\n"
+                    f"Existing PINs skipped: {len(outcome['duplicates'])}\\n"
+                    f"Invalid rows skipped: {outcome['invalid']}\\n"
+                    f"Batch ID: {outcome['batch_id']}",
+                    parent=dialog,
+                )
+                preview_box.configure(state="normal")
+                preview_box.insert("end", f"\\nIMPORT COMPLETE · {outcome['inserted']} inserted · "
+                    f"{len(outcome['duplicates'])} duplicates skipped · {outcome['invalid']} invalid skipped\\n")
+                preview_box.configure(state="disabled")
+            except Exception as exc:
+                messagebox.showerror(
+                    "Import failed",
+                    f"No partial import was retained. Details: {exc}",
+                    parent=dialog,
+                )
+
+        ctk.CTkButton(controls, text="Import Valid Rows", command=import_valid_rows, width=160).pack(side="left", padx=8)
         ctk.CTkButton(controls, text="Close", command=dialog.destroy, width=100, fg_color="gray").pack(side="right")
         sheet_picker.configure(command=lambda _value: (build_mapping_rows(), validate_preview()))
         build_mapping_rows()

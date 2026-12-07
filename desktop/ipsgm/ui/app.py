@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+import threading
 from tkinter import filedialog, messagebox, ttk
 
 try:
@@ -12,6 +13,7 @@ from ipsgm.services.college_service import CollegeService
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
 from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
+from ipsgm.services.local_mapping_assistant import LocalMappingAssistant, LocalModelError
 
 FORM_FIELDS = [
     ("college_code", "College Code"),
@@ -202,6 +204,62 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             preview_box.insert("end", "\nNo data has been saved. Import confirmation and SQLite persistence are a later step.\n")
             preview_box.configure(state="disabled")
 
+        model_bar = ctk.CTkFrame(dialog, fg_color="transparent")
+        model_bar.pack(fill="x", padx=18, pady=(0, 8))
+        ctk.CTkLabel(model_bar, text="Local AI model").pack(side="left", padx=(0, 8))
+        model_options = {
+            "Light · Qwen3.5 0.8B": "ggml-org/Qwen3.5-0.8B-GGUF",
+            "Balanced · Qwen2.5 3B": "Qwen2.5-3B-Instruct",
+        }
+        selected_model = tk.StringVar(value="Light · Qwen3.5 0.8B")
+        ctk.CTkOptionMenu(model_bar, values=list(model_options), variable=selected_model, width=230).pack(side="left")
+        ai_status = ctk.CTkLabel(model_bar, text="Optional · local server only")
+        ai_status.pack(side="left", padx=10)
+
+        def request_ai_suggestions():
+            sheet = selected_data()
+            columns = sheet["source_columns"]
+            rows = sheet["source_rows"][:5]
+            model_id = model_options[selected_model.get()]
+            ai_status.configure(text="Asking local model…")
+            ai_button.configure(state="disabled")
+
+            def worker():
+                try:
+                    suggestions = LocalMappingAssistant().suggest(columns, rows, model_id)
+                    dialog.after(0, lambda: apply_ai_suggestions(suggestions))
+                except LocalModelError as exc:
+                    dialog.after(0, lambda: ai_failed(str(exc)))
+                except Exception as exc:
+                    dialog.after(0, lambda: ai_failed(f"Unexpected AI error: {exc}"))
+
+            def apply_ai_suggestions(suggestions):
+                used_fields = set()
+                applied = 0
+                reverse = {field: label for field, label in FIELD_LABELS.items()}
+                for item in suggestions:
+                    field = item["target_field"]
+                    if item["confidence"] < 0.72 or field in used_fields:
+                        continue
+                    variable = selectors.get(item["index"])
+                    if variable is None:
+                        continue
+                    variable.set(reverse[field])
+                    used_fields.add(field)
+                    applied += 1
+                ai_status.configure(text=f"AI suggested {applied} mappings · review them")
+                ai_button.configure(state="normal")
+                validate_preview()
+
+            def ai_failed(message):
+                ai_status.configure(text="AI unavailable · automation still works")
+                ai_button.configure(state="normal")
+                messagebox.showwarning("Local AI unavailable", message, parent=dialog)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        ai_button = ctk.CTkButton(model_bar, text="AI Suggest", command=request_ai_suggestions, width=110)
+        ai_button.pack(side="left", padx=6)
         ctk.CTkButton(controls, text="Validate Preview", command=validate_preview, width=150).pack(side="left")
         ctk.CTkButton(controls, text="Close", command=dialog.destroy, width=100, fg_color="gray").pack(side="right")
         sheet_picker.configure(command=lambda _value: (build_mapping_rows(), validate_preview()))

@@ -64,7 +64,7 @@ async function main() {
     throw new Error(`Could not read ${collegesFile}: ${error.message}`);
   }
   if (!Array.isArray(configuredColleges)) {
-    throw new Error("data/colleges.json must contain a JSON array of college-name strings.");
+    throw new Error("data/colleges.json must contain a JSON array of college objects with name and three-digit code fields.");
   }
   const collegesByKey = new Map();
   for (const entry of configuredColleges) {

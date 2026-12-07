@@ -10,6 +10,7 @@ except ImportError:
     ctk = None
 
 from ipsgm.services.college_service import CollegeService
+from ipsgm.ui.management_windows import EventManagementWindow, StudentManagementWindow
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
 from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
@@ -81,6 +82,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_colleges())
         ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_colleges, width=90).pack(side="left", padx=8)
         ctk.CTkButton(toolbar, text="Inspect Excel Workbook", command=self.inspect_excel_workbook, width=180).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Students", command=self.open_student_management, width=100).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
         self.count_label.pack(side="right")
 
@@ -106,6 +109,12 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         self.table.bind("<<TreeviewSelect>>", self.on_select)
 
         ctk.CTkLabel(main, text="Select a row to edit it. Deactivation is a soft delete; records remain in the database.", text_color=("gray40", "gray70")).pack(anchor="w", pady=(8, 0))
+
+    def open_student_management(self):
+        StudentManagementWindow(self)
+
+    def open_event_management(self):
+        EventManagementWindow(self)
 
     def inspect_excel_workbook(self):
         path = filedialog.askopenfilename(

@@ -10,6 +10,7 @@ from ipsgm.repositories.student_repository import StudentRepository
 from ipsgm.services.college_service import CollegeService
 from ipsgm.services.event_service import EventService
 from ipsgm.services.student_service import StudentService
+from ipsgm.services.participant_assignment_service import ParticipantAssignmentService
 
 
 class StudentManagementWindow(ctk.CTkToplevel):
@@ -39,9 +40,9 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.branch_entry = ctk.CTkEntry(form, placeholder_text="Year / Branch")
         self.mobile_entry = ctk.CTkEntry(form, placeholder_text="Mobile")
         self.gender_var = tk.StringVar(value="Male")
-        self.regular_var = tk.StringVar(value="Yes")
-        self.training_var = tk.StringVar(value="No")
-        self.training_schedule_var = tk.StringVar(value="No")
+        self.regular_var = tk.StringVar(value="Unknown")
+        self.training_var = tk.StringVar(value="Unknown")
+        self.training_schedule_var = tk.StringVar(value="Unknown")
 
         ctk.CTkLabel(form, text="College").grid(row=0, column=0, sticky="w", padx=8, pady=(10, 2))
         ctk.CTkOptionMenu(form, values=list(self.college_lookup) or ["No colleges registered"], variable=self.college_var, width=270).grid(row=1, column=0, padx=8, pady=(0, 8), sticky="ew")
@@ -50,9 +51,9 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.branch_entry.grid(row=1, column=4, padx=8, pady=(22, 8), sticky="ew")
         self.mobile_entry.grid(row=1, column=5, padx=8, pady=(22, 8), sticky="ew")
         ctk.CTkOptionMenu(form, values=["Male", "Female", "Other"], variable=self.gender_var, width=110).grid(row=2, column=1, padx=8, pady=8, sticky="w")
-        ctk.CTkOptionMenu(form, values=["Yes", "No"], variable=self.regular_var, width=100).grid(row=2, column=2, padx=8, pady=8, sticky="w")
-        ctk.CTkOptionMenu(form, values=["Yes", "No"], variable=self.training_var, width=100).grid(row=2, column=3, padx=8, pady=8, sticky="w")
-        ctk.CTkOptionMenu(form, values=["Yes", "No"], variable=self.training_schedule_var, width=100).grid(row=2, column=4, padx=8, pady=8, sticky="w")
+        ctk.CTkOptionMenu(form, values=["Yes", "No", "Unknown"], variable=self.regular_var, width=100).grid(row=2, column=2, padx=8, pady=8, sticky="w")
+        ctk.CTkOptionMenu(form, values=["Yes", "No", "Unknown"], variable=self.training_var, width=100).grid(row=2, column=3, padx=8, pady=8, sticky="w")
+        ctk.CTkOptionMenu(form, values=["Yes", "No", "Unknown"], variable=self.training_schedule_var, width=100).grid(row=2, column=4, padx=8, pady=8, sticky="w")
         for col, label in enumerate(("Gender", "Regular student?", "Industrial training?", "Training in academic schedule?"), start=1):
             ctk.CTkLabel(form, text=label).grid(row=3, column=col, sticky="w", padx=8, pady=(0, 8))
         for col in range(6):
@@ -76,7 +77,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.event_var = tk.StringVar(value="No events available")
         self.event_menu = ctk.CTkOptionMenu(toolbar, values=["No events available"], variable=self.event_var, width=230)
         self.event_menu.pack(side="left", padx=6)
-        ctk.CTkButton(toolbar, text="Register Selected", command=self.register_selected_student, width=145).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Assign Selected Participant", command=self.assign_selected_participant, width=190).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 students")
         self.count_label.pack(side="right")
 
@@ -95,7 +96,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.table.bind("<<TreeviewSelect>>", self.on_student_selected)
 
     def _bool_value(self, value):
-        return value == "Yes"
+        return True if value == "Yes" else False if value == "No" else None
 
     def save_student(self):
         if not self.college_lookup:
@@ -158,9 +159,9 @@ class StudentManagementWindow(ctk.CTkToplevel):
                 entry.delete(0, "end")
                 entry.insert(0, value or "")
             self.gender_var.set(row["gender"] or "Male")
-            self.regular_var.set("Yes" if row["regular_student"] else "No")
-            self.training_var.set("Yes" if row["industrial_training"] else "No")
-            self.training_schedule_var.set("Yes" if row["industrial_training_in_academic_schedule"] else "No")
+            self.regular_var.set("Unknown" if row["regular_student"] is None else "Yes" if row["regular_student"] else "No")
+            self.training_var.set("Unknown" if row["industrial_training"] is None else "Yes" if row["industrial_training"] else "No")
+            self.training_schedule_var.set("Unknown" if row["industrial_training_in_academic_schedule"] is None else "Yes" if row["industrial_training_in_academic_schedule"] else "No")
             self.save_button.configure(text="Update Student")
         except Exception as exc:
             messagebox.showerror("Student load failed", str(exc), parent=self)
@@ -214,25 +215,30 @@ class StudentManagementWindow(ctk.CTkToplevel):
         except Exception as exc:
             messagebox.showerror("Database error", str(exc), parent=self)
 
-    def register_selected_student(self):
+    def assign_selected_participant(self):
         selection = self.table.selection()
         if not selection:
-            messagebox.showwarning("Select a student", "Select a student row first.", parent=self)
+            messagebox.showwarning("Select a participant", "Select an imported participant first.", parent=self)
             return
         event_id = self.event_lookup.get(self.event_var.get())
         if event_id is None:
-            messagebox.showwarning("No events", "Create an event before registering participants.", parent=self)
+            messagebox.showwarning("No events", "Create an event before assigning participants.", parent=self)
             return
         try:
             with get_connection() as connection:
-                StudentService(connection).register_for_event(
-                    int(selection[0]), event_id, self.level_var.get()
+                outcome = ParticipantAssignmentService(connection).assign(
+                    student_id=int(selection[0]), event_id=event_id,
+                    competition_level=self.level_var.get(),
                 )
-            messagebox.showinfo("Registration saved", "Student registered for the selected event.", parent=self)
+            messagebox.showinfo(
+                "Participant assigned",
+                f"Participant assigned to the event.\\nChest number: {outcome['chest_number']}\\nEligibility: {outcome['eligibility']['status']}",
+                parent=self,
+            )
         except ValueError as exc:
-            messagebox.showerror("Registration blocked", str(exc), parent=self)
+            messagebox.showerror("Assignment blocked", str(exc), parent=self)
         except Exception as exc:
-            messagebox.showerror("Registration failed", str(exc), parent=self)
+            messagebox.showerror("Assignment failed", str(exc), parent=self)
 
     def check_eligibility(self):
         selection = self.table.selection()
@@ -412,3 +418,94 @@ class ImportHistoryWindow(ctk.CTkToplevel):
             self.count_label.configure(text=f"{shown} batches")
         except Exception as exc:
             messagebox.showerror("Import history failed", str(exc), parent=self)
+
+
+class ParticipantAssignmentWindow(ctk.CTkToplevel):
+    """Operator view of current participant-to-event assignments."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Participant Event Assignments")
+        self.geometry("1240x680")
+        self.minsize(980, 540)
+        self.colleges = CollegeService().list_colleges()
+        with get_connection() as connection:
+            self.events = EventService(connection).list_events()
+        self.college_options = {"All colleges": None}
+        self.college_options.update({f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges})
+        self.event_options = {"All events": None}
+        self.event_options.update({f'{row["event_code"]} · {row["event_name"]}': row["id"] for row in self.events})
+        self._build()
+        self.refresh_assignments()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="Participant Event Assignments", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="Assignments are created and maintained by the IPSGM operator from college-submitted participant data.").pack(anchor="w", padx=20, pady=(0, 12))
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 10))
+        self.college_var = tk.StringVar(value="All colleges")
+        self.event_var = tk.StringVar(value="All events")
+        self.level_var = tk.StringVar(value="All levels")
+        ctk.CTkOptionMenu(toolbar, values=list(self.college_options), variable=self.college_var, command=lambda _v: self.refresh_assignments(), width=245).pack(side="left", padx=(0, 6))
+        ctk.CTkOptionMenu(toolbar, values=list(self.event_options), variable=self.event_var, command=lambda _v: self.refresh_assignments(), width=225).pack(side="left", padx=6)
+        ctk.CTkOptionMenu(toolbar, values=["All levels", "Regional", "State"], variable=self.level_var, command=lambda _v: self.refresh_assignments(), width=125).pack(side="left", padx=6)
+        self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Search PIN, name or chest number", width=230)
+        self.search_entry.pack(side="left", padx=6)
+        self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_assignments())
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_assignments, width=85).pack(side="left", padx=6)
+        ctk.CTkButton(toolbar, text="Unassign Selected", command=self.unassign_selected, fg_color="#A33B3B", width=140).pack(side="left", padx=6)
+        self.count_label = ctk.CTkLabel(toolbar, text="0 assignments")
+        self.count_label.pack(side="right")
+
+        frame = ctk.CTkFrame(self)
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("chest", "pin", "participant", "college", "event", "level", "assigned")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings")
+        headings = {
+            "chest": ("Chest number", 145), "pin": ("PIN", 140),
+            "participant": ("Participant", 190), "college": ("College", 220),
+            "event": ("Event", 190), "level": ("Level", 90), "assigned": ("Assigned at", 145),
+        }
+        for key, (label, width) in headings.items():
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=70, anchor="w")
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+
+    def refresh_assignments(self):
+        college_id = self.college_options.get(self.college_var.get())
+        event_id = self.event_options.get(self.event_var.get())
+        level = None if self.level_var.get() == "All levels" else self.level_var.get()
+        try:
+            with get_connection() as connection:
+                rows = ParticipantAssignmentService(connection).list_assignments(
+                    college_id=college_id, event_id=event_id,
+                    competition_level=level, search=self.search_entry.get(),
+                )
+            self.table.delete(*self.table.get_children())
+            for row in rows:
+                self.table.insert("", "end", iid=str(row["id"]), values=(
+                    row["chest_number"] or "", row["pin_number"], row["participant_name"],
+                    f'{row["college_code"]} · {row["college_name"]}',
+                    f'{row["event_code"]} · {row["event_name"]}',
+                    row["competition_level"].title(), row["assigned_at"],
+                ))
+            self.count_label.configure(text=f"{len(rows)} assignments")
+        except Exception as exc:
+            messagebox.showerror("Assignment list failed", str(exc), parent=self)
+
+    def unassign_selected(self):
+        selection = self.table.selection()
+        if not selection:
+            messagebox.showwarning("Select an assignment", "Select an assignment row first.", parent=self)
+            return
+        if not messagebox.askyesno("Confirm unassignment", "Remove this participant from the event? Assignment history and chest number will be retained.", parent=self):
+            return
+        try:
+            with get_connection() as connection:
+                ParticipantAssignmentService(connection).unassign(int(selection[0]))
+            self.refresh_assignments()
+        except Exception as exc:
+            messagebox.showerror("Unassignment failed", str(exc), parent=self)

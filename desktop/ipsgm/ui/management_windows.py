@@ -911,10 +911,10 @@ class EventResultsWindow(WorkspaceWindow):
         filters = ctk.CTkFrame(self)
         filters.pack(fill="x", padx=20, pady=(0, 12))
         self.level_var = tk.StringVar(value="Regional")
-        self.college_var = tk.StringVar(value=next(iter(self.college_options), "No colleges"))
+        self.college_var = tk.StringVar(value="All colleges")
         self.event_var = tk.StringVar(value=next(iter(self.event_options), "No events"))
         ctk.CTkLabel(filters, text="Competition level").grid(row=0, column=0, padx=10, pady=(10, 2), sticky="w")
-        ctk.CTkLabel(filters, text="College").grid(row=0, column=1, padx=10, pady=(10, 2), sticky="w")
+        ctk.CTkLabel(filters, text="College filter").grid(row=0, column=1, padx=10, pady=(10, 2), sticky="w")
         ctk.CTkLabel(filters, text="Event").grid(row=0, column=2, padx=10, pady=(10, 2), sticky="w")
         ctk.CTkOptionMenu(filters, values=["Regional", "State"], variable=self.level_var, width=130, command=lambda _v: (self.refresh_participants(), self.refresh_results())).grid(row=1, column=0, padx=10, pady=(0, 10), sticky="w")
         ctk.CTkOptionMenu(filters, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=300, command=lambda _v: self.refresh_participants()).grid(row=1, column=1, padx=10, pady=(0, 10), sticky="w")
@@ -962,7 +962,7 @@ class EventResultsWindow(WorkspaceWindow):
         self.results_table = ttk.Treeview(result_panel, columns=("student", "pin", "college", "event", "place", "points"), show="headings", height=10)
         for key, label, width in (
             ("student", "Student", 180), ("pin", "PIN", 125), ("college", "College", 190),
-            ("event", "Event", 150), ("place", "2. Finishing place", 65), ("points", "Points", 65),
+            ("event", "Event", 150), ("place", "Place", 65), ("points", "Points", 65),
         ):
             self.results_table.heading(key, text=label)
             self.results_table.column(key, width=width, minwidth=55)
@@ -980,7 +980,7 @@ class EventResultsWindow(WorkspaceWindow):
     def refresh_participants(self):
         event_id = self.event_options.get(self.event_var.get())
         college_id = self.college_options.get(self.college_var.get())
-        if event_id is None or college_id is None:
+        if event_id is None:
             return
         try:
             with get_connection() as connection:
@@ -996,9 +996,9 @@ class EventResultsWindow(WorkspaceWindow):
                        JOIN events e ON e.id=a.event_id
                        LEFT JOIN event_result_entries rr ON rr.assignment_id=a.id
                        WHERE a.event_id=? AND a.competition_level_id=?
-                         AND s.college_id=? AND a.is_active=1 AND s.is_active=1
+                         AND (? IS NULL OR s.college_id=?) AND a.is_active=1 AND s.is_active=1
                        ORDER BY s.participant_name COLLATE NOCASE""",
-                    (event_id, level_id, college_id),
+                    (event_id, level_id, college_id, college_id),
                 ).fetchall()
             self.participant_table.delete(*self.participant_table.get_children())
             for row in rows:

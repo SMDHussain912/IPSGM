@@ -88,5 +88,5 @@ class ParticipantImportEventPreferenceTests(unittest.TestCase):
         self.assertEqual(self.service.list_event_preferences()[0]["event_name"], "Chess")
 
 
-if __/as_name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()

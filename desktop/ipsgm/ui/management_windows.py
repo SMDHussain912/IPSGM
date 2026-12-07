@@ -1030,9 +1030,14 @@ class EventResultsWindow(ctk.CTkToplevel):
                     row["points"],
                 ))
             self.standings.delete(*self.standings.get_children())
+            previous_points = None
+            rank = 0
             for index, row in enumerate(standings, start=1):
+                if row["total_points"] != previous_points:
+                    rank = index
+                    previous_points = row["total_points"]
                 self.standings.insert("", "end", iid=str(row["college_id"]), values=(
-                    f'{index}. {row["college_name"]}', row["student_event_awards"], row["total_points"],
+                    f'{rank}. {row["college_name"]}', row["student_event_awards"], row["total_points"],
                 ))
         except Exception as exc:
             messagebox.showerror("Results refresh failed", str(exc), parent=self)

@@ -18,7 +18,39 @@ from ipsgm.services.room_allocation_service import RoomAllocationService
 from ipsgm.services.event_points_service import EventPointsService
 
 
-class StudentManagementWindow(ctk.CTkToplevel):
+
+class WorkspaceWindow(ctk.CTkToplevel):
+    """Single-workspace navigation: hide the dashboard and restore it on Back/close."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self._dashboard = master
+        master.withdraw()
+        self.configure(fg_color=("#F4F6FA", "#111827"))
+        self.protocol("WM_DELETE_WINDOW", self.go_back)
+        header = ctk.CTkFrame(self, corner_radius=0, fg_color=("#17243A", "#101827"), height=58)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        ctk.CTkButton(
+            header, text="←  Back to Dashboard", command=self.go_back,
+            width=175, height=34, corner_radius=8,
+            fg_color=("#2A3B57", "#25344C"), hover_color=("#405775", "#344862"),
+            text_color="#FFFFFF",
+        ).pack(side="left", padx=14, pady=10)
+        ctk.CTkLabel(
+            header, text="IPSGM  /  WORKSPACE",
+            font=ctk.CTkFont(size=12, weight="bold"), text_color="#DCE6F4",
+        ).pack(side="right", padx=18)
+
+    def go_back(self):
+        dashboard = self._dashboard
+        self.destroy()
+        if dashboard is not None and dashboard.winfo_exists():
+            dashboard.deiconify()
+            dashboard.lift()
+
+
+class StudentManagementWindow(WorkspaceWindow):
     def __init__(self, master):
         super().__init__(master)
         self.title("Participant Management")
@@ -255,7 +287,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
             messagebox.showerror("Eligibility check failed", str(exc), parent=self)
 
 
-class EventManagementWindow(ctk.CTkToplevel):
+class EventManagementWindow(WorkspaceWindow):
     """Read-only catalogue of events and capacities defined by the official guidelines."""
 
     def __init__(self, master):
@@ -325,7 +357,7 @@ class EventManagementWindow(ctk.CTkToplevel):
             messagebox.showerror("Event catalogue failed", str(exc), parent=self)
 
 
-class ImportHistoryWindow(ctk.CTkToplevel):
+class ImportHistoryWindow(WorkspaceWindow):
     """Read-only overview of completed participant workbook import batches."""
 
     def __init__(self, master):
@@ -406,7 +438,7 @@ class ImportHistoryWindow(ctk.CTkToplevel):
             messagebox.showerror("Import history failed", str(exc), parent=self)
 
 
-class ParticipantAssignmentWindow(ctk.CTkToplevel):
+class ParticipantAssignmentWindow(WorkspaceWindow):
     """Operator view of current participant-to-event assignments."""
 
     def __init__(self, master):
@@ -497,7 +529,7 @@ class ParticipantAssignmentWindow(ctk.CTkToplevel):
             messagebox.showerror("Unassignment failed", str(exc), parent=self)
 
 
-class StaffManagementWindow(ctk.CTkToplevel):
+class StaffManagementWindow(WorkspaceWindow):
     """Manage college-supplied faculty and assign participating faculty to staff games."""
 
     def __init__(self, master):
@@ -643,7 +675,7 @@ class StaffManagementWindow(ctk.CTkToplevel):
             messagebox.showerror("Staff event assignment failed", str(exc), parent=self)
 
 
-class FeeSummaryWindow(ctk.CTkToplevel):
+class FeeSummaryWindow(WorkspaceWindow):
     """College-level fee estimate using the official IPSGM fee schedule."""
 
     def __init__(self, master):
@@ -703,7 +735,7 @@ class FeeSummaryWindow(ctk.CTkToplevel):
             messagebox.showerror("Fee calculation failed", str(exc), parent=self)
 
 
-class RoomManagementWindow(ctk.CTkToplevel):
+class RoomManagementWindow(WorkspaceWindow):
     """Maintains host rooms and allocates room capacity to participating colleges."""
 
     def __init__(self, master):
@@ -850,7 +882,7 @@ class RoomManagementWindow(ctk.CTkToplevel):
             messagebox.showerror("Occupancy update failed", str(exc), parent=self)
 
 
-class EventResultsWindow(ctk.CTkToplevel):
+class EventResultsWindow(WorkspaceWindow):
     """Enter a placing for selected participant(s), storing one award per student."""
 
     def __init__(self, master):
@@ -1043,7 +1075,7 @@ class EventResultsWindow(ctk.CTkToplevel):
             messagebox.showerror("Results refresh failed", str(exc), parent=self)
 
 
-class EventPreferenceReviewWindow(ctk.CTkToplevel):
+class EventPreferenceReviewWindow(WorkspaceWindow):
     """Reviews event choices extracted from college workbooks."""
 
     def __init__(self, master):

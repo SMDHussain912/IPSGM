@@ -13,6 +13,8 @@ from ipsgm.services.student_service import StudentService
 from ipsgm.services.participant_assignment_service import ParticipantAssignmentService
 from ipsgm.services.staff_service import StaffService
 from ipsgm.services.fee_calculation_service import FeeCalculationService
+from ipsgm.services.room_allocation_service import RoomAllocationService
+from ipsgm.services.event_points_service import EventPointsService
 
 
 class StudentManagementWindow(ctk.CTkToplevel):
@@ -713,3 +715,295 @@ class FeeSummaryWindow(ctk.CTkToplevel):
             self.output.insert("end", f'\nHOST-PAID OFFICIATING HONORARIUM (separate): ₹{result["host_expense_total"]:,.2f}\n')
         except Exception as exc:
             messagebox.showerror("Fee calculation failed", str(exc), parent=self)
+
+
+class RoomManagementWindow(ctk.CTkToplevel):
+    """Maintains host rooms and allocates room capacity to participating colleges."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Accommodation & Room Allocation")
+        self.geometry("1180x720")
+        self.minsize(980, 580)
+        self.colleges = CollegeService().list_colleges()
+        self.college_options = {
+            f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
+        }
+        self.room_options = {}
+        self._build()
+        self.refresh_rooms_and_allocations()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="Accommodation & Room Allocation", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="Rooms belong to the host college. Allocate a bed capacity in each room to a participating college; do not assign rooms directly to individual students.").pack(anchor="w", padx=20, pady=(0, 12))
+
+        room_form = ctk.CTkFrame(self)
+        room_form.pack(fill="x", padx=20, pady=(0, 8))
+        ctk.CTkLabel(room_form, text="Create host room", font=ctk.CTkFont(weight="bold")).grid(row=0, column=0, padx=8, pady=6, sticky="w")
+        self.host_var = tk.StringVar(value=next(iter(self.college_options), ""))
+        self.room_number_entry = ctk.CTkEntry(room_form, placeholder_text="Room number", width=160)
+        self.room_capacity_entry = ctk.CTkEntry(room_form, placeholder_text="Capacity", width=120)
+        self.room_type_var = tk.StringVar(value="Student")
+        ctk.CTkOptionMenu(room_form, values=list(self.college_options) or ["No colleges"], variable=self.host_var, width=260, state="normal" if self.college_options else "disabled").grid(row=1, column=0, padx=8, pady=8)
+        self.room_number_entry.grid(row=1, column=1, padx=8, pady=8)
+        self.room_capacity_entry.grid(row=1, column=2, padx=8, pady=8)
+        ctk.CTkOptionMenu(room_form, values=["Student", "Staff", "Mixed"], variable=self.room_type_var, width=120).grid(row=1, column=3, padx=8, pady=8)
+        ctk.CTkButton(room_form, text="Add Room", command=self.add_room, width=110).grid(row=1, column=4, padx=8, pady=8)
+
+        allocation_form = ctk.CTkFrame(self)
+        allocation_form.pack(fill="x", padx=20, pady=(0, 10))
+        ctk.CTkLabel(allocation_form, text="Allocate room capacity to a participating college", font=ctk.CTkFont(weight="bold")).grid(row=0, column=0, columnspan=5, padx=8, pady=6, sticky="w")
+        self.room_var = tk.StringVar(value="No rooms")
+        self.participant_college_var = tk.StringVar(value=next(iter(self.college_options), ""))
+        self.level_var = tk.StringVar(value="Regional")
+        self.beds_entry = ctk.CTkEntry(allocation_form, placeholder_text="Beds allocated", width=120)
+        self.days_entry = ctk.CTkEntry(allocation_form, placeholder_text="Stay days", width=110)
+        self.room_menu = ctk.CTkOptionMenu(allocation_form, values=["No rooms"], variable=self.room_var, width=250)
+        self.room_menu.grid(row=1, column=0, padx=8, pady=8)
+        ctk.CTkOptionMenu(allocation_form, values=list(self.college_options) or ["No colleges"], variable=self.participant_college_var, width=260, state="normal" if self.college_options else "disabled").grid(row=1, column=1, padx=8, pady=8)
+        ctk.CTkOptionMenu(allocation_form, values=["Regional", "State"], variable=self.level_var, width=120).grid(row=1, column=2, padx=8, pady=8)
+        self.beds_entry.grid(row=1, column=3, padx=8, pady=8)
+        self.days_entry.grid(row=1, column=4, padx=8, pady=8)
+        ctk.CTkButton(allocation_form, text="Allocate Beds", command=self.allocate_beds, width=130).grid(row=1, column=5, padx=8, pady=8)
+
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 8))
+        self.occupied_entry = ctk.CTkEntry(toolbar, placeholder_text="Occupied beds", width=130)
+        self.occupied_entry.pack(side="left")
+        ctk.CTkButton(toolbar, text="Update Occupancy", command=self.update_occupancy, width=150).pack(side="left", padx=8)
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_rooms_and_allocations, width=90).pack(side="left")
+        self.count_label = ctk.CTkLabel(toolbar, text="0 allocations")
+        self.count_label.pack(side="right")
+
+        frame = ctk.CTkFrame(self)
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("room", "host", "college", "level", "allocated", "occupied", "days", "capacity")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings")
+        for key, label, width in (
+            ("room", "Room", 100), ("host", "Host college", 180),
+            ("college", "Allocated to college", 220), ("level", "Level", 90),
+            ("allocated", "Beds allocated", 100), ("occupied", "Occupied", 90),
+            ("days", "Stay days", 90), ("capacity", "Room capacity", 100),
+        ):
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=70)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+
+    def add_room(self):
+        host_id = self.college_options.get(self.host_var.get())
+        try:
+            capacity = int(self.room_capacity_entry.get())
+            with get_connection() as connection:
+                RoomAllocationService(connection).create_room(
+                    host_college_id=host_id, room_number=self.room_number_entry.get(),
+                    capacity=capacity, room_type=self.room_type_var.get(),
+                )
+            self.room_number_entry.delete(0, "end")
+            self.room_capacity_entry.delete(0, "end")
+            self.refresh_rooms_and_allocations()
+        except Exception as exc:
+            messagebox.showerror("Room creation failed", str(exc), parent=self)
+
+    def refresh_rooms_and_allocations(self):
+        try:
+            with get_connection() as connection:
+                rooms = connection.execute(
+                    """SELECT r.*, c.college_code, c.name AS host_name
+                       FROM accommodation_rooms r JOIN colleges c ON c.id=r.host_college_id
+                       WHERE r.is_active=1 ORDER BY r.room_number"""
+                ).fetchall()
+                allocations = RoomAllocationService(connection).list_allocations()
+            self.room_options = {
+                f'{row["room_number"]} · {row["host_name"]} · capacity {row["capacity"]}': row["id"]
+                for row in rooms
+            }
+            options = list(self.room_options) or ["No rooms"]
+            self.room_menu.configure(values=options, state="normal" if self.room_options else "disabled")
+            self.room_var.set(options[0])
+            self.table.delete(*self.table.get_children())
+            for row in allocations:
+                self.table.insert("", "end", iid=str(row["id"]), values=(
+                    row["room_number"], row["host_college"], row["participant_college"],
+                    row["competition_level"], row["allocated_beds"], row["occupied_beds"],
+                    row["stay_days"], row["capacity"],
+                ))
+            self.count_label.configure(text=f"{len(allocations)} allocations")
+        except Exception as exc:
+            messagebox.showerror("Room list failed", str(exc), parent=self)
+
+    def allocate_beds(self):
+        room_id = self.room_options.get(self.room_var.get())
+        college_id = self.college_options.get(self.participant_college_var.get())
+        if room_id is None or college_id is None:
+            messagebox.showwarning("Select room and college", "Select a room and participating college.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                RoomAllocationService(connection).allocate_room(
+                    room_id=room_id, participant_college_id=college_id,
+                    competition_level=self.level_var.get(),
+                    allocated_beds=int(self.beds_entry.get()),
+                    stay_days=int(self.days_entry.get() or "0"),
+                )
+            self.beds_entry.delete(0, "end")
+            self.days_entry.delete(0, "end")
+            self.refresh_rooms_and_allocations()
+        except Exception as exc:
+            messagebox.showerror("Room allocation failed", str(exc), parent=self)
+
+    def update_occupancy(self):
+        selection = self.table.selection()
+        if not selection:
+            messagebox.showwarning("Select allocation", "Select a room allocation first.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                RoomAllocationService(connection).set_occupancy(
+                    int(selection[0]), int(self.occupied_entry.get())
+                )
+            self.occupied_entry.delete(0, "end")
+            self.refresh_rooms_and_allocations()
+        except Exception as exc:
+            messagebox.showerror("Occupancy update failed", str(exc), parent=self)
+
+
+class EventResultsWindow(ctk.CTkToplevel):
+    """Enter event placements and display participant points and college standings."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Event Results & Points")
+        self.geometry("1260x780")
+        self.minsize(1020, 620)
+        self.colleges = CollegeService().list_colleges()
+        self.college_options = {
+            f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
+        }
+        with get_connection() as connection:
+            self.events = EventService(connection).list_events()
+        self.event_options = {
+            f'{row["event_code"]} · {row["event_name"]} · {row["gender_category"]}': row["id"]
+            for row in self.events
+        }
+        self._build()
+        self.refresh_participants()
+        self.refresh_results()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="Event Results & Points", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="Record one result per college/event. Select every participant in a relay or team result; college points are counted once for that result.").pack(anchor="w", padx=20, pady=(0, 12))
+        filters = ctk.CTkFrame(self, fg_color="transparent")
+        filters.pack(fill="x", padx=20, pady=(0, 8))
+        self.event_var = tk.StringVar(value=next(iter(self.event_options), "No events"))
+        self.college_var = tk.StringVar(value=next(iter(self.college_options), "No colleges"))
+        self.level_var = tk.StringVar(value="Regional")
+        ctk.CTkOptionMenu(filters, values=list(self.event_options) or ["No events"], variable=self.event_var, width=280, command=lambda _v: self.refresh_participants()).pack(side="left")
+        ctk.CTkOptionMenu(filters, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=270, command=lambda _v: self.refresh_participants()).pack(side="left", padx=6)
+        ctk.CTkOptionMenu(filters, values=["Regional", "State"], variable=self.level_var, width=120, command=lambda _v: (self.refresh_participants(), self.refresh_results())).pack(side="left", padx=6)
+        ctk.CTkButton(filters, text="Refresh", command=lambda: (self.refresh_participants(), self.refresh_results()), width=90).pack(side="left", padx=6)
+
+        split = ctk.CTkFrame(self)
+        split.pack(fill="both", expand=True, padx=20, pady=(0, 10))
+        left = ctk.CTkFrame(split)
+        left.pack(side="left", fill="both", expand=True, padx=8, pady=8)
+        ctk.CTkLabel(left, text="Assigned participants").pack(anchor="w", padx=8, pady=(8, 4))
+        self.participant_table = ttk.Treeview(left, columns=("chest", "pin", "name"), show="headings", selectmode="extended", height=10)
+        for key, label, width in (("chest", "Chest number", 130), ("pin", "PIN", 140), ("name", "Participant", 210)):
+            self.participant_table.heading(key, text=label)
+            self.participant_table.column(key, width=width)
+        self.participant_table.pack(fill="both", expand=True, padx=8, pady=8)
+        right = ctk.CTkFrame(split, width=260)
+        right.pack(side="right", fill="y", padx=8, pady=8)
+        ctk.CTkLabel(right, text="Record placement").pack(anchor="w", padx=8, pady=(10, 4))
+        self.place_var = tk.StringVar(value="1")
+        ctk.CTkOptionMenu(right, values=["1", "2", "3", "4"], variable=self.place_var, width=120).pack(anchor="w", padx=8, pady=6)
+        self.tied_var = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(right, text="4th place is tied", variable=self.tied_var).pack(anchor="w", padx=8, pady=6)
+        self.note_entry = ctk.CTkEntry(right, placeholder_text="Result note (optional)", width=220)
+        self.note_entry.pack(anchor="w", padx=8, pady=6)
+        ctk.CTkButton(right, text="Save Result", command=self.save_result, width=150).pack(anchor="w", padx=8, pady=10)
+
+        bottom = ctk.CTkFrame(self)
+        bottom.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        result_frame = ctk.CTkFrame(bottom)
+        result_frame.pack(side="left", fill="both", expand=True, padx=8, pady=8)
+        ctk.CTkLabel(result_frame, text="Event results").pack(anchor="w", padx=8, pady=(8, 4))
+        self.results_table = ttk.Treeview(result_frame, columns=("event", "college", "place", "points", "players"), show="headings", height=7)
+        for key, label, width in (("event", "Event", 180), ("college", "College", 200), ("place", "Place", 70), ("points", "Points", 70), ("players", "Participants", 90)):
+            self.results_table.heading(key, text=label)
+            self.results_table.column(key, width=width)
+        self.results_table.pack(fill="both", expand=True, padx=8, pady=8)
+        standings_frame = ctk.CTkFrame(bottom, width=300)
+        standings_frame.pack(side="right", fill="y", padx=8, pady=8)
+        ctk.CTkLabel(standings_frame, text="College standings").pack(anchor="w", padx=8, pady=(8, 4))
+        self.standings = ctk.CTkTextbox(standings_frame, width=300)
+        self.standings.pack(fill="both", expand=True, padx=8, pady=8)
+
+    def refresh_participants(self):
+        event_id = self.event_options.get(self.event_var.get())
+        college_id = self.college_options.get(self.college_var.get())
+        if event_id is None or college_id is None:
+            return
+        try:
+            with get_connection() as connection:
+                level_id = connection.execute(
+                    "SELECT id FROM competition_levels WHERE code=?",
+                    (self.level_var.get().upper(),),
+                ).fetchone()["id"]
+                rows = connection.execute(
+                    """SELECT a.id, a.chest_number, s.pin_number, s.participant_name
+                       FROM event_assignments a JOIN students s ON s.id=a.student_id
+                       WHERE a.event_id=? AND a.competition_level_id=?
+                         AND s.college_id=? AND a.is_active=1 AND s.is_active=1
+                       ORDER BY s.participant_name COLLATE NOCASE""",
+                    (event_id, level_id, college_id),
+                ).fetchall()
+            self.participant_table.delete(*self.participant_table.get_children())
+            for row in rows:
+                self.participant_table.insert("", "end", iid=str(row["id"]), values=(
+                    row["chest_number"] or "", row["pin_number"], row["participant_name"],
+                ))
+        except Exception as exc:
+            messagebox.showerror("Participant list failed", str(exc), parent=self)
+
+    def save_result(self):
+        event_id = self.event_options.get(self.event_var.get())
+        college_id = self.college_options.get(self.college_var.get())
+        assignment_ids = [int(item) for item in self.participant_table.selection()]
+        if event_id is None or college_id is None or not assignment_ids:
+            messagebox.showwarning("Missing result details", "Select an event, college and at least one assigned participant.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                result_id = EventPointsService(connection).record_result(
+                    event_id=event_id, competition_level=self.level_var.get(),
+                    college_id=college_id, place=int(self.place_var.get()),
+                    assignment_ids=assignment_ids, tied=self.tied_var.get(),
+                    result_note=self.note_entry.get() or None,
+                )
+            messagebox.showinfo("Result saved", f"Event result saved (ID {result_id}).", parent=self)
+            self.refresh_results()
+        except Exception as exc:
+            messagebox.showerror("Result save failed", str(exc), parent=self)
+
+    def refresh_results(self):
+        try:
+            with get_connection() as connection:
+                service = EventPointsService(connection)
+                rows = service.list_event_results(competition_level=self.level_var.get())
+                standings = service.college_standings(competition_level=self.level_var.get())
+            self.results_table.delete(*self.results_table.get_children())
+            for row in rows:
+                points = service.points_for(row["sport_type"], row["place"], bool(row["tied"]))
+                self.results_table.insert("", "end", iid=str(row["id"]), values=(
+                    row["event_name"], f'{row["college_code"]} · {row["college_name"]}',
+                    row["place"], points, row["participant_count"],
+                ))
+            self.standings.delete("1.0", "end")
+            for index, row in enumerate(standings, start=1):
+                self.standings.insert("end", f'{index}. {row["college_name"]} — {row["total_points"]} pts\n')
+        except Exception as exc:
+            messagebox.showerror("Results refresh failed", str(exc), parent=self)

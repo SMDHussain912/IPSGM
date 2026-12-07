@@ -28,6 +28,7 @@ class DatabaseFoundationTests(unittest.TestCase):
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='participant_event_preferences'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='staff_members'").fetchone())
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM staff_events").fetchone()[0], 5)
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM staff_event_participation_limits").fetchone()[0], 5)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM fee_rules").fetchone()[0], 6)
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='accommodation_rooms'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='room_allocations'").fetchone())
@@ -36,10 +37,13 @@ class DatabaseFoundationTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM events").fetchone()[0], 36)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM event_participation_limits").fetchone()[0], 36)
             athletics_limits = connection.execute(
-                "SELECT gender_category, max_total FROM college_category_limits ORDER BY gender_category"
+                "SELECT gender_category, event_group, max_total FROM college_category_limits ORDER BY gender_category, event_group"
             ).fetchall()
-            self.assertEqual([(row["gender_category"], row["max_total"]) for row in athletics_limits],
-                             [("Female", 18), ("Male", 22)])
+            self.assertEqual(
+                [(row["gender_category"], row["event_group"], row["max_total"]) for row in athletics_limits],
+                [("Female", "INDIVIDUAL", 18), ("Female", "RELAY", 4),
+                 ("Male", "INDIVIDUAL", 22), ("Male", "RELAY", 8)],
+            )
             self.assertIsNotNone(connection.execute(
                 "SELECT id FROM events WHERE event_code='game-b-kabaddi' AND chest_short_code='kbd'"
             ).fetchone())

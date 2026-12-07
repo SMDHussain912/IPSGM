@@ -367,6 +367,7 @@ class ImportHistoryWindow(WorkspaceWindow):
         self.minsize(900, 500)
         self.colleges = CollegeService().list_colleges()
         self.college_options = {"All colleges": None}
+        self.college_options.update({"All colleges": None}
         self.college_options.update({
             f"{row['college_code']} · {row['name']}": row["id"]
             for row in self.colleges
@@ -893,7 +894,7 @@ class EventResultsWindow(WorkspaceWindow):
         self.colleges = CollegeService().list_colleges()
         self.college_options = {
             f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
-        }
+        })
         with get_connection() as connection:
             self.events = EventService(connection).list_events()
         self.event_options = {
@@ -905,8 +906,8 @@ class EventResultsWindow(WorkspaceWindow):
         self.refresh_results()
 
     def _build(self):
-        ctk.CTkLabel(self, text="Results & Championships", font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w", padx=22, pady=(18, 2))
-        ctk.CTkLabel(self, text="Every selected participant receives an individual result entry and points award. College totals are the sum of its students' event points.", text_color=("gray35", "gray70")).pack(anchor="w", padx=22, pady=(0, 14))
+        ctk.CTkLabel(self, text="Add Points & Enter Results", font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w", padx=22, pady=(18, 2))
+        ctk.CTkLabel(self, text="Select the event, choose the student or team roster, select the finishing place, then save. College totals are the sum of its students' event points.", text_color=("gray35", "gray70")).pack(anchor="w", padx=22, pady=(0, 14))
 
         filters = ctk.CTkFrame(self)
         filters.pack(fill="x", padx=20, pady=(0, 12))
@@ -923,8 +924,7 @@ class EventResultsWindow(WorkspaceWindow):
         ctk.CTkLabel(filters, text="Standings").grid(row=0, column=3, padx=10, pady=(10, 2), sticky="w")
         ctk.CTkOptionMenu(
             filters,
-            values=["Overall", "Boys Sports", "Girls Sports", "Boys Individual Sports",
-                    "Girls Individual Sports", "Boys Games", "Girls Games"],
+            values=["Overall", "Boys Sports", "Girls Sports", "Games"],
             variable=self.championship_var, width=210,
             command=lambda _v: self.refresh_results(),
         ).grid(row=1, column=3, padx=10, pady=(0, 10))
@@ -933,7 +933,7 @@ class EventResultsWindow(WorkspaceWindow):
         entry = ctk.CTkFrame(self)
         entry.pack(fill="x", padx=20, pady=(0, 12))
         ctk.CTkLabel(entry, text="1. Select participant(s)", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", padx=14, pady=(10, 2))
-        ctk.CTkLabel(entry, text="Select one athlete, or select all members of a relay/team roster when they share the same placing. Each student is saved separately.", text_color=("gray40", "gray70")).pack(anchor="w", padx=14, pady=(0, 8))
+        ctk.CTkLabel(entry, text="For a team or relay, select every roster member who shares the placing. Each student is saved separately.", text_color=("gray40", "gray70")).pack(anchor="w", padx=14, pady=(0, 8))
         self.participant_table = ttk.Treeview(entry, columns=("chest", "pin", "name", "existing"), show="headings", selectmode="extended", height=7)
         for key, label, width in (
             ("chest", "Chest number", 150), ("pin", "PIN number", 160),
@@ -963,7 +963,7 @@ class EventResultsWindow(WorkspaceWindow):
         self.results_table = ttk.Treeview(result_panel, columns=("student", "pin", "college", "event", "place", "points"), show="headings", height=10)
         for key, label, width in (
             ("student", "Student", 180), ("pin", "PIN", 125), ("college", "College", 190),
-            ("event", "Event", 150), ("place", "Place", 65), ("points", "Points", 65),
+            ("event", "Event", 150), ("place", "2. Finishing place", 65), ("points", "Points", 65),
         ):
             self.results_table.heading(key, text=label)
             self.results_table.column(key, width=width, minwidth=55)

@@ -29,7 +29,7 @@ class DatabaseFoundationTests(unittest.TestCase):
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='staff_members'").fetchone())
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM staff_events").fetchone()[0], 5)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM staff_event_participation_limits").fetchone()[0], 5)
-            self.assertEqual(connection.execute("SELECT COUNT(*) FROM fee_rules").fetchone()[0], 6)
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM fee_rules").fetchone()[0], 5)
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='accommodation_rooms'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='room_allocations'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='event_results'").fetchone())

@@ -119,6 +119,9 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
     def open_event_management(self):
         EventManagementWindow(self)
 
+    def open_import_history(self):
+        ImportHistoryWindow(self)
+
     def inspect_excel_workbook(self):
         path = filedialog.askopenfilename(
             parent=self,

@@ -11,6 +11,8 @@ from ipsgm.services.college_service import CollegeService
 from ipsgm.services.event_service import EventService
 from ipsgm.services.student_service import StudentService
 from ipsgm.services.participant_assignment_service import ParticipantAssignmentService
+from ipsgm.services.staff_service import StaffService
+from ipsgm.services.fee_calculation_service import FeeCalculationService
 
 
 class StudentManagementWindow(ctk.CTkToplevel):
@@ -505,3 +507,209 @@ class ParticipantAssignmentWindow(ctk.CTkToplevel):
             self.refresh_assignments()
         except Exception as exc:
             messagebox.showerror("Unassignment failed", str(exc), parent=self)
+
+
+class StaffManagementWindow(ctk.CTkToplevel):
+    """Manage college-supplied faculty and assign participating faculty to staff games."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Faculty & Staff Management")
+        self.geometry("1180x700")
+        self.minsize(980, 560)
+        self.colleges = CollegeService().list_colleges()
+        self.college_options = {
+            f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
+        }
+        self.staff_event_options = {}
+        self._build()
+        self.refresh_staff()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="Faculty & Staff Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="Maintain participating faculty and officiating staff supplied by each college.").pack(anchor="w", padx=20, pady=(0, 12))
+        form = ctk.CTkFrame(self)
+        form.pack(fill="x", padx=20, pady=(0, 10))
+        self.college_var = tk.StringVar(value=next(iter(self.college_options), ""))
+        self.name_entry = ctk.CTkEntry(form, placeholder_text="Staff full name", width=220)
+        self.code_entry = ctk.CTkEntry(form, placeholder_text="Staff code (optional)", width=150)
+        self.designation_entry = ctk.CTkEntry(form, placeholder_text="Designation", width=150)
+        self.mobile_entry = ctk.CTkEntry(form, placeholder_text="Mobile", width=140)
+        ctk.CTkOptionMenu(form, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=250, state="normal" if self.college_options else "disabled").grid(row=0, column=0, padx=6, pady=10)
+        self.name_entry.grid(row=0, column=1, padx=6, pady=10)
+        self.code_entry.grid(row=0, column=2, padx=6, pady=10)
+        self.designation_entry.grid(row=0, column=3, padx=6, pady=10)
+        self.mobile_entry.grid(row=0, column=4, padx=6, pady=10)
+        self.gender_var = tk.StringVar(value="Male")
+        self.category_var = tk.StringVar(value="Participating Faculty")
+        ctk.CTkOptionMenu(form, values=["Male", "Female", "Other"], variable=self.gender_var, width=110).grid(row=1, column=1, padx=6, pady=(0, 10))
+        ctk.CTkOptionMenu(form, values=["Participating Faculty", "Officiating"], variable=self.category_var, width=190).grid(row=1, column=2, padx=6, pady=(0, 10))
+        ctk.CTkButton(form, text="Add Staff Record", command=self.add_staff, width=150).grid(row=1, column=3, padx=6, pady=(0, 10), sticky="w")
+
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 8))
+        self.level_var = tk.StringVar(value="Regional")
+        self.event_var = tk.StringVar(value="Select staff event")
+        self.event_menu = ctk.CTkOptionMenu(toolbar, values=["Select staff event"], variable=self.event_var, width=260)
+        self.event_menu.pack(side="left")
+        ctk.CTkOptionMenu(toolbar, values=["Regional", "State"], variable=self.level_var, width=120).pack(side="left", padx=6)
+        ctk.CTkButton(toolbar, text="Assign Selected to Staff Event", command=self.assign_selected, width=220).pack(side="left", padx=6)
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_staff, width=90).pack(side="left", padx=6)
+        self.count_label = ctk.CTkLabel(toolbar, text="0 staff")
+        self.count_label.pack(side="right")
+
+        frame = ctk.CTkFrame(self)
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("name", "college", "gender", "category", "designation", "mobile")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings")
+        for key, label, width in (
+            ("name", "Staff name", 200), ("college", "College", 260),
+            ("gender", "Gender", 90), ("category", "Staff category", 180),
+            ("designation", "Designation", 160), ("mobile", "Mobile", 130),
+        ):
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=70)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+        self.table.bind("<<TreeviewSelect>>", lambda _event: self.refresh_staff_events())
+
+    def add_staff(self):
+        college_id = self.college_options.get(self.college_var.get())
+        if college_id is None:
+            messagebox.showwarning("Select college", "Add and select a college first.", parent=self)
+            return
+        try:
+            category = "PARTICIPATING_FACULTY" if self.category_var.get() == "Participating Faculty" else "OFFICIATING"
+            with get_connection() as connection:
+                StaffService(connection).create_staff(
+                    college_id=college_id, full_name=self.name_entry.get(),
+                    staff_code=self.code_entry.get() or None,
+                    designation=self.designation_entry.get() or None,
+                    mobile=self.mobile_entry.get() or None,
+                    gender=self.gender_var.get(), staff_category=category,
+                )
+            self.name_entry.delete(0, "end")
+            self.code_entry.delete(0, "end")
+            self.designation_entry.delete(0, "end")
+            self.mobile_entry.delete(0, "end")
+            self.refresh_staff()
+        except Exception as exc:
+            messagebox.showerror("Staff record failed", str(exc), parent=self)
+
+    def refresh_staff(self):
+        try:
+            with get_connection() as connection:
+                rows = StaffService(connection).list_staff()
+            self.table.delete(*self.table.get_children())
+            for row in rows:
+                self.table.insert("", "end", iid=str(row["id"]), values=(
+                    row["full_name"], f'{row["college_code"]} · {row["college_name"]}',
+                    row["gender"] or "", row["staff_category"].replace("_", " ").title(),
+                    row["designation"] or "", row["mobile"] or "",
+                ))
+            self.count_label.configure(text=f"{len(rows)} staff")
+            self.refresh_staff_events()
+        except Exception as exc:
+            messagebox.showerror("Staff list failed", str(exc), parent=self)
+
+    def refresh_staff_events(self):
+        selection = self.table.selection() if hasattr(self, "table") else ()
+        if not selection:
+            self.staff_event_options = {}
+            self.event_menu.configure(values=["Select a staff member first"], state="disabled")
+            self.event_var.set("Select a staff member first")
+            return
+        try:
+            with get_connection() as connection:
+                staff = connection.execute(
+                    "SELECT gender, staff_category FROM staff_members WHERE id=?",
+                    (int(selection[0]),),
+                ).fetchone()
+                events = StaffService(connection).list_staff_events(staff["gender"]) if staff and staff["gender"] else []
+            self.staff_event_options = {
+                f'{row["event_code"]} · {row["event_name"]} · {row["gender_category"]}': row["id"]
+                for row in events
+            } if staff and staff["staff_category"] == "PARTICIPATING_FACULTY" else {}
+            options = list(self.staff_event_options) or ["No assignable staff events"]
+            self.event_menu.configure(values=options, state="normal" if self.staff_event_options else "disabled")
+            self.event_var.set(options[0])
+        except Exception as exc:
+            messagebox.showerror("Staff events failed", str(exc), parent=self)
+
+    def assign_selected(self):
+        selection = self.table.selection()
+        event_id = self.staff_event_options.get(self.event_var.get())
+        if not selection or event_id is None:
+            messagebox.showwarning("Select staff and event", "Select a participating faculty member and a staff event.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                StaffService(connection).assign_event(
+                    staff_id=int(selection[0]), staff_event_id=event_id,
+                    competition_level=self.level_var.get(),
+                )
+            messagebox.showinfo("Staff event assigned", "Faculty member assigned to the staff event.", parent=self)
+        except Exception as exc:
+            messagebox.showerror("Staff event assignment failed", str(exc), parent=self)
+
+
+class FeeSummaryWindow(ctk.CTkToplevel):
+    """College-level fee estimate using the official IPSGM fee schedule."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("College Fee Summary")
+        self.geometry("900x650")
+        self.minsize(720, 500)
+        self.colleges = CollegeService().list_colleges()
+        self.college_options = {
+            f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
+        }
+        self._build()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="College Fee Summary", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="Participant fees are counted once per participant per level; participating faculty are charged per event.").pack(anchor="w", padx=20, pady=(0, 12))
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 10))
+        self.college_var = tk.StringVar(value=next(iter(self.college_options), ""))
+        self.level_var = tk.StringVar(value="Regional")
+        ctk.CTkOptionMenu(toolbar, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=360, state="normal" if self.college_options else "disabled").pack(side="left")
+        ctk.CTkOptionMenu(toolbar, values=["Regional", "State"], variable=self.level_var, width=120).pack(side="left", padx=8)
+        ctk.CTkButton(toolbar, text="Calculate", command=self.calculate, width=110).pack(side="left")
+        self.output = ctk.CTkTextbox(self, wrap="word")
+        self.output.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+        ctk.CTkLabel(
+            self,
+            text="Accommodation is not included in this estimate until room/stay-day allocation is implemented. Officiating honorarium is a host expense, not a college fee.",
+            wraplength=840, text_color=("gray40", "gray70"),
+        ).pack(anchor="w", padx=20, pady=(0, 16))
+
+    def calculate(self):
+        college_id = self.college_options.get(self.college_var.get())
+        if college_id is None:
+            messagebox.showwarning("Select college", "Select a college first.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                result = FeeCalculationService(connection).calculate_college(
+                    college_id=college_id, competition_level=self.level_var.get(),
+                )
+            self.output.delete("1.0", "end")
+            self.output.insert("end", f'COLLEGE: {result["college_name"]}\n')
+            self.output.insert("end", f'LEVEL: {result["competition_level"]}\n')
+            self.output.insert("end", f'PARTICIPANTS: {result["participant_count"]}\n')
+            self.output.insert("end", f'FACULTY EVENT ENTRIES: {result["faculty_event_count"]}\n\n')
+            for line in result["lines"]:
+                amount = "Needs input" if line["amount"] is None else f'₹{line["amount"]:,.2f}'
+                self.output.insert("end", f'{line["description"]}: {amount}\n  {line["note"]}\n\n')
+            self.output.insert("end", f'LEVEL DUES (excluding institution contribution): ₹{result["level_dues"]:,.2f}\n')
+            if result["complete"]:
+                self.output.insert("end", f'TOTAL COLLEGE DUES: ₹{result["total_college_dues"]:,.2f}\n')
+            else:
+                self.output.insert("end", "TOTAL COLLEGE DUES: Incomplete — enter total student strength in college details.\n")
+            self.output.insert("end", f'\nHOST-PAID OFFICIATING HONORARIUM (separate): ₹{result["host_expense_total"]:,.2f}\n')
+        except Exception as exc:
+            messagebox.showerror("Fee calculation failed", str(exc), parent=self)

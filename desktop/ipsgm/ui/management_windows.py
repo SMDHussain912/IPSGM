@@ -366,8 +366,6 @@ class ImportHistoryWindow(WorkspaceWindow):
         self.geometry("1120x620")
         self.minsize(900, 500)
         self.colleges = CollegeService().list_colleges()
-        self.college_options = {"All colleges": None}
-        self.college_options.update({"All colleges": None}
         self.college_options.update({
             f"{row['college_code']} · {row['name']}": row["id"]
             for row in self.colleges
@@ -892,7 +890,8 @@ class EventResultsWindow(WorkspaceWindow):
         self.geometry("1320x820")
         self.minsize(1050, 680)
         self.colleges = CollegeService().list_colleges()
-        self.college_options = {
+        self.college_options = {"All colleges": None}
+        self.college_options.update({
             f'{row["college_code"]} · {row["name"]}': row["id"] for row in self.colleges
         })
         with get_connection() as connection:

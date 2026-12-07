@@ -57,7 +57,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         main = ctk.CTkFrame(self, fg_color="transparent")
         main.pack(fill="both", expand=True, padx=22, pady=18)
         ctk.CTkLabel(main, text="College Management", font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(main, text="Register and maintain participating polytechnic colleges.").pack(anchor="w", pady=(2, 14))
+        ctk.CTkLabel(main, text="Add and maintain participating polytechnic colleges.").pack(anchor="w", pady=(2, 14))
 
         form = ctk.CTkFrame(main)
         form.pack(fill="x", pady=(0, 14))

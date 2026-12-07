@@ -36,8 +36,7 @@ CREATE TABLE event_results (
     place INTEGER NOT NULL CHECK (place BETWEEN 1 AND 4),
     tied INTEGER NOT NULL DEFAULT 0 CHECK (tied IN (0, 1)),
     result_note TEXT,
-    recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (event_id, competition_level_id, college_id)
+    recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_event_results_level_event
     ON event_results(competition_level_id, event_id);

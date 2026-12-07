@@ -263,3 +263,85 @@ class EventManagementWindow(ctk.CTkToplevel):
                 ))
         except Exception as exc:
             messagebox.showerror("Database error", str(exc), parent=self)
+
+
+
+class ImportHistoryWindow(ctk.CTkToplevel):
+    """Read-only overview of completed participant workbook import batches."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Participant Import History")
+        self.geometry("1120x620")
+        self.minsize(900, 500)
+        self.colleges = CollegeService().list_colleges()
+        self.college_options = {"All colleges": None}
+        self.college_options.update({
+            f"{row['college_code']} · {row['name']}": row["id"]
+            for row in self.colleges
+        })
+        self._build()
+        self.refresh_batches()
+
+    def _build(self):
+        ctk.CTkLabel(
+            self, text="Participant Import History",
+            font=ctk.CTkFont(size=24, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(
+            self, text="Audit overview for participant workbook imports. Counts are stored per worksheet batch.",
+        ).pack(anchor="w", padx=20, pady=(0, 12))
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 10))
+        self.college_var = tk.StringVar(value="All colleges")
+        ctk.CTkOptionMenu(
+            toolbar, values=list(self.college_options), variable=self.college_var,
+            command=lambda _value: self.refresh_batches(), width=340,
+        ).pack(side="left")
+        self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Search file or worksheet", width=300)
+        self.search_entry.pack(side="left", padx=8)
+        self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_batches())
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_batches, width=90).pack(side="left")
+        self.count_label = ctk.CTkLabel(toolbar, text="0 batches")
+        self.count_label.pack(side="right")
+
+        frame = ctk.CTkFrame(self)
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("date", "college", "file", "sheet", "status", "total", "inserted", "duplicates", "invalid")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings")
+        headings = {
+            "date": ("Created", 145), "college": ("College", 210),
+            "file": ("Source file", 190), "sheet": ("Worksheet", 130),
+            "status": ("Status", 145), "total": ("Rows", 65),
+            "inserted": ("Inserted", 75), "duplicates": ("Duplicates", 85),
+            "invalid": ("Invalid", 70),
+        }
+        for key, (label, width) in headings.items():
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=55, anchor="w")
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+
+    def refresh_batches(self):
+        selected_college = self.college_options.get(self.college_var.get())
+        query = self.search_entry.get().strip().casefold()
+        try:
+            with get_connection() as connection:
+                rows = ParticipantImportService(connection).list_batches(selected_college)
+            self.table.delete(*self.table.get_children())
+            shown = 0
+            for row in rows:
+                if query and query not in row["source_file"].casefold() and query not in row["source_sheet"].casefold():
+                    continue
+                self.table.insert("", "end", iid=row["id"], values=(
+                    row["created_at"], f'{row["college_code"]} · {row["college_name"]}',
+                    row["source_file"], row["source_sheet"], row["status"],
+                    row["total_rows"], row["inserted_rows"], row["duplicate_rows"],
+                    row["invalid_rows"],
+                ))
+                shown += 1
+            self.count_label.configure(text=f"{shown} batches")
+        except Exception as exc:
+            messagebox.showerror("Import history failed", str(exc), parent=self)

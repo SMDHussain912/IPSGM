@@ -47,6 +47,18 @@ class DatabaseFoundationTests(unittest.TestCase):
             self.assertIsNotNone(connection.execute(
                 "SELECT id FROM events WHERE event_code='game-b-kabaddi' AND chest_short_code='kbd'"
             ).fetchone())
+            ball_badminton = connection.execute(
+                """SELECT l.max_on_field, l.max_substitutes
+                   FROM event_participation_limits l JOIN events e ON e.id=l.event_id
+                   WHERE e.event_code='game-b-ball-badminton'"""
+            ).fetchone()
+            self.assertEqual((ball_badminton["max_on_field"], ball_badminton["max_substitutes"]), (5, 5))
+            table_tennis = connection.execute(
+                """SELECT l.max_on_field, l.max_substitutes
+                   FROM event_participation_limits l JOIN events e ON e.id=l.event_id
+                   WHERE e.event_code='game-b-table-tennis'"""
+            ).fetchone()
+            self.assertEqual((table_tennis["max_on_field"], table_tennis["max_substitutes"]), (3, 0))
 
     def test_migrations_are_idempotent(self):
         with get_connection(self.database_path) as connection:

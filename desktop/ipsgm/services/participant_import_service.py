@@ -23,6 +23,8 @@ class ParticipantImportService:
         "800 mts": "800 metres", "800m": "800 metres",
         "1500 mts": "1500 metres", "1500m": "1500 metres",
         "volley ball": "volleyball", "kho kho": "kho-kho",
+        "table tennis": "table tennis (singles & doubles)",
+        "badminton": "badminton (singles & doubles)",
         "table tennis singles": "table tennis (singles & doubles)",
         "table tennis doubles": "table tennis (singles & doubles)",
         "badminton singles": "badminton (singles & doubles)",

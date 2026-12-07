@@ -22,6 +22,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.colleges = self.college_service.list_colleges()
         self.college_lookup = {f"{row['college_code']} · {row['name']}": row["id"] for row in self.colleges}
         self.event_lookup = {}
+        self.selected_student_id = None
         self._build()
         self.refresh_students()
 
@@ -59,7 +60,9 @@ class StudentManagementWindow(ctk.CTkToplevel):
 
         actions = ctk.CTkFrame(form, fg_color="transparent")
         actions.grid(row=4, column=0, columnspan=6, sticky="w", padx=8, pady=(0, 10))
-        ctk.CTkButton(actions, text="Save Student", command=self.save_student).pack(side="left", padx=(0, 8))
+        self.save_button = ctk.CTkButton(actions, text="Create Student", command=self.save_student)
+        self.save_button.pack(side="left", padx=(0, 8))
+        ctk.CTkButton(actions, text="Deactivate Selected", command=self.deactivate_selected, fg_color="#A33B3B").pack(side="left", padx=4)
         ctk.CTkButton(actions, text="Clear", command=self.clear_form, fg_color="gray").pack(side="left", padx=4)
 
         toolbar = ctk.CTkFrame(self, fg_color="transparent")
@@ -89,6 +92,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.table.configure(yscrollcommand=scroll.set)
         self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
         scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+        self.table.bind("<<TreeviewSelect>>", self.on_student_selected)
 
     def _bool_value(self, value):
         return value == "Yes"
@@ -111,16 +115,79 @@ class StudentManagementWindow(ctk.CTkToplevel):
                 "industrial_training_in_academic_schedule": self._bool_value(self.training_schedule_var.get()),
             }
             with get_connection() as connection:
-                StudentService(connection).create_student(payload)
+                service = StudentService(connection)
+                if self.selected_student_id is None:
+                    service.create_student(payload)
+                    message = "Student record created."
+                else:
+                    service.update_student(self.selected_student_id, payload)
+                    message = "Student record updated."
             self.clear_form()
             self.refresh_students()
-            messagebox.showinfo("Student saved", "Student record created.", parent=self)
+            messagebox.showinfo("Student saved", message, parent=self)
         except ValueError as exc:
             messagebox.showerror("Validation error", str(exc), parent=self)
         except Exception as exc:
             messagebox.showerror("Database error", str(exc), parent=self)
 
+    def on_student_selected(self, _event=None):
+        selection = self.table.selection()
+        if not selection:
+            return
+        student_id = int(selection[0])
+        try:
+            with get_connection() as connection:
+                row = StudentRepository(connection).get(student_id)
+            if row is None or not row["is_active"]:
+                return
+            self.selected_student_id = student_id
+            self.college_var.set(next(
+                (label for label, value in self.college_lookup.items() if value == row["college_id"]),
+                self.college_var.get(),
+            ))
+            self.pin_entry.configure(state="normal")
+            self.pin_entry.delete(0, "end")
+            self.pin_entry.insert(0, row["pin_number"])
+            self.pin_entry.configure(state="disabled")
+            for entry, value in (
+                (self.name_entry, row["participant_name"]),
+                (self.dob_entry, row["date_of_birth"]),
+                (self.branch_entry, row["year_or_branch"]),
+                (self.mobile_entry, row["mobile"]),
+            ):
+                entry.delete(0, "end")
+                entry.insert(0, value or "")
+            self.gender_var.set(row["gender"] or "Male")
+            self.regular_var.set("Yes" if row["regular_student"] else "No")
+            self.training_var.set("Yes" if row["industrial_training"] else "No")
+            self.training_schedule_var.set("Yes" if row["industrial_training_in_academic_schedule"] else "No")
+            self.save_button.configure(text="Update Student")
+        except Exception as exc:
+            messagebox.showerror("Student load failed", str(exc), parent=self)
+
+    def deactivate_selected(self):
+        selection = self.table.selection()
+        if not selection:
+            messagebox.showwarning("Select a student", "Select a student row first.", parent=self)
+            return
+        if not messagebox.askyesno(
+            "Confirm deactivation",
+            "Deactivate this student? Existing registrations and history will be retained.",
+            parent=self,
+        ):
+            return
+        try:
+            with get_connection() as connection:
+                StudentService(connection).deactivate_student(int(selection[0]))
+            self.clear_form()
+            self.refresh_students()
+        except Exception as exc:
+            messagebox.showerror("Deactivation failed", str(exc), parent=self)
+
     def clear_form(self):
+        self.selected_student_id = None
+        self.pin_entry.configure(state="normal")
+        self.save_button.configure(text="Create Student")
         for entry in (self.pin_entry, self.name_entry, self.dob_entry, self.branch_entry, self.mobile_entry):
             entry.delete(0, "end")
 

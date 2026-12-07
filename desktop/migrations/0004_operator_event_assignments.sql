@@ -21,10 +21,10 @@ CREATE INDEX idx_assignments_level_event
 CREATE INDEX idx_assignments_student_level
     ON event_assignments(student_id, competition_level_id);
 
--- Only old active entries become assignments. Rejected/withdrawn requests remain
--- in legacy_event_registrations for audit and are not treated as assigned participants.
+-- Only explicitly approved legacy entries become assignments. Pending, rejected and
+-- withdrawn requests remain archived and are not treated as assigned participants.
 INSERT INTO event_assignments
     (id, student_id, event_id, competition_level_id, chest_number, assigned_at, updated_at)
 SELECT id, student_id, event_id, competition_level_id, chest_number, registered_at, updated_at
 FROM legacy_event_registrations
-WHERE registration_status IN ('PENDING', 'APPROVED');
+WHERE registration_status = 'APPROVED';

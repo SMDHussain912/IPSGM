@@ -894,7 +894,7 @@ class EventResultsWindow(ctk.CTkToplevel):
 
     def _build(self):
         ctk.CTkLabel(self, text="Event Results & Points", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
-        ctk.CTkLabel(self, text="Record one result per college/event. Select every participant in a relay or team result; college points are counted once for that result.").pack(anchor="w", padx=20, pady=(0, 12))
+        ctk.CTkLabel(self, text="Record each placing separately. Select exactly one participant for an individual athletics result and all four relay members or the participating team roster for team results; college points are counted once per placing.").pack(anchor="w", padx=20, pady=(0, 12))
         filters = ctk.CTkFrame(self, fg_color="transparent")
         filters.pack(fill="x", padx=20, pady=(0, 8))
         self.event_var = tk.StringVar(value=next(iter(self.event_options), "No events"))

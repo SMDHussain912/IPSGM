@@ -729,12 +729,10 @@ class RoomManagementWindow(ctk.CTkToplevel):
         self.host_var = tk.StringVar(value=next(iter(self.college_options), ""))
         self.room_number_entry = ctk.CTkEntry(room_form, placeholder_text="Room number", width=160)
         self.room_capacity_entry = ctk.CTkEntry(room_form, placeholder_text="Capacity", width=120)
-        self.room_type_var = tk.StringVar(value="Student")
         ctk.CTkOptionMenu(room_form, values=list(self.college_options) or ["No colleges"], variable=self.host_var, width=260, state="normal" if self.college_options else "disabled").grid(row=1, column=0, padx=8, pady=8)
         self.room_number_entry.grid(row=1, column=1, padx=8, pady=8)
         self.room_capacity_entry.grid(row=1, column=2, padx=8, pady=8)
-        ctk.CTkOptionMenu(room_form, values=["Student", "Staff", "Mixed"], variable=self.room_type_var, width=120).grid(row=1, column=3, padx=8, pady=8)
-        ctk.CTkButton(room_form, text="Add Room", command=self.add_room, width=110).grid(row=1, column=4, padx=8, pady=8)
+        ctk.CTkButton(room_form, text="Add Room", command=self.add_room, width=110).grid(row=1, column=3, padx=8, pady=8)
 
         allocation_form = ctk.CTkFrame(self)
         allocation_form.pack(fill="x", padx=20, pady=(0, 10))
@@ -743,14 +741,12 @@ class RoomManagementWindow(ctk.CTkToplevel):
         self.participant_college_var = tk.StringVar(value=next(iter(self.college_options), ""))
         self.level_var = tk.StringVar(value="Regional")
         self.beds_entry = ctk.CTkEntry(allocation_form, placeholder_text="Beds allocated", width=120)
-        self.days_entry = ctk.CTkEntry(allocation_form, placeholder_text="Stay days", width=110)
         self.room_menu = ctk.CTkOptionMenu(allocation_form, values=["No rooms"], variable=self.room_var, width=250)
         self.room_menu.grid(row=1, column=0, padx=8, pady=8)
         ctk.CTkOptionMenu(allocation_form, values=list(self.college_options) or ["No colleges"], variable=self.participant_college_var, width=260, state="normal" if self.college_options else "disabled").grid(row=1, column=1, padx=8, pady=8)
         ctk.CTkOptionMenu(allocation_form, values=["Regional", "State"], variable=self.level_var, width=120).grid(row=1, column=2, padx=8, pady=8)
         self.beds_entry.grid(row=1, column=3, padx=8, pady=8)
-        self.days_entry.grid(row=1, column=4, padx=8, pady=8)
-        ctk.CTkButton(allocation_form, text="Allocate Beds", command=self.allocate_beds, width=130).grid(row=1, column=5, padx=8, pady=8)
+        ctk.CTkButton(allocation_form, text="Allocate Beds", command=self.allocate_beds, width=130).grid(row=1, column=4, padx=8, pady=8)
 
         toolbar = ctk.CTkFrame(self, fg_color="transparent")
         toolbar.pack(fill="x", padx=20, pady=(0, 8))
@@ -763,13 +759,13 @@ class RoomManagementWindow(ctk.CTkToplevel):
 
         frame = ctk.CTkFrame(self)
         frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
-        columns = ("room", "host", "college", "level", "allocated", "occupied", "days", "capacity")
+        columns = ("room", "host", "college", "level", "allocated", "occupied", "capacity")
         self.table = ttk.Treeview(frame, columns=columns, show="headings")
         for key, label, width in (
             ("room", "Room", 100), ("host", "Host college", 180),
             ("college", "Allocated to college", 220), ("level", "Level", 90),
             ("allocated", "Beds allocated", 100), ("occupied", "Occupied", 90),
-            ("days", "Stay days", 90), ("capacity", "Room capacity", 100),
+            ("capacity", "Room capacity", 100),
         ):
             self.table.heading(key, text=label)
             self.table.column(key, width=width, minwidth=70)
@@ -785,7 +781,7 @@ class RoomManagementWindow(ctk.CTkToplevel):
             with get_connection() as connection:
                 RoomAllocationService(connection).create_room(
                     host_college_id=host_id, room_number=self.room_number_entry.get(),
-                    capacity=capacity, room_type=self.room_type_var.get(),
+                    capacity=capacity,
                 )
             self.room_number_entry.delete(0, "end")
             self.room_capacity_entry.delete(0, "end")
@@ -814,7 +810,7 @@ class RoomManagementWindow(ctk.CTkToplevel):
                 self.table.insert("", "end", iid=str(row["id"]), values=(
                     row["room_number"], row["host_college"], row["participant_college"],
                     row["competition_level"], row["allocated_beds"], row["occupied_beds"],
-                    row["stay_days"], row["capacity"],
+                    row["capacity"],
                 ))
             self.count_label.configure(text=f"{len(allocations)} allocations")
         except Exception as exc:
@@ -832,10 +828,8 @@ class RoomManagementWindow(ctk.CTkToplevel):
                     room_id=room_id, participant_college_id=college_id,
                     competition_level=self.level_var.get(),
                     allocated_beds=int(self.beds_entry.get()),
-                    stay_days=int(self.days_entry.get() or "0"),
                 )
             self.beds_entry.delete(0, "end")
-            self.days_entry.delete(0, "end")
             self.refresh_rooms_and_allocations()
         except Exception as exc:
             messagebox.showerror("Room allocation failed", str(exc), parent=self)

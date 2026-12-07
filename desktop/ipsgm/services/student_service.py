@@ -5,12 +5,13 @@ import sqlite3
 from typing import Any
 
 from ipsgm.repositories.event_repository import EventRepository
+from ipsgm.repositories.participant_assignment_repository import ParticipantAssignmentRepository
 from ipsgm.repositories.student_repository import StudentRepository
 from ipsgm.services.participant_eligibility_service import ParticipantEligibilityService
 
 
 class StudentService:
-    """Coordinates student persistence, event registration and eligibility history."""
+    """Coordinates imported participant records and eligibility history."""
 
     def __init__(
         self,
@@ -20,6 +21,7 @@ class StudentService:
         self.connection = connection
         self.students = StudentRepository(connection)
         self.events = EventRepository(connection)
+        self.assignments = ParticipantAssignmentRepository(connection)
         self.eligibility = eligibility or ParticipantEligibilityService()
 
     def _competition_level_id(self, level: str) -> int:
@@ -99,11 +101,11 @@ class StudentService:
         if student is None:
             raise ValueError("Student not found.")
         level_id = self._competition_level_id(level)
-        registrations = self.events.list_student_registrations(student_id, level_id)
+        assignments = self.assignments.list_for_student(student_id, level_id)
         result = self.eligibility.evaluate(
             self._eligibility_student(student),
             level.title(),
-            proposed_events=[dict(row) for row in registrations],
+            proposed_events=[dict(row) for row in assignments],
         )
         self.connection.execute(
             """INSERT INTO eligibility_checks
@@ -115,35 +117,6 @@ class StudentService:
             ),
         )
         return result
-
-    def register_for_event(
-        self, student_id: int, event_id: int, competition_level: str
-    ) -> int:
-        level = competition_level.strip().upper()
-        if level not in {"REGIONAL", "STATE"}:
-            raise ValueError("Competition level must be Regional or State.")
-        student = self.students.get(student_id)
-        if student is None:
-            raise ValueError("Student not found.")
-        event = self.connection.execute(
-            "SELECT * FROM events WHERE id=? AND is_active=1", (event_id,)
-        ).fetchone()
-        if event is None:
-            raise ValueError("Active event not found.")
-        if event["gender_category"] in {"Male", "Female"} and student["gender"] != event["gender_category"]:
-            raise ValueError("Student gender does not match this event category.")
-
-        level_id = self._competition_level_id(level)
-        current = [dict(row) for row in self.events.list_student_registrations(student_id, level_id)]
-        proposed = dict(event)
-        proposed["competition_level"] = level.title()
-        evaluation = self.eligibility.evaluate(
-            self._eligibility_student(student), level.title(), proposed_events=current + [proposed]
-        )
-        if evaluation["status"] == "INELIGIBLE":
-            raise ValueError("Registration blocked: " + "; ".join(evaluation["errors"]))
-        return self.events.register(student_id, event_id, level_id)
-
 
     def update_student(self, student_id: int, data: dict[str, Any]) -> bool:
         required = ("participant_name",)

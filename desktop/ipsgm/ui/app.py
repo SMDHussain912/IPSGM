@@ -315,7 +315,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             except ValueError as exc:
                 messagebox.showerror("Mapping error", str(exc), parent=dialog)
                 return
-            valid_records = [                item["record"] for item in validation["records"] if not item["errors"]
+            valid_records = [
+                item["record"] for item in validation["records"] if not item["errors"]
             ]
             invalid_count = validation["summary"]["invalid"]
             if not valid_records:
@@ -353,6 +354,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                 preview_box.insert("end", f"\\nIMPORT COMPLETE · {outcome['inserted']} inserted · "
                     f"{len(outcome['duplicates'])} duplicates skipped · {outcome['invalid']} invalid skipped\\n")
                 preview_box.configure(state="disabled")
+                import_button.configure(state="disabled")
             except Exception as exc:
                 messagebox.showerror(
                     "Import failed",
@@ -360,7 +362,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     parent=dialog,
                 )
 
-        ctk.CTkButton(controls, text="Import Valid Rows", command=import_valid_rows, width=160).pack(side="left", padx=8)
+        import_button = ctk.CTkButton(controls, text="Import Valid Rows", command=import_valid_rows, width=160)
+        import_button.pack(side="left", padx=8)
         ctk.CTkButton(controls, text="Close", command=dialog.destroy, width=100, fg_color="gray").pack(side="right")
         sheet_picker.configure(command=lambda _value: (build_mapping_rows(), validate_preview()))
         build_mapping_rows()

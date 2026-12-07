@@ -1,0 +1,115 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from ipsgm.database.connection import get_connection
+from ipsgm.database.migrations import run_migrations
+from ipsgm.services.event_service import EventService
+from ipsgm.services.participant_assignment_service import ParticipantAssignmentService
+
+
+class ParticipantAssignmentServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.connection_context = get_connection(Path(self.temp_dir.name) / "assignments.sqlite3")
+        self.connection = self.connection_context.__enter__()
+        run_migrations(self.connection, Path(__file__).resolve().parents[1] / "migrations")
+        self.connection.execute(
+            "INSERT INTO colleges (college_code, name) VALUES ('010', 'Test Polytechnic')"
+        )
+        self.college_id = self.connection.execute(
+            "SELECT id FROM colleges WHERE college_code='010'"
+        ).fetchone()["id"]
+        self.student_id = self.connection.execute(
+            """INSERT INTO students
+               (college_id, pin_number, participant_name, gender, date_of_birth,
+                regular_student, industrial_training, industrial_training_in_academic_schedule)
+               VALUES (?, '26010-CM-001', 'Student One', 'Male', '2007-05-01', 1, 0, 0)""",
+            (self.college_id,),
+        ).lastrowid
+        self.events = EventService(self.connection)
+        self.assignments = ParticipantAssignmentService(self.connection)
+
+    def tearDown(self):
+        self.connection_context.__exit__(None, None, None)
+        self.temp_dir.cleanup()
+
+    def create_event(self, code, name, event_type="track", category="Male"):
+        return self.events.create_event({
+            "event_code": code, "event_name": name, "sport_type": "Athletics",
+            "event_type": event_type, "gender_category": category,
+        })
+
+    def test_operator_assignment_generates_chest_number(self):
+        event_id = self.create_event("KBD", "Kabaddi", event_type=None)
+        outcome = self.assignments.assign(
+            student_id=self.student_id, event_id=event_id, competition_level="Regional"
+        )
+        self.assertEqual(outcome["chest_number"], "010-kbd-01")
+        row = self.connection.execute(
+            "SELECT chest_number FROM event_assignments WHERE id=?",
+            (outcome["assignment_id"],),
+        ).fetchone()
+        self.assertEqual(row["chest_number"], "010-kbd-01")
+
+    def test_chest_number_sequence_increments_per_college_and_event(self):
+        first = self.create_event("100M", "100 Metres")
+        second = self.create_event("200M", "200 Metres")
+        one = self.assignments.assign(
+            student_id=self.student_id, event_id=first, competition_level="Regional"
+        )
+        self.assignments.unassign(one["assignment_id"])
+        two = self.assignments.assign(
+            student_id=self.student_id, event_id=first, competition_level="Regional"
+        )
+        other = self.assignments.assign(
+            student_id=self.student_id, event_id=second, competition_level="Regional"
+        )
+        self.assertEqual(two["chest_number"], "010-100m-02")
+        self.assertEqual(other["chest_number"], "010-200m-01")
+
+    def test_gender_mismatch_is_blocked(self):
+        event_id = self.create_event("100F", "100 Metres Women", category="Female")
+        with self.assertRaisesRegex(ValueError, "gender does not match"):
+            self.assignments.assign(
+                student_id=self.student_id, event_id=event_id, competition_level="Regional"
+            )
+
+    def test_athletics_limit_is_enforced_for_assignments(self):
+        for index in range(3):
+            event_id = self.create_event(f"T{index}", f"Track {index}")
+            self.assignments.assign(
+                student_id=self.student_id, event_id=event_id, competition_level="Regional"
+            )
+        fourth = self.create_event("T4", "Track 4")
+        with self.assertRaisesRegex(ValueError, "maximum is 3"):
+            self.assignments.assign(
+                student_id=self.student_id, event_id=fourth, competition_level="Regional"
+            )
+
+    def test_duplicate_assignment_is_rejected(self):
+        event_id = self.create_event("100M", "100 Metres")
+        self.assignments.assign(
+            student_id=self.student_id, event_id=event_id, competition_level="Regional"
+        )
+        with self.assertRaises(Exception):
+            self.assignments.assign(
+                student_id=self.student_id, event_id=event_id, competition_level="Regional"
+            )
+
+    def test_assignment_list_filters_by_level_and_unassigns(self):
+        event_id = self.create_event("100M", "100 Metres")
+        outcome = self.assignments.assign(
+            student_id=self.student_id, event_id=event_id, competition_level="Regional"
+        )
+        rows = self.assignments.list_assignments(
+            college_id=self.college_id, event_id=event_id, competition_level="Regional"
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["chest_number"], outcome["chest_number"])
+        self.assignments.unassign(outcome["assignment_id"])
+        self.assertEqual(self.assignments.list_assignments(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

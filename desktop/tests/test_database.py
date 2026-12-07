@@ -18,14 +18,14 @@ class DatabaseFoundationTests(unittest.TestCase):
     def test_initial_schema_and_seed_levels(self):
         with get_connection(self.database_path) as connection:
             applied = run_migrations(connection, self.migrations_dir)
-            self.assertEqual(applied, ["0001_initial_schema.sql"])
+            self.assertEqual(applied, ["0001_initial_schema.sql", "0002_students_events_eligibility.sql"])
             rows = connection.execute("SELECT code FROM competition_levels ORDER BY id").fetchall()
             self.assertEqual([row["code"] for row in rows], ["REGIONAL", "STATE"])
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='colleges'").fetchone())
 
     def test_migrations_are_idempotent(self):
         with get_connection(self.database_path) as connection:
-            self.assertEqual(len(run_migrations(connection, self.migrations_dir)), 1)
+            self.assertEqual(len(run_migrations(connection, self.migrations_dir)), 2)
             self.assertEqual(run_migrations(connection, self.migrations_dir), [])
 
     def test_foreign_keys_enabled(self):

@@ -12,9 +12,10 @@ CREATE TABLE college_category_limits (
     id INTEGER PRIMARY KEY,
     sport_type TEXT NOT NULL CHECK (sport_type IN ('athletics', 'games')),
     gender_category TEXT NOT NULL CHECK (gender_category IN ('Male', 'Female')),
+    event_group TEXT NOT NULL CHECK (event_group IN ('INDIVIDUAL', 'RELAY')),
     max_total INTEGER NOT NULL CHECK (max_total > 0),
     source_page INTEGER NOT NULL DEFAULT 8,
-    UNIQUE (sport_type, gender_category)
+    UNIQUE (sport_type, gender_category, event_group)
 );
 
 INSERT INTO events (event_code,event_name,sport_type,event_type,gender_category,chest_short_code) VALUES
@@ -67,9 +68,9 @@ SELECT id,
       WHEN event_code LIKE '%chess' THEN 1
       WHEN event_code LIKE '%volleyball' THEN 6
       WHEN event_code LIKE '%kabaddi' THEN 7
-      WHEN event_code LIKE '%table-tennis' THEN 3
-      WHEN event_code LIKE '%badminton' THEN 3
-      WHEN event_code LIKE '%ball-badminton' THEN 6
+      WHEN event_code LIKE '%table-tennis' THEN 0
+      WHEN event_code LIKE '%badminton' THEN 0
+      WHEN event_code LIKE '%ball-badminton' THEN 5
       WHEN event_code LIKE '%kho-kho' THEN 9
       WHEN event_code LIKE '%cricket' THEN 11
     END,
@@ -86,4 +87,5 @@ SELECT id,
 FROM events WHERE sport_type='games';
 
 INSERT INTO college_category_limits (sport_type,gender_category,max_total,source_page)
-VALUES ('athletics','Male',22,8),('athletics','Female',18,8);
+VALUES ('athletics','Male','INDIVIDUAL',22,8),('athletics','Male','RELAY',8,8),
+       ('athletics','Female','INDIVIDUAL',18,8),('athletics','Female','RELAY',4,8);

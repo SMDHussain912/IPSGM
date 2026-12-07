@@ -893,7 +893,16 @@ class EventResultsWindow(ctk.CTkToplevel):
         ctk.CTkOptionMenu(filters, values=["Regional", "State"], variable=self.level_var, width=130, command=lambda _v: (self.refresh_participants(), self.refresh_results())).grid(row=1, column=0, padx=10, pady=(0, 10), sticky="w")
         ctk.CTkOptionMenu(filters, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=300, command=lambda _v: self.refresh_participants()).grid(row=1, column=1, padx=10, pady=(0, 10), sticky="w")
         ctk.CTkOptionMenu(filters, values=list(self.event_options) or ["No events"], variable=self.event_var, width=300, command=lambda _v: (self.refresh_participants(), self.refresh_results())).grid(row=1, column=2, padx=10, pady=(0, 10), sticky="w")
-        ctk.CTkButton(filters, text="Refresh", command=lambda: (self.refresh_participants(), self.refresh_results()), width=90).grid(row=1, column=3, padx=10, pady=(0, 10))
+        self.championship_var = tk.StringVar(value="Overall")
+        ctk.CTkLabel(filters, text="Standings").grid(row=0, column=3, padx=10, pady=(10, 2), sticky="w")
+        ctk.CTkOptionMenu(
+            filters,
+            values=["Overall", "Boys Sports", "Girls Sports", "Boys Individual Sports",
+                    "Girls Individual Sports", "Boys Games", "Girls Games"],
+            variable=self.championship_var, width=210,
+            command=lambda _v: self.refresh_results(),
+        ).grid(row=1, column=3, padx=10, pady=(0, 10))
+        ctk.CTkButton(filters, text="Refresh", command=lambda: (self.refresh_participants(), self.refresh_results()), width=90).grid(row=1, column=4, padx=10, pady=(0, 10))
 
         entry = ctk.CTkFrame(self)
         entry.pack(fill="x", padx=20, pady=(0, 12))
@@ -1008,8 +1017,15 @@ class EventResultsWindow(ctk.CTkToplevel):
                 rows = service.list_event_results(
                     competition_level=self.level_var.get(), event_id=event_id
                 )
+                category = self.championship_var.get()
+                sport_type = "games" if category.endswith("Games") else "athletics" if "Sports" in category else None
+                gender = "Male" if category.startswith("Boys") else "Female" if category.startswith("Girls") else None
+                event_group = "INDIVIDUAL" if "Individual Sports" in category else None
                 standings = service.college_standings(
-                    competition_level=self.level_var.get()
+                    competition_level=self.level_var.get(),
+                    sport_type=sport_type,
+                    gender_category=gender,
+                    event_group=event_group,
                 )
             self.results_table.delete(*self.results_table.get_children())
             for row in rows:

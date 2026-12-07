@@ -18,16 +18,14 @@ from ipsgm.services.participant_import_service import ParticipantImportService
 from ipsgm.database.connection import get_connection
 from ipsgm.services.local_mapping_assistant import LocalMappingAssistant, LocalModelError
 
-FORM_FIELDS = [
-    ("college_code", "College Code"),
-    ("name", "College Name"),
+COLLEGE_FORM_FIELDS = (
+    ("college_code", "College code"),
+    ("name", "College name"),
     ("district", "District"),
-    ("address", "Address"),
-    ("contact_person", "Contact Person"),
-    ("contact_phone", "Contact Phone"),
-    ("contact_email", "Contact Email"),
-    ("student_strength", "Total Student Strength"),
-]
+    ("student_strength", "Total student strength"),
+    ("contact_person", "Coordinator / contact person"),
+    ("contact_phone", "Contact phone"),
+)
 
 
 class IPSGMApplication(ctk.CTk if ctk else tk.Tk):

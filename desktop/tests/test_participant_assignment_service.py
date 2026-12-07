@@ -34,14 +34,14 @@ class ParticipantAssignmentServiceTests(unittest.TestCase):
         self.connection_context.__exit__(None, None, None)
         self.temp_dir.cleanup()
 
-    def create_event(self, code, name, event_type="track", category="Male"):
+    def create_event(self, code, name, event_type="track", category="Male", sport_type="Athletics"):
         return self.events.create_event({
-            "event_code": code, "event_name": name, "sport_type": "Athletics",
+            "event_code": code, "event_name": name, "sport_type": sport_type,
             "event_type": event_type, "gender_category": category,
         })
 
     def test_operator_assignment_generates_chest_number(self):
-        event_id = self.create_event("KBD", "Kabaddi", event_type=None)
+        event_id = self.create_event("KBD", "Kabaddi", event_type=None, sport_type="Games")
         outcome = self.assignments.assign(
             student_id=self.student_id, event_id=event_id, competition_level="Regional"
         )

@@ -107,7 +107,8 @@ class EventPointsService:
     def college_standings(self, *, competition_level: str | None = None,
                           sport_type: str | None = None,
                           gender_category: str | None = None,
-                          event_id: int | None = None):
+                          event_id: int | None = None,
+                          event_group: str | None = None):
         clauses = []
         params = []
         if competition_level:
@@ -122,6 +123,10 @@ class EventPointsService:
         if event_id is not None:
             clauses.append("e.id=?")
             params.append(int(event_id))
+        if event_group == "INDIVIDUAL":
+            clauses.append("e.sport_type='athletics' AND e.event_code NOT LIKE '%100x4' AND e.event_code NOT LIKE '%400x4'")
+        elif event_group == "RELAY":
+            clauses.append("e.sport_type='athletics' AND (e.event_code LIKE '%100x4' OR e.event_code LIKE '%400x4')")
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         rows = self.connection.execute(
             """SELECT c.id AS college_id, c.college_code, c.name AS college_name,

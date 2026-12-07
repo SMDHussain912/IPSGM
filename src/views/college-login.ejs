@@ -1,4 +1,10 @@
 <%- include("partials/head",{title:"College Login | IPSGM 2026–27",hideParticipants:true}) %>
+<style>
+  .college-password-wrap{position:relative}
+  .college-password-wrap input{box-sizing:border-box;width:100%;padding-right:76px!important}
+  .college-password-toggle{position:absolute;top:50%;right:10px;transform:translateY(-50%);padding:7px 9px;border:0;border-radius:8px;background:#edf4ff;color:#2454a6;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+  .college-password-toggle:focus-visible{outline:3px solid rgba(52,120,229,.35);outline-offset:2px}
+</style>
 <section class="college-login">
   <div class="college-login-card">
     <p class="tag">COLLEGE PORTAL</p>
@@ -12,7 +18,10 @@
       </div>
       <div class="college-login-field">
         <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+        <div class="college-password-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+          <button class="college-password-toggle" type="button" id="toggleCollegePassword" aria-controls="password" aria-pressed="false">Show</button>
+        </div>
       </div>
       <button class="btn college-login-submit" type="submit">Sign in to College Portal</button>
     </form>
@@ -23,6 +32,13 @@
   </div>
 </section>
 <script>
+  document.getElementById("toggleCollegePassword")?.addEventListener("click", function () {
+    const password = document.getElementById("password");
+    const visible = password.type === "password";
+    password.type = visible ? "text" : "password";
+    this.textContent = visible ? "Hide" : "Show";
+    this.setAttribute("aria-pressed", String(visible));
+  });
   document.getElementById("forgotPasswordButton")?.addEventListener("click", function () {
     const help = document.getElementById("forgotPasswordHelp");
     const expanded = this.getAttribute("aria-expanded") === "true";

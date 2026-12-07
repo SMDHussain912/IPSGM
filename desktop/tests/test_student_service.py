@@ -71,6 +71,36 @@ class StudentServiceTests(unittest.TestCase):
         self.assertEqual(saved["status"], result["status"])
         self.assertIn(result["rule_version"], saved["details_json"])
 
+    def test_student_can_be_updated_without_changing_pin_or_college(self):
+        student_id = self.create_student()
+        self.service.update_student(student_id, {
+            "participant_name": "  Updated   Name ",
+            "gender": "Female",
+            "date_of_birth": "2007-06-01",
+            "year_or_branch": "2nd Year CM",
+            "mobile": "9876543210",
+            "regular_student": True,
+            "industrial_training": False,
+            "industrial_training_in_academic_schedule": False,
+        })
+        row = self.connection.execute(
+            "SELECT * FROM students WHERE id=?", (student_id,)
+        ).fetchone()
+        self.assertEqual(row["participant_name"], "Updated Name")
+        self.assertEqual(row["gender"], "Female")
+        self.assertEqual(row["pin_number"], "26010-CM-001")
+        self.assertEqual(row["college_id"], self.college_id)
+
+    def test_student_can_be_soft_deactivated(self):
+        student_id = self.create_student()
+        self.assertTrue(self.service.deactivate_student(student_id))
+        row = self.connection.execute(
+            "SELECT is_active FROM students WHERE id=?", (student_id,)
+        ).fetchone()
+        self.assertEqual(row["is_active"], 0)
+        with self.assertRaisesRegex(ValueError, "not found"):
+            self.service.deactivate_student(student_id)
+
     def test_gender_alias_is_normalized(self):
         student_id = self.create_student(gender="m")
         row = self.connection.execute(

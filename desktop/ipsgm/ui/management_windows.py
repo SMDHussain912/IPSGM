@@ -21,6 +21,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.college_service = CollegeService()
         self.colleges = self.college_service.list_colleges()
         self.college_lookup = {f"{row['college_code']} · {row['name']}": row["id"] for row in self.colleges}
+        self.event_lookup = {}
         self._build()
         self.refresh_students()
 
@@ -69,6 +70,10 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.level_var = tk.StringVar(value="Regional")
         ctk.CTkOptionMenu(toolbar, values=["Regional", "State"], variable=self.level_var, width=120).pack(side="left", padx=8)
         ctk.CTkButton(toolbar, text="Check Eligibility", command=self.check_eligibility, width=145).pack(side="left", padx=4)
+        self.event_var = tk.StringVar(value="No events available")
+        self.event_menu = ctk.CTkOptionMenu(toolbar, values=["No events available"], variable=self.event_var, width=230)
+        self.event_menu.pack(side="left", padx=6)
+        ctk.CTkButton(toolbar, text="Register Selected", command=self.register_selected_student, width=145).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 students")
         self.count_label.pack(side="right")
 
@@ -133,8 +138,34 @@ class StudentManagementWindow(ctk.CTkToplevel):
                     row["year_or_branch"] or "", row["mobile"] or "",
                 ))
             self.count_label.configure(text=f"{len(rows)} students")
+            with get_connection() as connection:
+                events = EventService(connection).list_events()
+            self.event_lookup = {f"{row['event_code']} · {row['event_name']}": row["id"] for row in events}
+            options = list(self.event_lookup) or ["No events available"]
+            self.event_menu.configure(values=options, state="normal" if self.event_lookup else "disabled")
+            self.event_var.set(options[0])
         except Exception as exc:
             messagebox.showerror("Database error", str(exc), parent=self)
+
+    def register_selected_student(self):
+        selection = self.table.selection()
+        if not selection:
+            messagebox.showwarning("Select a student", "Select a student row first.", parent=self)
+            return
+        event_id = self.event_lookup.get(self.event_var.get())
+        if event_id is None:
+            messagebox.showwarning("No events", "Create an event before registering participants.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                StudentService(connection).register_for_event(
+                    int(selection[0]), event_id, self.level_var.get()
+                )
+            messagebox.showinfo("Registration saved", "Student registered for the selected event.", parent=self)
+        except ValueError as exc:
+            messagebox.showerror("Registration blocked", str(exc), parent=self)
+        except Exception as exc:
+            messagebox.showerror("Registration failed", str(exc), parent=self)
 
     def check_eligibility(self):
         selection = self.table.selection()

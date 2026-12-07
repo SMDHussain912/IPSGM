@@ -1,6 +1,6 @@
 /**
- * Create missing IPSGM college portal accounts from existing college names in
- * registrations, staff_registrations, and team_registrations.
+ * Create missing IPSGM college portal accounts from the local data/colleges.json file.
+ * Add college names to that JSON array before running this script.
  *
  * Run: node scripts/create-college-accounts.js
  * Required .env: SUPABASE_URL, SUPABASE_SECRET_KEY (server-only secret key)
@@ -24,7 +24,6 @@ const academicYear = "2026";
 const year = academicYear.slice(-2);
 const usernamePrefix = `ipsgm${year}-`;
 const PAGE_SIZE = 1000;
-const sourceTables = ["registrations", "staff_registrations", "team_registrations"];
 const supabase = createClient(supabaseUrl, supabaseSecretKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
@@ -80,20 +79,6 @@ function makePasswordHash(password) {
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
   return `scrypt$${salt}$${hash}`;
 }
-async function readAllCollegeNames(table) {
-  const names = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from(table).select("institution_name")
-      .not("institution_name", "is", null).range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw new Error(`Could not read ${table}: ${error.message}`);
-    for (const row of data || []) {
-      const name = normalizeCollegeName(row.institution_name);
-      if (name) names.push(name);
-    }
-    if (!data || data.length < PAGE_SIZE) break;
-  }
-  return names;
-}
 async function readExistingAccounts() {
   const accounts = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -108,9 +93,23 @@ async function readExistingAccounts() {
   return accounts;
 }
 async function main() {
-  const sourceRows = await Promise.all(sourceTables.map(readAllCollegeNames));
+  const collegesFile = path.resolve(__dirname, "..", "data", "colleges.json");
+  let configuredColleges;
+  try {
+    configuredColleges = JSON.parse(await fs.promises.readFile(collegesFile, "utf8"));
+  } catch (error) {
+    throw new Error(`Could not read ${collegesFile}: ${error.message}`);
+  }
+  if (!Array.isArray(configuredColleges)) {
+    throw new Error("data/colleges.json must contain a JSON array of college-name strings.");
+  }
   const collegesByKey = new Map();
-  for (const name of sourceRows.flat()) {
+  for (const entry of configuredColleges) {
+    if (typeof entry !== "string") {
+      throw new Error("Every item in data/colleges.json must be a college-name string.");
+    }
+    const name = normalizeCollegeName(entry);
+    if (!name) continue;
     const key = name.toLocaleLowerCase("en-IN");
     if (!collegesByKey.has(key)) collegesByKey.set(key, name);
   }

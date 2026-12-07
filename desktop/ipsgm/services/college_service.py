@@ -15,6 +15,16 @@ class CollegeService:
     @staticmethod
     def _normalize(data: dict[str, Any]) -> dict[str, str | None]:
         normalized = {field: (str(data.get(field) or "").strip() or None) for field in FIELDS}
+        raw_strength = data.get("student_strength")
+        if raw_strength in (None, ""):
+            normalized["student_strength"] = None
+        else:
+            try:
+                normalized["student_strength"] = int(raw_strength)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Total student strength must be a whole number.") from exc
+            if normalized["student_strength"] < 0:
+                raise ValueError("Total student strength cannot be negative.")
         normalized["college_code"] = (normalized["college_code"] or "").upper()
         normalized["name"] = normalized["name"] or ""
         if not normalized["college_code"]:

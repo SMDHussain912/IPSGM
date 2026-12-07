@@ -92,7 +92,48 @@ class ParticipantAssignmentService:
         college = self.connection.execute(
             "SELECT college_code FROM colleges WHERE id=?", (student["college_id"],)
         ).fetchone()
-        chest_number = self._next_chest_number(college["college_code"], event["event_code"])
+        event_limit = self.connection.execute(
+            "SELECT max_on_field, max_substitutes FROM event_participation_limits WHERE event_id=?",
+            (event_id,),
+        ).fetchone()
+        if event_limit is not None:
+            assigned_count = self.connection.execute(
+                """SELECT COUNT(*) FROM event_assignments a
+                   JOIN students s ON s.id=a.student_id
+                   WHERE s.college_id=? AND s.gender=? AND a.event_id=?
+                     AND a.competition_level_id=? AND a.is_active=1""",
+                (student["college_id"], student["gender"], event_id, level_id),
+            ).fetchone()[0]
+            event_capacity = int(event_limit["max_on_field"]) + int(event_limit["max_substitutes"])
+            if assigned_count >= event_capacity:
+                raise ValueError(
+                    f"College event limit reached for {event['event_name']} "
+                    f"({assigned_count}/{event_capacity} participants including substitutes)."
+                )
+        if event["sport_type"] == "athletics":
+            category_limit = self.connection.execute(
+                """SELECT max_total FROM college_category_limits
+                   WHERE sport_type='athletics' AND gender_category=?""",
+                (student["gender"],),
+            ).fetchone()
+            if category_limit is not None:
+                total_athletics = self.connection.execute(
+                    """SELECT COUNT(*) FROM event_assignments a
+                       JOIN students s ON s.id=a.student_id
+                       JOIN events e ON e.id=a.event_id
+                       WHERE s.college_id=? AND s.gender=?
+                         AND a.competition_level_id=? AND a.is_active=1
+                         AND e.sport_type='athletics'""",
+                    (student["college_id"], student["gender"], level_id),
+                ).fetchone()[0]
+                if total_athletics >= int(category_limit["max_total"]):
+                    raise ValueError(
+                        f"College athletics limit reached for {student['gender']} "
+                        f"({total_athletics}/{category_limit['max_total']} participants)."
+                    )
+        chest_number = self._next_chest_number(
+            college["college_code"], event["chest_short_code"] or event["event_code"]
+        )
         try:
             assignment_id = self.assignments.create(student_id, event_id, level_id, chest_number)
         except sqlite3.IntegrityError as exc:

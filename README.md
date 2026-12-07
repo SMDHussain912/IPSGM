@@ -1,27 +1,40 @@
-# IPSGM Regional Registration
+# IPSGM Desktop Management
 
-Student and eligible staff registration portal for the Polytechnic Sports & Games Meet 2026–27, organised by **Andhra Polytechnic, Kakinada**.
+Offline, single-operator desktop application for the Inter Polytechnic Sports and Games Meet.
 
-## Competition schedule
-- **Regional Level:** 28 December 2026 to 2 January 2027
-- **State Level:** 27 to 29 January 2027
+## Current platform
+- Python 3.11+
+- CustomTkinter desktop UI
+- SQLite local database (Python standard library; no external database server)
+- Windows and Linux targets
 
-The portal currently accepts Regional Level registrations. Student fee: ₹400. Staff fee: ₹500 per event.
+## Run
+```bash
+cd desktop
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+python -m pip install -r requirements.txt
+python main.py
+```
 
-## Registration
-- Students select their Polytechnic from the official college-code catalog and choose their diploma branch.
-- Student PIN format: `YYCCC-BB-NNN` (joining year, college code, branch code, student number).
-- Athletics and Games can be selected together, subject to the configured category limits.
-- Staff registration is a separate flow and uses the eligible staff events.
+## Tests
+```bash
+cd desktop
+python -m unittest discover -s tests -v
+```
 
-## Stack
-Node.js, Express.js, EJS and PostgreSQL using the native `pg` package. No Prisma or ORM is used.
+Application data is stored in the operating-system user data directory. Set `IPSGM_DATA_DIR` to override it. The database is created automatically on first launch.
 
-## Run in Termux
-1. Install Node.js and PostgreSQL in Termux.
-2. Start PostgreSQL and create a database named `ipsgm`.
-3. Copy `.env.example` to `.env` and configure `DATABASE_URL`.
-4. Run `npm install`.
-5. Run `npm start`.
+## Development status
+- [x] Phase 0: desktop foundation and SQLite migrations
+- [x] Phase 1: college CRUD, search, validation and soft deactivation
+- [ ] Phase 2: college-specific Excel import and preview
+- [ ] Phase 3: student records and eligibility
+- [ ] Phase 4: events and participation
+- [ ] Phase 5: chest numbers
+- [ ] Phase 6: finance and accommodation
+- [ ] Phase 7: results and points
+- [ ] Phase 8: reports and exports
+- [ ] Phase 9: packaging and release testing
 
-The app creates and updates its PostgreSQL schema automatically on startup. Registration data is stored for a separate future admin/reporting application.
+No web server or remote database is part of this desktop application.

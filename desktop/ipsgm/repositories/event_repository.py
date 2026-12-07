@@ -13,8 +13,8 @@ class EventRepository:
     def create_event(self, data: dict[str, Any]) -> int:
         cursor = self.connection.execute(
             """INSERT INTO events
-               (event_code, event_name, sport_type, event_type, gender_category)
-               VALUES (:event_code, :event_name, :sport_type, :event_type, :gender_category)""",
+               (event_code, event_name, sport_type, event_type, gender_category, chest_short_code)
+               VALUES (:event_code, :event_name, :sport_type, :event_type, :gender_category, :chest_short_code)""",
             data,
         )
         return int(cursor.lastrowid)

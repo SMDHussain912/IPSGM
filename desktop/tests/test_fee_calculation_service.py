@@ -6,6 +6,7 @@ from ipsgm.database.connection import get_connection
 from ipsgm.database.migrations import run_migrations
 from ipsgm.services.fee_calculation_service import FeeCalculationService
 from ipsgm.services.staff_service import StaffService
+from ipsgm.services.room_allocation_service import RoomAllocationService
 
 
 class FeeCalculationServiceTests(unittest.TestCase):
@@ -88,18 +89,25 @@ class FeeCalculationServiceTests(unittest.TestCase):
         self.assertEqual(result["institution_contribution"], 750.0)
 
     def test_accommodation_and_officiating_honorarium_are_separated(self):
+        rooms = RoomAllocationService(self.connection)
+        room_id = rooms.create_room(
+            host_college_id=self.college_id, room_number="A-101", capacity=10
+        )
+        allocation_id = rooms.allocate_room(
+            room_id=room_id, participant_college_id=self.college_id,
+            competition_level="Regional", allocated_beds=5, stay_days=3,
+        )
+        rooms.set_occupancy(allocation_id, 5)
         result = self.fees.calculate_college(
             college_id=self.college_id,
             competition_level="Regional",
-            participant_accommodation_days={self.student_id: 3},
-            participating_faculty_accommodation_days={self.faculty_id: 2},
             officiating_faculty_days={self.officiating_id: 2},
         )
         accommodation = next(
             line for line in result["lines"]
             if line["description"] == "Participant/team-member accommodation"
         )
-        self.assertEqual(accommodation["amount"], 2000.0)
+        self.assertEqual(accommodation["amount"], 6000.0)
         self.assertEqual(result["host_expense_total"], 1000.0)
         self.assertNotIn("Officiating umpire/referee honorarium",
                          [line["description"] for line in result["lines"]])

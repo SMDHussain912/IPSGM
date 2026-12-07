@@ -76,6 +76,24 @@ class StaffService:
         ).fetchone()
         if level is None:
             raise ValueError("Competition level must be Regional or State.")
+        limit = self.connection.execute(
+            """SELECT max_on_field, max_substitutes
+               FROM staff_event_participation_limits WHERE staff_event_id=?""",
+            (staff_event_id,),
+        ).fetchone()
+        if limit is not None:
+            current_count = self.connection.execute(
+                """SELECT COUNT(*) FROM staff_event_assignments a
+                   JOIN staff_members s ON s.id=a.staff_id
+                   WHERE s.college_id=? AND a.staff_event_id=?
+                     AND a.competition_level_id=?""",
+                (staff["college_id"], staff_event_id, level["id"]),
+            ).fetchone()[0]
+            capacity = int(limit["max_on_field"]) + int(limit["max_substitutes"])
+            if current_count >= capacity:
+                raise ValueError(
+                    f"College staff-event limit reached ({current_count}/{capacity})."
+                )
         cursor = self.connection.execute(
             """INSERT INTO staff_event_assignments
                (staff_id, staff_event_id, competition_level_id)

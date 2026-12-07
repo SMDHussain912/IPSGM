@@ -16,7 +16,7 @@ from ipsgm.services.participant_assignment_service import ParticipantAssignmentS
 class StudentManagementWindow(ctk.CTkToplevel):
     def __init__(self, master):
         super().__init__(master)
-        self.title("Student Management")
+        self.title("Participant Management")
         self.geometry("1180x760")
         self.minsize(980, 650)
         self.college_service = CollegeService()
@@ -28,7 +28,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.refresh_students()
 
     def _build(self):
-        ctk.CTkLabel(self, text="Student Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
+        ctk.CTkLabel(self, text="Participant Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
         ctk.CTkLabel(self, text="Manage participant records imported from college workbooks.").pack(anchor="w", padx=20, pady=(0, 12))
 
         form = ctk.CTkFrame(self)
@@ -61,7 +61,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
 
         actions = ctk.CTkFrame(form, fg_color="transparent")
         actions.grid(row=4, column=0, columnspan=6, sticky="w", padx=8, pady=(0, 10))
-        self.save_button = ctk.CTkButton(actions, text="Create Student", command=self.save_student)
+        self.save_button = ctk.CTkButton(actions, text="Create Participant", command=self.save_student)
         self.save_button.pack(side="left", padx=(0, 8))
         ctk.CTkButton(actions, text="Deactivate Selected", command=self.deactivate_selected, fg_color="#A33B3B").pack(side="left", padx=4)
         ctk.CTkButton(actions, text="Clear", command=self.clear_form, fg_color="gray").pack(side="left", padx=4)
@@ -119,13 +119,13 @@ class StudentManagementWindow(ctk.CTkToplevel):
                 service = StudentService(connection)
                 if self.selected_student_id is None:
                     service.create_student(payload)
-                    message = "Student record created."
+                    message = "Participant record created."
                 else:
                     service.update_student(self.selected_student_id, payload)
-                    message = "Student record updated."
+                    message = "Participant record updated."
             self.clear_form()
             self.refresh_students()
-            messagebox.showinfo("Student saved", message, parent=self)
+            messagebox.showinfo("Participant saved", message, parent=self)
         except ValueError as exc:
             messagebox.showerror("Validation error", str(exc), parent=self)
         except Exception as exc:
@@ -162,14 +162,14 @@ class StudentManagementWindow(ctk.CTkToplevel):
             self.regular_var.set("Unknown" if row["regular_student"] is None else "Yes" if row["regular_student"] else "No")
             self.training_var.set("Unknown" if row["industrial_training"] is None else "Yes" if row["industrial_training"] else "No")
             self.training_schedule_var.set("Unknown" if row["industrial_training_in_academic_schedule"] is None else "Yes" if row["industrial_training_in_academic_schedule"] else "No")
-            self.save_button.configure(text="Update Student")
+            self.save_button.configure(text="Update Participant")
         except Exception as exc:
-            messagebox.showerror("Student load failed", str(exc), parent=self)
+            messagebox.showerror("Participant load failed", str(exc), parent=self)
 
     def deactivate_selected(self):
         selection = self.table.selection()
         if not selection:
-            messagebox.showwarning("Select a student", "Select a student row first.", parent=self)
+            messagebox.showwarning("Select a participant", "Select a participant row first.", parent=self)
             return
         if not messagebox.askyesno(
             "Confirm deactivation",
@@ -183,12 +183,12 @@ class StudentManagementWindow(ctk.CTkToplevel):
             self.clear_form()
             self.refresh_students()
         except Exception as exc:
-            messagebox.showerror("Deactivation failed", str(exc), parent=self)
+            messagebox.showerror("Participant deactivation failed", str(exc), parent=self)
 
     def clear_form(self):
         self.selected_student_id = None
         self.pin_entry.configure(state="normal")
-        self.save_button.configure(text="Create Student")
+        self.save_button.configure(text="Create Participant")
         for entry in (self.pin_entry, self.name_entry, self.dob_entry, self.branch_entry, self.mobile_entry):
             entry.delete(0, "end")
 

@@ -73,6 +73,27 @@ class ParticipantAssignmentService:
             raise ValueError("Participant gender does not match this event category.")
 
         level_id = self._level_id(competition_level)
+        if str(competition_level).strip().upper() == "STATE":
+            regional_level = self.connection.execute(
+                "SELECT id FROM competition_levels WHERE code='REGIONAL'"
+            ).fetchone()
+            qualification = self.connection.execute(
+                """SELECT rr.place
+                   FROM event_result_entries rr
+                   JOIN event_assignments regional_assignment
+                     ON regional_assignment.id=rr.assignment_id
+                   WHERE regional_assignment.student_id=?
+                     AND regional_assignment.event_id=?
+                     AND regional_assignment.competition_level_id=?
+                   ORDER BY rr.place LIMIT 1""",
+                (student_id, event_id, int(regional_level["id"])),
+            ).fetchone()
+            required_places = (1, 2) if event["sport_type"] == "athletics" else (1,)
+            if qualification is None or int(qualification["place"]) not in required_places:
+                allowed = "1st or 2nd place" if event["sport_type"] == "athletics" else "1st place"
+                raise ValueError(
+                    f"State assignment requires this same participant to qualify in the same Regional event ({allowed})."
+                )
         current = [
             dict(row) for row in self.assignments.list_for_student(student_id, level_id)
         ]

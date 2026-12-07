@@ -8,6 +8,7 @@ CREATE TABLE event_assignments (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
     competition_level_id INTEGER NOT NULL REFERENCES competition_levels(id) ON DELETE RESTRICT,
     chest_number TEXT UNIQUE,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (student_id, event_id, competition_level_id)

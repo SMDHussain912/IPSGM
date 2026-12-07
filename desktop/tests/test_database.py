@@ -19,7 +19,7 @@ class DatabaseFoundationTests(unittest.TestCase):
     def test_initial_schema_and_seed_levels(self):
         with get_connection(self.database_path) as connection:
             applied = run_migrations(connection, self.migrations_dir)
-            self.assertEqual(applied, ["0001_initial_schema.sql", "0002_students_events_eligibility.sql", "0003_participant_import_batches.sql", "0004_operator_event_assignments.sql", "0005_official_event_catalogue_and_limits.sql", "0006_participant_event_preferences.sql", "0007_staff_and_fee_rules.sql", "0008_rooms_and_event_results.sql"])
+            self.assertEqual(applied, ["0001_initial_schema.sql", "0002_students_events_eligibility.sql", "0003_participant_import_batches.sql", "0004_operator_event_assignments.sql", "0005_official_event_catalogue_and_limits.sql", "0006_participant_event_preferences.sql", "0007_staff_and_fee_rules.sql", "0008_rooms_and_event_results.sql", "0009_individual_result_entries.sql"])
             rows = connection.execute("SELECT code FROM competition_levels ORDER BY id").fetchall()
             self.assertEqual([row["code"] for row in rows], ["REGIONAL", "STATE"])
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='colleges'").fetchone())
@@ -34,6 +34,7 @@ class DatabaseFoundationTests(unittest.TestCase):
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='room_allocations'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='event_results'").fetchone())
             self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='event_result_participants'").fetchone())
+            self.assertIsNotNone(connection.execute("SELECT name FROM sqlite_master WHERE name='event_result_entries'").fetchone())
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM events").fetchone()[0], 36)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM event_participation_limits").fetchone()[0], 36)
             athletics_limits = connection.execute(
@@ -62,7 +63,7 @@ class DatabaseFoundationTests(unittest.TestCase):
 
     def test_migrations_are_idempotent(self):
         with get_connection(self.database_path) as connection:
-            self.assertEqual(len(run_migrations(connection, self.migrations_dir)), 8)
+            self.assertEqual(len(run_migrations(connection, self.migrations_dir)), 9)
             self.assertEqual(run_migrations(connection, self.migrations_dir), [])
 
 

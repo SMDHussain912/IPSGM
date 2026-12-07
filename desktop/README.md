@@ -45,3 +45,24 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 
 ## Next
 Phase 2 in progress: adaptive workbook structure detection and mapping suggestions are implemented. Mapping confidence is shown for review; no participant data is imported yet. Next: improve model installation/setup UX, strengthen workbook edge-case handling, then implement eligibility checks and transactional SQLite import.
+
+## Optional local AI mapping assistant
+
+The import workflow works without AI. The AI button only proposes column mappings; an operator must review them before validation. No workbook is uploaded to a cloud service. The assistant sends column headings and up to five sample rows to the local model server on the same computer.
+
+The app expects a llama.cpp-compatible server at `http://127.0.0.1:9931/v1/chat/completions`.
+
+Recommended model choices:
+
+- **Light:** `ggml-org/Qwen3.5-0.8B-GGUF` — use on modest college PCs; lower quality but small.
+- **Balanced:** `Qwen2.5-3B-Instruct` in a Q4 GGUF quantization — better mapping reasoning; prefer a machine with 8 GB or more RAM.
+
+Install a current llama.cpp build separately, then start the server with the selected GGUF model. Example for the light model:
+
+```bash
+llama-server -hf ggml-org/Qwen3.5-0.8B-GGUF -c 4096 --host 127.0.0.1 --port 9931
+```
+
+For the balanced model, use its Q4 GGUF file with `-m /path/to/model.gguf` instead. Keep the server bound to `127.0.0.1`; the assistant does not need a network service or cloud API.
+
+Model download is a one-time setup per computer/model. The first download needs internet; subsequent use can be offline. Actual speed depends on CPU, available RAM and storage. The 0.8B model is the default recommendation for lower-spec systems; the 3B option is not guaranteed to run smoothly on every 8 GB PC.

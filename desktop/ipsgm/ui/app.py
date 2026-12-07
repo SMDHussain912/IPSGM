@@ -49,6 +49,15 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
 
     def _build_ui(self):
         self.configure(fg_color=("#F4F6FA", "#111827"))
+        style = ttk.Style(self)
+        style.configure("Treeview", rowheight=29, font=("Arial", 10),
+                        background="#FFFFFF", fieldbackground="#FFFFFF",
+                        foreground="#17243A")
+        style.configure("Treeview.Heading", font=("Arial", 10, "bold"),
+                        background="#E9EEF5", foreground="#17243A",
+                        padding=(8, 8))
+        style.map("Treeview", background=[("selected", "#DCEBFF")],
+                  foreground=[("selected", "#17243A")])
         shell = ctk.CTkFrame(self, fg_color="transparent")
         shell.pack(fill="both", expand=True)
 

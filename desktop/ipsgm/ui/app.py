@@ -127,12 +127,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkLabel(editor, text="College Details", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=16, pady=(16, 2))
         ctk.CTkLabel(editor, text="Use the details supplied by the institution.", wraplength=260, text_color=("gray40", "gray70")).pack(anchor="w", padx=16, pady=(0, 10))
         self.entries = {}
-        visible_fields = [
-            ("college_code", "College code"), ("name", "College name"),
-            ("district", "District"), ("student_strength", "Total student strength"),
-            ("contact_person", "Coordinator / contact person"), ("contact_phone", "Contact phone"),
-        ]
-        for key, label in visible_fields:
+        for key, label in COLLEGE_FORM_FIELDS:
             ctk.CTkLabel(editor, text=label).pack(anchor="w", padx=16, pady=(7, 1))
             entry = ctk.CTkEntry(editor, placeholder_text=label, height=35)
             entry.pack(fill="x", padx=16)

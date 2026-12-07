@@ -11,6 +11,7 @@ except ImportError:
 from ipsgm.services.college_service import CollegeService
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
+from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
 
 FORM_FIELDS = [
     ("college_code", "College Code"),
@@ -118,33 +119,94 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             messagebox.showerror("Workbook inspection failed", str(exc), parent=self)
             return
 
-        preview = ctk.CTkToplevel(self)
-        preview.title(f"Participant Import Preview - {result['file_name']}")
-        preview.geometry("1000x700")
-        preview.transient(self)
-        ctk.CTkLabel(preview, text=result["file_name"], font=ctk.CTkFont(size=18, weight="bold")).pack(anchor="w", padx=16, pady=(14, 4))
-        ctk.CTkLabel(preview, text="Automatic structure detection and suggested mappings. Nothing is saved to the database.", wraplength=940).pack(anchor="w", padx=16, pady=(0, 10))
-        output = ctk.CTkTextbox(preview)
-        output.pack(fill="both", expand=True, padx=16, pady=(0, 16))
-        for sheet in result["sheets"]:
-            output.insert("end", f"WORKSHEET: {sheet['sheet']}\n")
-            output.insert("end", f"Status: {sheet['status']} | Header row: {sheet['header_row']} | Records detected: {sheet.get('record_count', 0)}\n")
-            validation = ParticipantDataValidator().validate(sheet.get("records", []))
-            summary = validation["summary"]
-            output.insert("end", f"Validation: {summary['valid']} valid | {summary['invalid']} invalid | {summary['warnings']} with warnings\n")
-            for mapping in sheet.get("mappings", []):
-                output.insert("end", f"  {mapping['source_header']}  ->  {mapping['target_field']}  ({mapping['confidence']:.0%}, {mapping['method']})\n")
-            if sheet.get("unmapped_columns"):
-                output.insert("end", "  Needs mapping: " + ", ".join(sheet["unmapped_columns"]) + "\n")
-            for item in validation["records"][:10]:
-                record = item["record"]
-                output.insert("end", f"  [{item['status'].upper()}] " + " | ".join(f"{key}: {value}" for key, value in record.items()) + "\n")
+        usable_sheets = [sheet for sheet in result["sheets"] if sheet.get("source_columns")]
+        if not usable_sheets:
+            messagebox.showwarning("No participant table", "No worksheet with a detectable table was found.", parent=self)
+            return
+
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(f"Map Participant Columns - {result['file_name']}")
+        dialog.geometry("1100x780")
+        dialog.transient(self)
+        dialog.grab_set()
+
+        ctk.CTkLabel(dialog, text="Participant Import Mapping", font=ctk.CTkFont(size=21, weight="bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(dialog, text="Review the detected columns, choose the matching participant field, then validate the preview. Nothing is imported yet.", wraplength=1040).pack(anchor="w", padx=18, pady=(0, 12))
+
+        sheet_bar = ctk.CTkFrame(dialog, fg_color="transparent")
+        sheet_bar.pack(fill="x", padx=18, pady=(0, 8))
+        ctk.CTkLabel(sheet_bar, text="Worksheet").pack(side="left", padx=(0, 10))
+        sheet_names = [sheet["sheet"] for sheet in usable_sheets]
+        selected_sheet = tk.StringVar(value=sheet_names[0])
+        sheet_picker = ctk.CTkOptionMenu(sheet_bar, values=sheet_names, variable=selected_sheet, width=260)
+        sheet_picker.pack(side="left")
+
+        mapping_frame = ctk.CTkScrollableFrame(dialog, height=300)
+        mapping_frame.pack(fill="x", padx=18, pady=6)
+        preview_box = ctk.CTkTextbox(dialog, height=270)
+        preview_box.pack(fill="both", expand=True, padx=18, pady=(8, 10))
+        controls = ctk.CTkFrame(dialog, fg_color="transparent")
+        controls.pack(fill="x", padx=18, pady=(0, 16))
+
+        selectors = {}
+
+        def selected_data():
+            return next(sheet for sheet in usable_sheets if sheet["sheet"] == selected_sheet.get())
+
+        def build_mapping_rows():
+            for child in mapping_frame.winfo_children():
+                child.destroy()
+            selectors.clear()
+            sheet = selected_data()
+            ctk.CTkLabel(mapping_frame, text="Source column", font=ctk.CTkFont(weight="bold")).grid(row=0, column=0, sticky="w", padx=8, pady=6)
+            ctk.CTkLabel(mapping_frame, text="Map to participant field", font=ctk.CTkFont(weight="bold")).grid(row=0, column=1, sticky="w", padx=8, pady=6)
+            suggestions = {item["source_header"]: item for item in sheet.get("mappings", [])}
+            for row_index, column in enumerate(sheet["source_columns"], start=1):
+                header = str(column["header"]).strip() or f"Unnamed column {column['index'] + 1}"
+                ctk.CTkLabel(mapping_frame, text=header, width=360, anchor="w").grid(row=row_index, column=0, sticky="w", padx=8, pady=5)
+                suggestion = suggestions.get(column["header"], {})
+                default = FIELD_LABELS.get(suggestion.get("target_field", ""), "Ignore column")
+                options = ["Ignore column"] + list(FIELD_LABELS.values())
+                variable = tk.StringVar(value=default)
+                picker = ctk.CTkOptionMenu(mapping_frame, values=options, variable=variable, width=260)
+                picker.grid(row=row_index, column=1, sticky="w", padx=8, pady=5)
+                selectors[int(column["index"])] = variable
+            mapping_frame.grid_columnconfigure(0, weight=1)
+
+        def current_mapping():
+            reverse = {label: field for field, label in FIELD_LABELS.items()}
+            return {index: reverse.get(variable.get(), "") for index, variable in selectors.items()}
+
+        def validate_preview():
+            sheet = selected_data()
+            try:
+                records = ParticipantMappingService().map_rows(sheet["source_rows"], current_mapping())
+            except ValueError as exc:
+                messagebox.showerror("Mapping error", str(exc), parent=dialog)
+                return
+            result_data = ParticipantDataValidator().validate(records)
+            summary = result_data["summary"]
+            preview_box.configure(state="normal")
+            preview_box.delete("1.0", "end")
+            preview_box.insert("end", f"WORKSHEET: {sheet['sheet']}\n")
+            preview_box.insert("end", f"Detected header row: {sheet['header_row']}\n")
+            preview_box.insert("end", f"Records: {summary['total']} | Valid: {summary['valid']} | Invalid: {summary['invalid']} | Warnings: {summary['warnings']}\n\n")
+            for number, item in enumerate(result_data["records"][:30], start=1):
+                preview_box.insert("end", f"{number}. [{item['status'].upper()}] {item['record']}\n")
                 for error in item["errors"]:
-                    output.insert("end", f"      ERROR: {error}\n")
+                    preview_box.insert("end", f"   ERROR: {error}\n")
                 for warning in item["warnings"]:
-                    output.insert("end", f"      REVIEW: {warning}\n")
-            output.insert("end", "\n")
-        output.configure(state="disabled")
+                    preview_box.insert("end", f"   REVIEW: {warning}\n")
+            if summary["total"] > 30:
+                preview_box.insert("end", f"\nShowing first 30 of {summary['total']} records.\n")
+            preview_box.insert("end", "\nNo data has been saved. Import confirmation and SQLite persistence are a later step.\n")
+            preview_box.configure(state="disabled")
+
+        ctk.CTkButton(controls, text="Validate Preview", command=validate_preview, width=150).pack(side="left")
+        ctk.CTkButton(controls, text="Close", command=dialog.destroy, width=100, fg_color="gray").pack(side="right")
+        sheet_picker.configure(command=lambda _value: (build_mapping_rows(), validate_preview()))
+        build_mapping_rows()
+        validate_preview()
 
     def _form_data(self):
         return {key: entry.get() for key, entry in self.entries.items()}

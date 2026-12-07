@@ -82,6 +82,34 @@ class EventPointsServiceTests(unittest.TestCase):
         )
         self.assertEqual(self.service.college_standings(sport_type="athletics")[0]["total_points"], 1)
 
+    def test_two_individual_athletes_from_one_college_can_place_in_same_event(self):
+        event_id = self.connection.execute(
+            "SELECT id FROM events WHERE event_code='ath-b-100m'"
+        ).fetchone()["id"]
+        assignment_ids = []
+        for index in range(2):
+            student_id = self.connection.execute(
+                """INSERT INTO students (college_id,pin_number,participant_name,gender)
+                   VALUES (?,?,?,'Male')""",
+                (self.college_id, f"PIN-R{index}", f"Runner {index}"),
+            ).lastrowid
+            assignment_ids.append(self.connection.execute(
+                """INSERT INTO event_assignments
+                   (student_id,event_id,competition_level_id,chest_number)
+                   VALUES (?,?,?,?)""",
+                (student_id, event_id, self.level_id, f"010-100m-0{index+1}"),
+            ).lastrowid)
+        self.service.record_result(
+            event_id=event_id, competition_level="Regional",
+            college_id=self.college_id, place=1, assignment_ids=[assignment_ids[0]],
+        )
+        self.service.record_result(
+            event_id=event_id, competition_level="Regional",
+            college_id=self.college_id, place=3, assignment_ids=[assignment_ids[1]],
+        )
+        standings = self.service.college_standings(sport_type="athletics")
+        self.assertEqual(standings[0]["total_points"], 7)
+
     def test_games_fourth_place_has_no_points(self):
         self.assertEqual(EventPointsService.points_for("games", 4), 0)
 

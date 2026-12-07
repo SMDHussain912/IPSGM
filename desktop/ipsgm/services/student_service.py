@@ -9,9 +9,6 @@ from ipsgm.repositories.student_repository import StudentRepository
 from ipsgm.services.participant_eligibility_service import ParticipantEligibilityService
 
 
-LEVEL_CODES = {"REGIONAL": 1, "STATE": 2}
-
-
 class StudentService:
     """Coordinates student persistence, event registration and eligibility history."""
 
@@ -24,6 +21,26 @@ class StudentService:
         self.students = StudentRepository(connection)
         self.events = EventRepository(connection)
         self.eligibility = eligibility or ParticipantEligibilityService()
+
+    def _competition_level_id(self, level: str) -> int:
+        row = self.connection.execute(
+            "SELECT id FROM competition_levels WHERE code = ?", (level,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Competition level is not configured: {level.title()}.")
+        return int(row["id"])
+
+    @staticmethod
+    def _eligibility_student(student: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+        payload = dict(student)
+        for field in (
+            "regular_student",
+            "industrial_training",
+            "industrial_training_in_academic_schedule",
+        ):
+            if payload.get(field) is not None:
+                payload[field] = bool(payload[field])
+        return payload
 
     @staticmethod
     def _bool_or_none(value: Any) -> int | None:
@@ -43,11 +60,20 @@ class StudentService:
         missing = [key for key in required if data.get(key) in (None, "")]
         if missing:
             raise ValueError("Missing required student fields: " + ", ".join(missing))
+        gender_value = str(data.get("gender") or "").strip().casefold()
+        gender_aliases = {
+            "m": "Male", "male": "Male", "boy": "Male",
+            "f": "Female", "female": "Female", "girl": "Female",
+            "other": "Other",
+        }
+        gender = gender_aliases.get(gender_value)
+        if gender_value and gender is None:
+            raise ValueError("Gender must be Male, Female or Other.")
         payload = {
             "college_id": int(data["college_id"]),
             "pin_number": str(data["pin_number"]).strip().upper(),
             "participant_name": " ".join(str(data["participant_name"]).split()),
-            "gender": data.get("gender") or None,
+            "gender": gender,
             "date_of_birth": data.get("date_of_birth") or None,
             "year_or_branch": data.get("year_or_branch") or None,
             "mobile": data.get("mobile") or None,
@@ -67,14 +93,15 @@ class StudentService:
 
     def evaluate_eligibility(self, student_id: int, competition_level: str) -> dict[str, Any]:
         level = competition_level.strip().upper()
-        if level not in LEVEL_CODES:
+        if level not in {"REGIONAL", "STATE"}:
             raise ValueError("Competition level must be Regional or State.")
         student = self.students.get(student_id)
         if student is None:
             raise ValueError("Student not found.")
-        registrations = self.events.list_student_registrations(student_id, LEVEL_CODES[level])
+        level_id = self._competition_level_id(level)
+        registrations = self.events.list_student_registrations(student_id, level_id)
         result = self.eligibility.evaluate(
-            dict(student),
+            self._eligibility_student(student),
             level.title(),
             proposed_events=[dict(row) for row in registrations],
         )
@@ -83,7 +110,7 @@ class StudentService:
                (student_id, competition_level_id, status, rule_version, reference_date, details_json)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (
-                student_id, LEVEL_CODES[level], result["status"], result["rule_version"],
+                student_id, level_id, result["status"], result["rule_version"],
                 result["reference_date"], json.dumps(result, ensure_ascii=False),
             ),
         )
@@ -93,7 +120,7 @@ class StudentService:
         self, student_id: int, event_id: int, competition_level: str
     ) -> int:
         level = competition_level.strip().upper()
-        if level not in LEVEL_CODES:
+        if level not in {"REGIONAL", "STATE"}:
             raise ValueError("Competition level must be Regional or State.")
         student = self.students.get(student_id)
         if student is None:
@@ -106,12 +133,13 @@ class StudentService:
         if event["gender_category"] in {"Male", "Female"} and student["gender"] != event["gender_category"]:
             raise ValueError("Student gender does not match this event category.")
 
-        current = [dict(row) for row in self.events.list_student_registrations(student_id, LEVEL_CODES[level])]
+        level_id = self._competition_level_id(level)
+        current = [dict(row) for row in self.events.list_student_registrations(student_id, level_id)]
         proposed = dict(event)
         proposed["competition_level"] = level.title()
         evaluation = self.eligibility.evaluate(
-            dict(student), level.title(), proposed_events=current + [proposed]
+            self._eligibility_student(student), level.title(), proposed_events=current + [proposed]
         )
         if evaluation["status"] == "INELIGIBLE":
             raise ValueError("Registration blocked: " + "; ".join(evaluation["errors"]))
-        return self.events.register(student_id, event_id, LEVEL_CODES[level])
+        return self.events.register(student_id, event_id, level_id)

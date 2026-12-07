@@ -232,7 +232,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
                 )
             messagebox.showinfo(
                 "Participant assigned",
-                f"Participant assigned to the event.\\nChest number: {outcome['chest_number']}\\nEligibility: {outcome['eligibility']['status']}",
+                f"Participant assigned to the event.\nChest number: {outcome['chest_number']}\nEligibility: {outcome['eligibility']['status']}",
                 parent=self,
             )
         except ValueError as exc:

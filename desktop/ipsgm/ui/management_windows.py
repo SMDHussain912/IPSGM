@@ -48,6 +48,8 @@ class WorkspaceWindow(ctk.CTkToplevel):
         if dashboard is not None and dashboard.winfo_exists():
             dashboard.deiconify()
             dashboard.lift()
+            if hasattr(dashboard, "refresh_colleges"):
+                dashboard.refresh_colleges()
 
 
 class StudentManagementWindow(WorkspaceWindow):

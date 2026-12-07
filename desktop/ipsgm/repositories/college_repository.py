@@ -13,8 +13,8 @@ class CollegeRepository:
     def create(self, data: dict[str, Any]) -> int:
         cursor = self.connection.execute(
             """INSERT INTO colleges
-               (college_code, name, district, address, contact_person, contact_phone, contact_email)
-               VALUES (:college_code, :name, :district, :address, :contact_person, :contact_phone, :contact_email)""",
+               (college_code, name, district, address, contact_person, contact_phone, contact_email, student_strength)
+               VALUES (:college_code, :name, :district, :address, :contact_person, :contact_phone, :contact_email, :student_strength)""",
             data,
         )
         return int(cursor.lastrowid)
@@ -43,7 +43,7 @@ class CollegeRepository:
             """UPDATE colleges SET
                college_code=:college_code, name=:name, district=:district,
                address=:address, contact_person=:contact_person,
-               contact_phone=:contact_phone, contact_email=:contact_email,
+               contact_phone=:contact_phone, contact_email=:contact_email, student_strength=:student_strength,
                updated_at=CURRENT_TIMESTAMP
                WHERE id=:id AND is_active=1""",
             {**data, "id": college_id},

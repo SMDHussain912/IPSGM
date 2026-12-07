@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 try:
     import customtkinter as ctk
@@ -9,6 +9,7 @@ except ImportError:
     ctk = None
 
 from ipsgm.services.college_service import CollegeService
+from ipsgm.services.excel_workbook_inspector import ExcelWorkbookInspector, WorkbookInspectionError
 
 FORM_FIELDS = [
     ("college_code", "College Code"),
@@ -75,6 +76,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         self.search_entry.pack(side="left")
         self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_colleges())
         ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_colleges, width=90).pack(side="left", padx=8)
+        ctk.CTkButton(toolbar, text="Inspect Excel Workbook", command=self.inspect_excel_workbook, width=180).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
         self.count_label.pack(side="right")
 
@@ -100,6 +102,34 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         self.table.bind("<<TreeviewSelect>>", self.on_select)
 
         ctk.CTkLabel(main, text="Select a row to edit it. Deactivation is a soft delete; records remain in the database.", text_color=("gray40", "gray70")).pack(anchor="w", pady=(8, 0))
+
+    def inspect_excel_workbook(self):
+        path = filedialog.askopenfilename(
+            parent=self,
+            title="Select a college Excel workbook",
+            filetypes=[("Excel workbooks", "*.xlsx *.xlsm"), ("All files", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            result = ExcelWorkbookInspector.inspect(path)
+        except WorkbookInspectionError as exc:
+            messagebox.showerror("Excel inspection failed", str(exc), parent=self)
+            return
+
+        preview = ctk.CTkToplevel(self)
+        preview.title(f"Workbook Preview - {result['file_name']}")
+        preview.geometry("900x600")
+        preview.transient(self)
+        ctk.CTkLabel(preview, text=result["file_name"], font=ctk.CTkFont(size=18, weight="bold")).pack(anchor="w", padx=16, pady=(14, 4))
+        ctk.CTkLabel(preview, text=f"{result['sheet_count']} worksheet(s). Read-only preview; no records have been imported.").pack(anchor="w", padx=16, pady=(0, 10))
+        for sheet in result["sheets"]:
+            ctk.CTkLabel(preview, text=f"{sheet['name']} — {sheet['max_row']} row(s), {sheet['max_column']} column(s)", font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=16, pady=(8, 2))
+            content = ctk.CTkTextbox(preview, height=min(170, max(70, len(sheet["preview"]) * 24)))
+            content.pack(fill="x", padx=16, pady=(0, 8))
+            for row in sheet["preview"]:
+                content.insert("end", " | ".join(row) + "\n")
+            content.configure(state="disabled")
 
     def _form_data(self):
         return {key: entry.get() for key, entry in self.entries.items()}

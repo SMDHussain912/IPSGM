@@ -34,7 +34,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         form = ctk.CTkFrame(self)
         form.pack(fill="x", padx=20, pady=(0, 12))
         self.college_var = tk.StringVar(value=next(iter(self.college_lookup), ""))
-        self.pin_entry = ctk.CTkEntry(form, placeholder_text="PIN number")
+        self.pin_entry = ctk.CTkEntry(form, placeholder_text="PIN number", state="disabled")
         self.name_entry = ctk.CTkEntry(form, placeholder_text="Participant name")
         self.dob_entry = ctk.CTkEntry(form, placeholder_text="DOB (YYYY-MM-DD)")
         self.branch_entry = ctk.CTkEntry(form, placeholder_text="Year / Branch")

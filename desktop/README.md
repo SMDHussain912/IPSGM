@@ -43,8 +43,10 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 - Optional local LLM mapping assistant through a llama.cpp-compatible local HTTP server
 - Participant data validator: normalizes names, PINs, gender and dates; reports missing required fields, duplicate PINs and review warnings without silently guessing
 
-## Next
-Phase 2 in progress: adaptive workbook structure detection and mapping suggestions are implemented. Mapping confidence is shown for review; no participant data is imported yet. Next: improve model installation/setup UX, strengthen workbook edge-case handling, then implement eligibility checks and transactional SQLite import.
+## Current development status
+The college screen is connected to SQLite. Separate Student Management and Event Management windows are now connected to the student/event services. Operators can create students, search the student list, inspect eligibility, create athletics/games events, and register a selected student for an event at Regional or State level. Event registration blocks definite eligibility failures and duplicate registrations; `NEEDS_REVIEW` outcomes remain visible through the eligibility check instead of being guessed.
+
+The adaptive workbook workflow currently inspects and previews data only. It does **not** yet save imported rows. Next: connect validated workbook rows to a transactional bulk-import service, with duplicate handling, import-batch history and rollback on failure.
 
 ## Optional local AI mapping assistant
 
@@ -80,7 +82,7 @@ The service returns `ELIGIBLE`, `INELIGIBLE`, or `NEEDS_REVIEW`, with passed che
 
 **Intentionally not auto-decided:** previous participation-history limits (the academic-year interpretation is unresolved), Regional-to-State qualification, event-specific limits not yet fully transcribed, and unclassified athletics events. Missing DOB or unconfirmed student status produces review rather than a guessed decision. Verify the original official guidelines and confirm interpretations before production use.
 
-The service is currently a domain module with unit tests; it is not yet connected to the workbook UI or persisted eligibility history.
+Eligibility checks are available from the Student Management window and are persisted with their rule version and decision details. The unresolved official rules remain review-only.
 
 ## Student and event database foundation
 
@@ -93,4 +95,4 @@ Migration `0002_students_events_eligibility.sql` adds:
 
 `StudentService` creates student records, checks event category compatibility, evaluates event limits using existing plus proposed registrations, blocks registrations that are definitely ineligible, and persists eligibility decisions. Outcomes marked `NEEDS_REVIEW` are not silently treated as ineligible; the operator workflow still needs to resolve them.
 
-The event and student services are domain/data-layer foundations. A complete student/event management screen, bulk workbook import transaction, and approval workflow are not implemented yet.
+Student and event management windows are now connected to these services. Bulk workbook import, student editing/deactivation, registration approval/rejection controls, chest-number generation and the remaining operational modules are still pending.

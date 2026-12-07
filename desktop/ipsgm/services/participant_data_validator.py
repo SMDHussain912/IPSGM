@@ -102,7 +102,7 @@ class ParticipantDataValidator:
             if gender:
                 record["gender"] = gender
             else:
-                warnings.append(f"Unrecognized gender value '{raw_gender}'; review manually.")
+                errors.append(f"Unrecognized gender value '{raw_gender}'; review manually.")
 
         raw_dob = record.get("date_of_birth")
         if raw_dob not in (None, ""):

@@ -5,6 +5,7 @@ Offline, single-user desktop application for managing the Inter Polytechnic Spor
 ## Stack
 - Python 3.11+
 - CustomTkinter
+- openpyxl for `.xlsx` and `.xlsm` workbook reading
 - SQLite via Python's built-in sqlite3 module
 - No remote database or database server
 
@@ -36,6 +37,7 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 - College create, list, search, update and soft deactivation
 - College code uniqueness and required-field/email validation
 - CustomTkinter college management screen
+- Read-only Excel workbook inspection: worksheet names, dimensions and first 12 rows
 
 ## Next
-Phase 2: import college-specific Excel workbooks with validation and preview before committing records.
+Phase 2 in progress: inspect and preview college-specific Excel workbooks. Actual field mapping and participant import will follow review of sample college workbooks.

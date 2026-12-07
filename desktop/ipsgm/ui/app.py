@@ -236,7 +236,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     preview_box.insert("end", f"   REVIEW: {warning}\n")
             if summary["total"] > 30:
                 preview_box.insert("end", f"\nShowing first 30 of {summary['total']} records.\n")
-            preview_box.insert("end", "\nNo data has been saved. Import confirmation and SQLite persistence are a later step.\n")
+            preview_box.insert("end", "\nValid rows can be imported after you select the owning college. Existing PINs will be skipped.\n")
             preview_box.configure(state="disabled")
 
         model_bar = ctk.CTkFrame(dialog, fg_color="transparent")
@@ -300,16 +300,22 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkButton(controls, text="Validate Preview", command=validate_preview, width=150).pack(side="left")
 
         def import_valid_rows():
-            validation = latest_validation["data"]
             college_id = college_options.get(college_var.get())
-            if validation is None or latest_validation["sheet"] != selected_data()["sheet"]:
-                messagebox.showwarning("Validate first", "Validate this worksheet before importing.", parent=dialog)
-                return
             if college_id is None:
                 messagebox.showwarning("Select college", "Register and select an active college first.", parent=dialog)
                 return
-            valid_records = [
-                item["record"] for item in validation["records"] if not item["errors"]
+            # Rebuild from current selectors so changed mappings cannot import a stale preview.
+            try:
+                current_records = ParticipantMappingService().map_rows(
+                    selected_data()["source_rows"], current_mapping()
+                )
+                validation = ParticipantDataValidator().validate(current_records)
+                latest_validation["data"] = validation
+                latest_validation["sheet"] = selected_data()["sheet"]
+            except ValueError as exc:
+                messagebox.showerror("Mapping error", str(exc), parent=dialog)
+                return
+            valid_records = [                item["record"] for item in validation["records"] if not item["errors"]
             ]
             invalid_count = validation["summary"]["invalid"]
             if not valid_records:

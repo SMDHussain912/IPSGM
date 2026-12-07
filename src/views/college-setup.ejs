@@ -10,6 +10,10 @@
   .college-setup-page .setup-form label{margin-top:7px;color:#24334d;font-size:.92rem;font-weight:700}
   .college-setup-page .setup-form input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:50px;margin:0;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#172033;font:inherit;font-size:1rem;outline:none}
   .college-setup-page .setup-form input:focus{border-color:#3478e5;box-shadow:0 0 0 3px rgba(52,120,229,.15)}
+  .college-setup-page .setup-password-wrap{position:relative}
+  .college-setup-page .setup-password-wrap input{padding-right:76px}
+  .college-setup-page .setup-password-toggle{position:absolute;top:50%;right:10px;transform:translateY(-50%);padding:7px 10px;border:0;border-radius:8px;background:#edf4ff;color:#2454a6;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+  .college-setup-page .setup-password-toggle:focus-visible{outline:3px solid rgba(52,120,229,.35);outline-offset:2px}
   .college-setup-page .password-guidance{margin:8px 0 10px;color:#64748b;font-size:.85rem;line-height:1.5}
   .college-setup-page .setup-submit{width:100%;min-height:54px;margin-top:8px;border:0;border-radius:13px;font-size:1rem;font-weight:800}
   .college-setup-page .setup-error{padding:12px 14px;border:1px solid #fecaca;border-radius:12px;background:#fff1f2;color:#b91c1c}
@@ -26,12 +30,29 @@
     <label for="username">New username</label>
     <input id="username" name="username" minlength="5" maxlength="40" pattern="[A-Za-z0-9._-]{5,40}" autocapitalize="none" spellcheck="false" placeholder="Choose a username" required>
     <label for="password">New password</label>
-    <input id="password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Create a strong password" required>
+    <div class="setup-password-wrap">
+      <input id="password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Create a strong password" required>
+      <button class="setup-password-toggle" type="button" data-password-target="password" aria-controls="password" aria-pressed="false">Show</button>
+    </div>
     <label for="confirmPassword">Confirm new password</label>
-    <input id="confirmPassword" name="confirmPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Enter the password again" required>
+    <div class="setup-password-wrap">
+      <input id="confirmPassword" name="confirmPassword" type="password" minlength="12" maxlength="200" autocomplete="new-password" placeholder="Enter the password again" required>
+      <button class="setup-password-toggle" type="button" data-password-target="confirmPassword" aria-controls="confirmPassword" aria-pressed="false">Show</button>
+    </div>
     <p class="password-guidance">Use at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
     <button class="btn setup-submit" type="submit">Save credentials and continue</button>
   </form>
   <p class="setup-footer">Password recovery is handled by the IPSGM organising committee.</p>
 </section>
+<script>
+  document.querySelectorAll(".setup-password-toggle").forEach(button => {
+    button.addEventListener("click", () => {
+      const input = document.getElementById(button.dataset.passwordTarget);
+      const visible = input.type === "password";
+      input.type = visible ? "text" : "password";
+      button.textContent = visible ? "Hide" : "Show";
+      button.setAttribute("aria-pressed", String(visible));
+    });
+  });
+</script>
 <%- include("partials/foot") %>

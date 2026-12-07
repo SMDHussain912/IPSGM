@@ -5,12 +5,12 @@ from typing import Mapping
 
 
 class FeeCalculationService:
-    """Calculates IPSGM charges using the fee schedule transcribed from pages 9-10."""
+    """Calculates college dues and separately reports host-paid officiating honorarium."""
 
     LEVEL_FEES_PAISE = {"REGIONAL": 40000, "STATE": 60000}
     FACULTY_EVENT_FEE_PAISE = 50000
     PARTICIPANT_ACCOMMODATION_PAISE = 40000
-    OFFICIATING_FACULTY_DAY_PAISE = 50000
+    OFFICIATING_HONORARIUM_PAISE = 50000
     INSTITUTION_PER_STUDENT_PAISE = 5000
     INSTITUTION_MINIMUM_PAISE = 75000
 
@@ -24,7 +24,7 @@ class FeeCalculationService:
         competition_level: str,
         participant_accommodation_days: Mapping[int, int] | None = None,
         participating_faculty_accommodation_days: Mapping[int, int] | None = None,
-        officiating_faculty_accommodation_days: Mapping[int, int] | None = None,
+        officiating_faculty_days: Mapping[int, int] | None = None,
     ) -> dict:
         level = str(competition_level or "").strip().upper()
         if level not in self.LEVEL_FEES_PAISE:
@@ -35,6 +35,7 @@ class FeeCalculationService:
         ).fetchone()
         if college is None:
             raise ValueError("Active college not found.")
+        level_id = self._level_id(level)
 
         participant_ids = [
             row["student_id"] for row in self.connection.execute(
@@ -42,56 +43,49 @@ class FeeCalculationService:
                    FROM event_assignments a JOIN students s ON s.id=a.student_id
                    WHERE s.college_id=? AND s.is_active=1
                      AND a.competition_level_id=? AND a.is_active=1""",
-                (college_id, self._level_id(level)),
+                (college_id, level_id),
             ).fetchall()
         ]
-        staff_event_count = self.connection.execute(
+        staff_event_count = int(self.connection.execute(
             """SELECT COUNT(*) FROM staff_event_assignments a
                JOIN staff_members s ON s.id=a.staff_id
                WHERE s.college_id=? AND s.is_active=1
                  AND a.competition_level_id=?""",
-            (college_id, self._level_id(level)),
-        ).fetchone()[0]
+            (college_id, level_id),
+        ).fetchone()[0])
 
         lines = []
         student_fee = len(participant_ids) * self.LEVEL_FEES_PAISE[level]
-        lines.append(self._line("Student participation fee", len(participant_ids),
-                                self.LEVEL_FEES_PAISE[level], student_fee,
-                                "One charge per participant per competition level."))
-        faculty_fee = int(staff_event_count) * self.FACULTY_EVENT_FEE_PAISE
-        lines.append(self._line("Participating faculty event fee", int(staff_event_count),
-                                self.FACULTY_EVENT_FEE_PAISE, faculty_fee,
-                                "One charge per faculty event assignment at this level."))
+        lines.append(self._line(
+            "Student participation fee", len(participant_ids),
+            self.LEVEL_FEES_PAISE[level], student_fee,
+            "Charged once per participant per competition level, regardless of event count.",
+        ))
+        faculty_fee = staff_event_count * self.FACULTY_EVENT_FEE_PAISE
+        lines.append(self._line(
+            "Participating faculty event fee", staff_event_count,
+            self.FACULTY_EVENT_FEE_PAISE, faculty_fee,
+            "Charged for each participating faculty event at this competition level.",
+        ))
 
-        accommodation = participant_accommodation_days or {}
-        faculty_accommodation = participating_faculty_accommodation_days or {}
-        officiating_accommodation = officiating_faculty_accommodation_days or {}
-        participant_days = self._validated_days(accommodation)
-        faculty_days = self._validated_days(faculty_accommodation)
-        officiating_days = self._validated_days(officiating_accommodation)
-        participant_accommodation = participant_days * self.PARTICIPANT_ACCOMMODATION_PAISE
-        faculty_accommodation_total = faculty_days * self.PARTICIPANT_ACCOMMODATION_PAISE
-        officiating_total = officiating_days * self.OFFICIATING_FACULTY_DAY_PAISE
-        lines.extend([
-            self._line("Participant accommodation", participant_days,
-                       self.PARTICIPANT_ACCOMMODATION_PAISE, participant_accommodation,
-                       "Per participant/team member per day."),
-            self._line("Participating faculty accommodation", faculty_days,
-                       self.PARTICIPANT_ACCOMMODATION_PAISE, faculty_accommodation_total,
-                       "Participating faculty treated as team members for accommodation."),
-            self._line("Officiating faculty accommodation", officiating_days,
-                       self.OFFICIATING_FACULTY_DAY_PAISE, officiating_total,
-                       "Per officiating faculty member per day."),
-        ])
+        student_days = self._validated_days(participant_accommodation_days or {})
+        faculty_days = self._validated_days(participating_faculty_accommodation_days or {})
+        accommodation_days = student_days + faculty_days
+        accommodation_total = accommodation_days * self.PARTICIPANT_ACCOMMODATION_PAISE
+        lines.append(self._line(
+            "Participant/team-member accommodation", accommodation_days,
+            self.PARTICIPANT_ACCOMMODATION_PAISE, accommodation_total,
+            "₹400 per participant/team member per day. Student and participating faculty days are included.",
+        ))
 
         if college["student_strength"] is None:
+            institution_amount = None
             institution_line = {
                 "description": "Institution contribution",
                 "quantity": None, "unit_amount": 50, "amount": None,
-                "note": "Enter the institution's total enrolled student strength; ₹50 per student, minimum ₹750.",
-                "needs_input": True,
+                "note": "Enter total enrolled student strength; ₹50 per enrolled student, minimum ₹750.",
+                "needs_input": True, "level_independent": True,
             }
-            institution_amount = None
         else:
             institution_amount = max(
                 int(college["student_strength"]) * self.INSTITUTION_PER_STUDENT_PAISE,
@@ -100,25 +94,36 @@ class FeeCalculationService:
             institution_line = self._line(
                 "Institution contribution", int(college["student_strength"]),
                 self.INSTITUTION_PER_STUDENT_PAISE, institution_amount,
-                "₹50 per enrolled student, minimum ₹750; institution-wide contribution.",
+                "₹50 per enrolled student, minimum ₹750; institution-wide and not repeated per competition level.",
             )
             institution_line["minimum_applied"] = institution_amount == self.INSTITUTION_MINIMUM_PAISE
             institution_line["level_independent"] = True
         lines.append(institution_line)
 
-        level_total = student_fee + faculty_fee + participant_accommodation + faculty_accommodation_total + officiating_total
-        total = None if institution_amount is None else level_total + institution_amount
+        level_total = student_fee + faculty_fee + accommodation_total
+        college_total = None if institution_amount is None else level_total + institution_amount
+
+        officiating_days = self._validated_days(officiating_faculty_days or {})
+        host_honorarium = officiating_days * self.OFFICIATING_HONORARIUM_PAISE
+        host_expenses = [self._line(
+            "Officiating umpire/referee honorarium", officiating_days,
+            self.OFFICIATING_HONORARIUM_PAISE, host_honorarium,
+            "₹500 per officiating umpire/referee per day, paid by the host institution; not a college participation fee.",
+        )]
+
         return {
             "college_id": college_id,
             "college_name": college["name"],
             "competition_level": level.title(),
             "participant_count": len(participant_ids),
-            "faculty_event_count": int(staff_event_count),
+            "faculty_event_count": staff_event_count,
+            "level_dues": self._rupees(level_total),
             "institution_contribution": self._rupees(institution_amount) if institution_amount is not None else None,
-            "level_total": self._rupees(level_total),
-            "grand_total": self._rupees(total) if total is not None else None,
+            "total_college_dues": self._rupees(college_total) if college_total is not None else None,
             "complete": institution_amount is not None,
             "lines": lines,
+            "host_expenses": host_expenses,
+            "host_expense_total": self._rupees(host_honorarium),
             "currency": "INR",
         }
 

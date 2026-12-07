@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import sqlite3
+
+
+class RoomAllocationService:
+    """Allocates host-college rooms to participating colleges, not individual students."""
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+
+    def create_room(self, *, host_college_id: int, room_number: str,
+                    capacity: int, room_type: str = "STUDENT") -> int:
+        number = " ".join(str(room_number or "").split())
+        kind = str(room_type or "").strip().upper()
+        if not number:
+            raise ValueError("Room number is required.")
+        if int(capacity) <= 0:
+            raise ValueError("Room capacity must be greater than zero.")
+        if kind not in {"STUDENT", "STAFF", "MIXED"}:
+            raise ValueError("Room type must be Student, Staff or Mixed.")
+        host = self.connection.execute(
+            "SELECT id FROM colleges WHERE id=? AND is_active=1", (host_college_id,)
+        ).fetchone()
+        if host is None:
+            raise ValueError("Select an active host college.")
+        cursor = self.connection.execute(
+            """INSERT INTO accommodation_rooms
+               (host_college_id, room_number, capacity, room_type)
+               VALUES (?, ?, ?, ?)""",
+            (host_college_id, number, int(capacity), kind),
+        )
+        return int(cursor.lastrowid)
+
+    def allocate_room(self, *, room_id: int, participant_college_id: int,
+                      competition_level: str, allocated_beds: int,
+                      stay_days: int = 0, notes: str | None = None) -> int:
+        if int(allocated_beds) <= 0 or int(stay_days) < 0:
+            raise ValueError("Allocated beds must be positive and stay days cannot be negative.")
+        level = self._level_id(competition_level)
+        room = self.connection.execute(
+            "SELECT * FROM accommodation_rooms WHERE id=? AND is_active=1", (room_id,)
+        ).fetchone()
+        if room is None:
+            raise ValueError("Active room not found.")
+        college = self.connection.execute(
+            "SELECT id FROM colleges WHERE id=? AND is_active=1", (participant_college_id,)
+        ).fetchone()
+        if college is None:
+            raise ValueError("Active participating college not found.")
+        used = self.connection.execute(
+            """SELECT COALESCE(SUM(allocated_beds),0) FROM room_allocations
+               WHERE room_id=? AND competition_level_id=?""",
+            (room_id, level),
+        ).fetchone()[0]
+        if int(used) + int(allocated_beds) > int(room["capacity"]):
+            raise ValueError(
+                f"Room capacity exceeded: {int(used)} already allocated, "
+                f"{int(allocated_beds)} requested, capacity {room['capacity']}."
+            )
+        cursor = self.connection.execute(
+            """INSERT INTO room_allocations
+               (room_id, participant_college_id, competition_level_id,
+                allocated_beds, stay_days, notes)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (room_id, participant_college_id, level, int(allocated_beds),
+             int(stay_days), notes),
+        )
+        return int(cursor.lastrowid)
+
+    def set_occupancy(self, allocation_id: int, occupied_beds: int) -> None:
+        row = self.connection.execute(
+            "SELECT allocated_beds FROM room_allocations WHERE id=?", (allocation_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError("Room allocation not found.")
+        if int(occupied_beds) < 0 or int(occupied_beds) > int(row["allocated_beds"]):
+            raise ValueError("Occupied beds must be between zero and the allocated bed count.")
+        self.connection.execute(
+            "UPDATE room_allocations SET occupied_beds=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+            (int(occupied_beds), allocation_id),
+        )
+
+    def list_allocations(self, *, competition_level: str | None = None):
+        params = []
+        where = ""
+        if competition_level:
+            where = "WHERE cl.code=?"
+            params.append(str(competition_level).strip().upper())
+        return self.connection.execute(
+            """SELECT a.*, r.room_number, r.capacity, r.room_type,
+                      h.name AS host_college, c.college_code, c.name AS participant_college,
+                      cl.name AS competition_level
+               FROM room_allocations a
+               JOIN accommodation_rooms r ON r.id=a.room_id
+               JOIN colleges h ON h.id=r.host_college_id
+               JOIN colleges c ON c.id=a.participant_college_id
+               JOIN competition_levels cl ON cl.id=a.competition_level_id """ + where +
+            " ORDER BY r.room_number, c.college_code",
+            params,
+        ).fetchall()
+
+    def _level_id(self, level: str) -> int:
+        row = self.connection.execute(
+            "SELECT id FROM competition_levels WHERE code=?",
+            (str(level or "").strip().upper(),),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Competition level must be Regional or State.")
+        return int(row["id"])

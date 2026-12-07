@@ -76,6 +76,8 @@ class ParticipantAssignmentService:
         current = [
             dict(row) for row in self.assignments.list_for_student(student_id, level_id)
         ]
+        if any(int(row["event_id"]) == event_id for row in current):
+            raise ValueError("This participant is already assigned to that event at this competition level.")
         proposed = dict(event)
         proposed["event_id"] = event_id
         proposed["competition_level"] = competition_level.title()

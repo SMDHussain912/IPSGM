@@ -30,6 +30,8 @@ class ParticipantImportService:
     ) -> dict[str, Any]:
         if not records:
             raise ValueError("There are no valid participant records to import.")
+        if invalid_count < 0:
+            raise ValueError("Invalid row count cannot be negative.")
         college = self.connection.execute(
             "SELECT id, is_active FROM colleges WHERE id=?", (college_id,)
         ).fetchone()

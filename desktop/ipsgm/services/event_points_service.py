@@ -43,6 +43,17 @@ class EventPointsService:
         if college is None:
             raise ValueError("Active college not found.")
         ids = list(dict.fromkeys(int(item) for item in assignment_ids))
+        relay = event["sport_type"] == "athletics" and event["event_code"].endswith(("100x4", "400x4"))
+        if event["sport_type"] == "athletics" and not relay and len(ids) != 1:
+            raise ValueError("An individual athletics result must have exactly one participant.")
+        if relay and len(ids) != 4:
+            raise ValueError("A relay result must include exactly four assigned participants.")
+        capacity = self.connection.execute(
+            "SELECT max_on_field + max_substitutes AS total FROM event_participation_limits WHERE event_id=?",
+            (event_id,),
+        ).fetchone()
+        if capacity is not None and len(ids) > int(capacity["total"]):
+            raise ValueError(f"This event result cannot contain more than {capacity['total']} participants.")
         placeholders = ",".join("?" for _ in ids)
         valid = self.connection.execute(
             f"""SELECT a.id FROM event_assignments a
@@ -56,8 +67,8 @@ class EventPointsService:
             raise ValueError("Every selected participant must be actively assigned to this event, level and college.")
         existing = self.connection.execute(
             """SELECT id FROM event_results
-               WHERE event_id=? AND competition_level_id=? AND college_id=?""",
-            (event_id, level_id, college_id),
+               WHERE event_id=? AND competition_level_id=? AND college_id=? AND place=?""",
+            (event_id, level_id, college_id, int(place)),
         ).fetchone()
         if existing:
             result_id = int(existing["id"])

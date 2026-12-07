@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+
+class StudentRepository:
+    """Persistence for college-owned student identities."""
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+
+    def create(self, data: dict[str, Any]) -> int:
+        cursor = self.connection.execute(
+            """INSERT INTO students (
+                college_id, pin_number, participant_name, gender, date_of_birth,
+                year_or_branch, mobile, regular_student, industrial_training,
+                industrial_training_in_academic_schedule, source_import_batch
+            ) VALUES (
+                :college_id, :pin_number, :participant_name, :gender, :date_of_birth,
+                :year_or_branch, :mobile, :regular_student, :industrial_training,
+                :industrial_training_in_academic_schedule, :source_import_batch
+            )""",
+            data,
+        )
+        return int(cursor.lastrowid)
+
+    def get(self, student_id: int) -> sqlite3.Row | None:
+        return self.connection.execute(
+            "SELECT * FROM students WHERE id = ?", (student_id,)
+        ).fetchone()
+
+    def find_by_pin(self, college_id: int, pin_number: str) -> sqlite3.Row | None:
+        return self.connection.execute(
+            "SELECT * FROM students WHERE college_id = ? AND pin_number = ?",
+            (college_id, pin_number.strip().upper()),
+        ).fetchone()
+
+    def list(self, college_id: int | None = None, search: str = "") -> list[sqlite3.Row]:
+        clauses = ["s.is_active = 1"]
+        params: list[Any] = []
+        if college_id is not None:
+            clauses.append("s.college_id = ?")
+            params.append(college_id)
+        if search.strip():
+            term = f"%{search.strip()}%"
+            clauses.append("(s.pin_number LIKE ? OR s.participant_name LIKE ?)")
+            params.extend([term, term])
+        return self.connection.execute(
+            """SELECT s.*, c.college_code, c.name AS college_name
+               FROM students s JOIN colleges c ON c.id = s.college_id
+               WHERE """ + " AND ".join(clauses) + """
+               ORDER BY s.participant_name COLLATE NOCASE""",
+            params,
+        ).fetchall()
+
+    def update(self, student_id: int, data: dict[str, Any]) -> bool:
+        cursor = self.connection.execute(
+            """UPDATE students SET
+                participant_name=:participant_name, gender=:gender,
+                date_of_birth=:date_of_birth, year_or_branch=:year_or_branch,
+                mobile=:mobile, regular_student=:regular_student,
+                industrial_training=:industrial_training,
+                industrial_training_in_academic_schedule=:industrial_training_in_academic_schedule,
+                updated_at=CURRENT_TIMESTAMP
+               WHERE id=:id AND is_active=1""",
+            {**data, "id": student_id},
+        )
+        return cursor.rowcount == 1

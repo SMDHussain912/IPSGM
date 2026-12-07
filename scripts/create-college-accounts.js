@@ -34,43 +34,6 @@ function normalizeCollegeName(value) {
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
 }
-function collegeCodeFromPin(value) {
-  const match = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "")
-    .match(/^\d{2}(\d{3})[A-Z]{1,3}\d{3}$/);
-  return match ? match[1] : null;
-}
-async function readCollegeCodes() {
-  const codesByCollege = new Map();
-  const addCode = (institutionName, pin) => {
-    const name = normalizeCollegeName(institutionName);
-    const code = collegeCodeFromPin(pin);
-    if (!name || !code) return;
-    const key = name.toLocaleLowerCase("en-IN");
-    if (!codesByCollege.has(key)) codesByCollege.set(key, new Set());
-    codesByCollege.get(key).add(code);
-  };
-
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from("registrations")
-      .select("institution_name, pin_no").range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw new Error(`Could not read college codes from registrations: ${error.message}`);
-    for (const row of data || []) addCode(row.institution_name, row.pin_no);
-    if (!data || data.length < PAGE_SIZE) break;
-  }
-
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from("team_registrations")
-      .select("institution_name, playing_members, substitutes").range(offset, offset + PAGE_SIZE - 1);
-    if (error) throw new Error(`Could not read college codes from team registrations: ${error.message}`);
-    for (const row of data || []) {
-      for (const member of [...(row.playing_members || []), ...(row.substitutes || [])]) {
-        addCode(row.institution_name, member.pin_no);
-      }
-    }
-    if (!data || data.length < PAGE_SIZE) break;
-  }
-  return codesByCollege;
-}
 function makeTemporaryPassword(collegeCode) {
   return `IPSGM@${collegeCode}@${academicYear}`;
 }
@@ -105,22 +68,25 @@ async function main() {
   }
   const collegesByKey = new Map();
   for (const entry of configuredColleges) {
-    if (typeof entry !== "string") {
-      throw new Error("Every item in data/colleges.json must be a college-name string.");
+    if (!entry || typeof entry !== "object" || Array.isArray(entry) || typeof entry.name !== "string") {
+      throw new Error('Each data/colleges.json item must be an object like {"name":"College name","code":"010"}.');
     }
-    const name = normalizeCollegeName(entry);
+    const name = normalizeCollegeName(entry.name);
+    const code = String(entry.code || "").trim();
     if (!name) continue;
+    if (!/^\\d{3}$/.test(code)) {
+      throw new Error(`College "${name}" has no valid three-digit code in data/colleges.json.`);
+    }
     const key = name.toLocaleLowerCase("en-IN");
-    if (!collegesByKey.has(key)) collegesByKey.set(key, name);
+    if (!collegesByKey.has(key)) collegesByKey.set(key, { name, code });
   }
   const colleges = [...collegesByKey.values()].sort((a, b) =>
-    a.localeCompare(b, "en-IN", { sensitivity: "base" })
+    a.name.localeCompare(b.name, "en-IN", { sensitivity: "base" })
   );
   if (!colleges.length) {
-    console.log("No college names found in registration tables. No accounts created.");
+    console.log("No college entries found in data/colleges.json. No accounts created.");
     return;
   }
-  const collegeCodes = await readCollegeCodes();
   const existingAccounts = await readExistingAccounts();
   const existingCollegeKeys = new Set(existingAccounts.map(row =>
     normalizeCollegeName(row.institution_name).toLocaleLowerCase("en-IN")
@@ -131,27 +97,19 @@ async function main() {
     const match = String(row.username || "").match(sequencePattern);
     return match ? Math.max(max, Number(match[1])) : max;
   }, 0);
-  const pending = colleges.filter(name =>
-    !existingCollegeKeys.has(name.toLocaleLowerCase("en-IN"))
+  const pending = colleges.filter(college =>
+    !existingCollegeKeys.has(college.name.toLocaleLowerCase("en-IN"))
   );
   if (!pending.length) {
     console.log(`Found ${colleges.length} colleges; all already have accounts. Nothing to create.`);
     return;
   }
 
-  // Validate every pending college before creating any account.
-  const codeByCollege = new Map();
-  for (const institutionName of pending) {
-    const key = institutionName.toLocaleLowerCase("en-IN");
-    const codes = collegeCodes.get(key);
-    if (!codes || codes.size !== 1) {
-      const detail = !codes || codes.size === 0
-        ? "no three-digit code could be derived from a student PIN"
-        : `multiple college codes were found: ${[...codes].join(", ")}`;
-      throw new Error(`Cannot create credentials for "${institutionName}": ${detail}.`);
-    }
-    codeByCollege.set(key, [...codes][0]);
-  }
+  // College codes come directly from data/colleges.json; no registration PINs are needed.
+  const codeByCollege = new Map(pending.map(college => [
+    college.name.toLocaleLowerCase("en-IN"),
+    college.code
+  ]));
 
   const outputDir = path.resolve(__dirname, "..", "private");
   fs.mkdirSync(outputDir, { recursive: true, mode: 0o700 });
@@ -164,7 +122,8 @@ async function main() {
   try {
     await credentialsFile.writeFile("college_name,username,temporary_password\n");
     await credentialsFile.sync();
-    for (const institutionName of pending) {
+    for (const college of pending) {
+      const institutionName = college.name;
       sequence += 1;
       let username = `${usernamePrefix}${String(sequence).padStart(3, "0")}`;
       while (existingUsernames.has(username.toLowerCase())) {

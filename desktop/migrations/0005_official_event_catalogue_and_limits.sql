@@ -68,8 +68,8 @@ SELECT id,
       WHEN event_code LIKE '%chess' THEN 1
       WHEN event_code LIKE '%volleyball' THEN 6
       WHEN event_code LIKE '%kabaddi' THEN 7
-      WHEN event_code LIKE '%table-tennis' THEN 0
-      WHEN event_code LIKE '%badminton' THEN 0
+      WHEN event_code LIKE '%table-tennis' THEN 3
+      WHEN event_code LIKE '%badminton' THEN 3
       WHEN event_code LIKE '%ball-badminton' THEN 5
       WHEN event_code LIKE '%kho-kho' THEN 9
       WHEN event_code LIKE '%cricket' THEN 11
@@ -77,15 +77,15 @@ SELECT id,
     CASE
       WHEN event_code LIKE '%volleyball' THEN 6
       WHEN event_code LIKE '%kabaddi' THEN 5
-      WHEN event_code LIKE '%table-tennis' THEN 3
-      WHEN event_code LIKE '%badminton' THEN 3
-      WHEN event_code LIKE '%ball-badminton' THEN 4
+      WHEN event_code LIKE '%table-tennis' THEN 0
+      WHEN event_code LIKE '%badminton' THEN 0
+      WHEN event_code LIKE '%ball-badminton' THEN 5
       WHEN event_code LIKE '%kho-kho' THEN 3
       WHEN event_code LIKE '%cricket' THEN 4
       ELSE 0
     END
 FROM events WHERE sport_type='games';
 
-INSERT INTO college_category_limits (sport_type,gender_category,max_total,source_page)
+INSERT INTO college_category_limits (sport_type,gender_category,event_group,max_total,source_page)
 VALUES ('athletics','Male','INDIVIDUAL',22,8),('athletics','Male','RELAY',8,8),
        ('athletics','Female','INDIVIDUAL',18,8),('athletics','Female','RELAY',4,8);

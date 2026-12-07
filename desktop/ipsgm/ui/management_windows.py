@@ -256,88 +256,73 @@ class StudentManagementWindow(ctk.CTkToplevel):
 
 
 class EventManagementWindow(ctk.CTkToplevel):
+    """Read-only catalogue of events and capacities defined by the official guidelines."""
+
     def __init__(self, master):
         super().__init__(master)
-        self.title("Event Management")
-        self.geometry("900x650")
-        self.minsize(760, 540)
+        self.title("Official Event Catalogue")
+        self.geometry("980x680")
+        self.minsize(800, 520)
         self._build()
         self.refresh_events()
 
     def _build(self):
-        ctk.CTkLabel(self, text="Event Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
-        ctk.CTkLabel(self, text="The official 2026–27 boys, girls and games catalogue is preloaded from the IPSGM guidelines. Add custom events only when officially instructed.").pack(anchor="w", padx=20, pady=(0, 12))
-        form = ctk.CTkFrame(self)
-        form.pack(fill="x", padx=20, pady=(0, 12))
-        self.code_entry = ctk.CTkEntry(form, placeholder_text="Event code (e.g. 100m-m)")
-        self.name_entry = ctk.CTkEntry(form, placeholder_text="Event name")
-        self.code_entry.grid(row=0, column=0, padx=8, pady=12, sticky="ew")
-        self.name_entry.grid(row=0, column=1, padx=8, pady=12, sticky="ew")
-        self.sport_var = tk.StringVar(value="Athletics")
-        self.type_var = tk.StringVar(value="Track")
-        self.gender_var = tk.StringVar(value="Male")
-        ctk.CTkOptionMenu(form, values=["Athletics", "Games"], variable=self.sport_var, command=self._sport_changed, width=130).grid(row=0, column=2, padx=8, pady=12)
-        self.type_menu = ctk.CTkOptionMenu(form, values=["Track", "Field"], variable=self.type_var, width=110)
-        self.type_menu.grid(row=0, column=3, padx=8, pady=12)
-        ctk.CTkOptionMenu(form, values=["Male", "Female", "Mixed", "Open"], variable=self.gender_var, width=120).grid(row=0, column=4, padx=8, pady=12)
-        for col in range(5):
-            form.grid_columnconfigure(col, weight=1)
-        ctk.CTkButton(form, text="Add Event", command=self.save_event).grid(row=1, column=0, padx=8, pady=(0, 12), sticky="w")
-
+        ctk.CTkLabel(self, text="Official Event Catalogue", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
+        ctk.CTkLabel(self, text="Fixed 2026–27 events from the IPSGM guidelines. Event definitions and participation limits are managed by the application, not added ad hoc.", wraplength=900, text_color=("gray40", "gray70")).pack(anchor="w", padx=20, pady=(0, 12))
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 8))
+        self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Search event name or code", width=300)
+        self.search_entry.pack(side="left")
+        self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_events())
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_events, width=100).pack(side="left", padx=8)
+        self.count_label = ctk.CTkLabel(toolbar, text="0 events")
+        self.count_label.pack(side="right")
         frame = ctk.CTkFrame(self)
-        frame.pack(fill="both", expand=True, padx=20, pady=(0, 16))
-        columns = ("code", "name", "sport", "type", "gender")
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("name", "category", "gender", "players", "substitutes")
         self.table = ttk.Treeview(frame, columns=columns, show="headings")
-        for key, label, width in (("code", "Code", 150), ("name", "Event", 300), ("sport", "Sport type", 120), ("type", "Track / Field", 120), ("gender", "Category", 120)):
+        for key, label, width in (
+            ("name", "Official event", 320), ("category", "Category", 130),
+            ("gender", "Boys / Girls", 110), ("players", "Players on field", 120),
+            ("substitutes", "Substitutes", 110),
+        ):
             self.table.heading(key, text=label)
-            self.table.column(key, width=width, minwidth=70)
+            self.table.column(key, width=width, minwidth=75)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)
         self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
         scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
 
-    def _sport_changed(self, value):
-        if value == "Games":
-            self.type_var.set("Track")
-            self.type_menu.configure(state="disabled")
-        else:
-            self.type_menu.configure(state="normal")
-
-    def save_event(self):
-        try:
-            payload = {
-                "event_code": self.code_entry.get(),
-                "event_name": self.name_entry.get(),
-                "sport_type": self.sport_var.get(),
-                "event_type": self.type_var.get() if self.sport_var.get() == "Athletics" else None,
-                "gender_category": self.gender_var.get(),
-            }
-            with get_connection() as connection:
-                EventService(connection).create_event(payload)
-            self.code_entry.delete(0, "end")
-            self.name_entry.delete(0, "end")
-            self.refresh_events()
-            messagebox.showinfo("Event saved", "Event created successfully.", parent=self)
-        except ValueError as exc:
-            messagebox.showerror("Validation error", str(exc), parent=self)
-        except Exception as exc:
-            messagebox.showerror("Database error", str(exc), parent=self)
-
     def refresh_events(self):
         if not hasattr(self, "table"):
             return
+        query = self.search_entry.get().strip().casefold()
         try:
             with get_connection() as connection:
-                rows = EventService(connection).list_events()
+                rows = connection.execute(
+                    """SELECT e.id, e.event_code, e.event_name, e.sport_type,
+                              e.event_type, e.gender_category,
+                              l.max_on_field, l.max_substitutes
+                       FROM events e
+                       LEFT JOIN event_participation_limits l ON l.event_id=e.id
+                       WHERE e.is_active=1
+                       ORDER BY e.sport_type, e.gender_category, e.event_name"""
+                ).fetchall()
             self.table.delete(*self.table.get_children())
+            shown = 0
             for row in rows:
+                if query and query not in row["event_name"].casefold() and query not in row["event_code"].casefold():
+                    continue
+                category = "Athletics · " + (row["event_type"] or "").title() if row["sport_type"] == "athletics" else "Games"
                 self.table.insert("", "end", iid=str(row["id"]), values=(
-                    row["event_code"], row["event_name"], row["sport_type"],
-                    row["event_type"] or "—", row["gender_category"] or "—",
+                    row["event_name"], category, row["gender_category"],
+                    row["max_on_field"] if row["max_on_field"] is not None else "—",
+                    row["max_substitutes"] if row["max_substitutes"] is not None else "—",
                 ))
+                shown += 1
+            self.count_label.configure(text=f"{shown} official events")
         except Exception as exc:
-            messagebox.showerror("Database error", str(exc), parent=self)
-
+            messagebox.showerror("Event catalogue failed", str(exc), parent=self)
 
 
 class ImportHistoryWindow(ctk.CTkToplevel):

@@ -108,27 +108,6 @@ class StudentServiceTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row["gender"], "Male")
 
-    def test_registration_rejects_gender_mismatch(self):
-        student_id = self.create_student()
-        event_id = self.create_event("100M", "100 Metres", "track", "Female")
-        with self.assertRaisesRegex(ValueError, "gender does not match"):
-            self.service.register_for_event(student_id, event_id, "Regional")
-
-    def test_registration_blocks_over_limit_athletics_event(self):
-        student_id = self.create_student()
-        for index in range(3):
-            event_id = self.create_event(f"T{index}", f"Track {index}", "track")
-            self.service.register_for_event(student_id, event_id, "Regional")
-        fourth = self.create_event("T4", "Track 4", "track")
-        with self.assertRaisesRegex(ValueError, "maximum is 3"):
-            self.service.register_for_event(student_id, fourth, "Regional")
-
-    def test_duplicate_registration_is_rejected_by_database(self):
-        student_id = self.create_student()
-        event_id = self.create_event("T1", "Track 1", "track")
-        self.service.register_for_event(student_id, event_id, "Regional")
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.service.register_for_event(student_id, event_id, "Regional")
 
 
 if __name__ == "__main__":

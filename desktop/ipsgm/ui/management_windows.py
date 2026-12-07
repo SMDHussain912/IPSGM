@@ -78,7 +78,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.event_menu = ctk.CTkOptionMenu(toolbar, values=["No events available"], variable=self.event_var, width=230)
         self.event_menu.pack(side="left", padx=6)
         ctk.CTkButton(toolbar, text="Assign Selected Participant", command=self.assign_selected_participant, width=190).pack(side="left", padx=4)
-        self.count_label = ctk.CTkLabel(toolbar, text="0 students")
+        self.count_label = ctk.CTkLabel(toolbar, text="0 participants")
         self.count_label.pack(side="right")
 
         frame = ctk.CTkFrame(self)
@@ -205,7 +205,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
                     row["gender"] or "", row["date_of_birth"] or "",
                     row["year_or_branch"] or "", row["mobile"] or "",
                 ))
-            self.count_label.configure(text=f"{len(rows)} students")
+            self.count_label.configure(text=f"{len(rows)} participants")
             with get_connection() as connection:
                 events = EventService(connection).list_events()
             self.event_lookup = {f"{row['event_code']} · {row['event_name']}": row["id"] for row in events}
@@ -243,7 +243,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
     def check_eligibility(self):
         selection = self.table.selection()
         if not selection:
-            messagebox.showwarning("Select a student", "Select a student row first.", parent=self)
+            messagebox.showwarning("Select a student", "Select a participant row first.", parent=self)
             return
         try:
             with get_connection() as connection:

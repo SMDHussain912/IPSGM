@@ -67,3 +67,12 @@ class StudentRepository:
             {**data, "id": student_id},
         )
         return cursor.rowcount == 1
+
+
+    def deactivate(self, student_id: int) -> bool:
+        cursor = self.connection.execute(
+            """UPDATE students SET is_active=0, updated_at=CURRENT_TIMESTAMP
+               WHERE id=? AND is_active=1""",
+            (student_id,),
+        )
+        return cursor.rowcount == 1

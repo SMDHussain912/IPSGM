@@ -43,7 +43,7 @@ class ParticipantAssignmentService:
 
     def _next_chest_number(self, college_code: str, event_code: str) -> str:
         college_part = re.sub(r"[^a-zA-Z0-9]+", "", college_code).lower()
-        event_part = re.sub(r"[^a-zA-Z0-9]+", "", event_code).lower()
+        event_part = re.sub(r"[^a-zA-Z0-9]+", "-", event_code).strip("-").lower()
         if not college_part or not event_part:
             raise ValueError("College code and event short code are required for chest-number generation.")
         prefix = f"{college_part}-{event_part}-"
@@ -91,7 +91,12 @@ class ParticipantAssignmentService:
             "SELECT college_code FROM colleges WHERE id=?", (student["college_id"],)
         ).fetchone()
         chest_number = self._next_chest_number(college["college_code"], event["event_code"])
-        assignment_id = self.assignments.create(student_id, event_id, level_id, chest_number)
+        try:
+            assignment_id = self.assignments.create(student_id, event_id, level_id, chest_number)
+        except sqlite3.IntegrityError as exc:
+            if "uq_active_participant_event_level" in str(exc) or "UNIQUE constraint failed: event_assignments.student_id" in str(exc):
+                raise ValueError("This participant is already assigned to that event at this competition level.") from exc
+            raise
         return {
             "assignment_id": assignment_id,
             "chest_number": chest_number,

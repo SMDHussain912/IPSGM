@@ -44,6 +44,8 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 - Participant data validator: normalizes names, PINs, gender and dates; reports missing required fields, duplicate PINs and review warnings without silently guessing
 
 ## Current development status
+Participant workbook imports are now connected to SQLite. The operator selects the owning college and worksheet, reviews mappings and validation, then explicitly confirms importing valid rows. Existing PINs for that college are skipped; invalid rows are excluded; warnings remain visible for operator review. Each import records a batch ID, source file/sheet, inserted/duplicate/invalid counts and timestamp. Accepted rows and the batch audit record are committed together; a database error rolls the transaction back.
+
 The college screen is connected to SQLite. Separate Student Management and Event Management windows are now connected to the student/event services. Operators can create students, search the student list, inspect eligibility, create athletics/games events, and register a selected student for an event at Regional or State level. Event registration blocks definite eligibility failures and duplicate registrations; `NEEDS_REVIEW` outcomes remain visible through the eligibility check instead of being guessed.
 
 The adaptive workbook workflow currently inspects and previews data only. It does **not** yet save imported rows. Next: connect validated workbook rows to a transactional bulk-import service, with duplicate handling, import-batch history and rollback on failure.
@@ -95,4 +97,4 @@ Migration `0002_students_events_eligibility.sql` adds:
 
 `StudentService` creates student records, checks event category compatibility, evaluates event limits using existing plus proposed registrations, blocks registrations that are definitely ineligible, and persists eligibility decisions. Outcomes marked `NEEDS_REVIEW` are not silently treated as ineligible; the operator workflow still needs to resolve them.
 
-Student and event management windows are now connected to these services. Bulk workbook import, student editing/deactivation, registration approval/rejection controls, chest-number generation and the remaining operational modules are still pending.
+Student and event management windows are now connected to these services. Student editing/deactivation, registration approval/rejection controls, chest-number generation, import history UI and the remaining operational modules are still pending.

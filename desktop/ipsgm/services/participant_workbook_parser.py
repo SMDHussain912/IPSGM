@@ -113,8 +113,8 @@ class ParticipantWorkbookParser:
                     elif (
                         len(candidate) >= 4
                         and (
-                            candidate in normalized.split()
-                            or normalized in candidate.split()
+                            re.search(rf"(?<!\\w){re.escape(candidate)}(?!\\w)", normalized)
+                            or re.search(rf"(?<!\\w){re.escape(normalized)}(?!\\w)", candidate)
                         )
                     ):
                         score, current_method = 0.86, "whole_word"

@@ -4,7 +4,6 @@ import json
 import sqlite3
 from typing import Any
 
-from ipsgm.repositories.event_repository import EventRepository
 from ipsgm.repositories.participant_assignment_repository import ParticipantAssignmentRepository
 from ipsgm.repositories.student_repository import StudentRepository
 from ipsgm.services.participant_eligibility_service import ParticipantEligibilityService
@@ -20,7 +19,6 @@ class StudentService:
     ):
         self.connection = connection
         self.students = StudentRepository(connection)
-        self.events = EventRepository(connection)
         self.assignments = ParticipantAssignmentRepository(connection)
         self.eligibility = eligibility or ParticipantEligibilityService()
 

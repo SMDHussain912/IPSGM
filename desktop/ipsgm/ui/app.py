@@ -10,7 +10,7 @@ except ImportError:
     ctk = None
 
 from ipsgm.services.college_service import CollegeService
-from ipsgm.ui.management_windows import EventManagementWindow, ImportHistoryWindow, ParticipantAssignmentWindow, StudentManagementWindow
+from ipsgm.ui.management_windows import EventManagementWindow, FeeSummaryWindow, ImportHistoryWindow, ParticipantAssignmentWindow, StaffManagementWindow, StudentManagementWindow
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
 from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
@@ -26,6 +26,7 @@ FORM_FIELDS = [
     ("contact_person", "Contact Person"),
     ("contact_phone", "Contact Phone"),
     ("contact_email", "Contact Email"),
+    ("student_strength", "Total Student Strength"),
 ]
 
 
@@ -88,17 +89,20 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Assignments", command=self.open_assignments, width=110).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Faculty & Staff", command=self.open_staff_management, width=130).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Fees", command=self.open_fee_summary, width=70).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
         self.count_label.pack(side="right")
 
         table_frame = ctk.CTkFrame(main)
         table_frame.pack(fill="both", expand=True)
-        columns = ("code", "name", "district", "contact", "phone", "email")
+        columns = ("code", "name", "district", "strength", "contact", "phone", "email")
         self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=14)
         headings = {
             "code": ("College Code", 115),
             "name": ("College Name", 260),
             "district": ("District", 140),
+            "strength": ("Student Strength", 115),
             "contact": ("Contact Person", 160),
             "phone": ("Phone", 130),
             "email": ("Email", 210),
@@ -125,6 +129,12 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
 
     def open_assignments(self):
         ParticipantAssignmentWindow(self)
+
+    def open_staff_management(self):
+        StaffManagementWindow(self)
+
+    def open_fee_summary(self):
+        FeeSummaryWindow(self)
 
     def inspect_excel_workbook(self):
         path = filedialog.askopenfilename(
@@ -420,6 +430,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             for row in rows:
                 self.table.insert("", "end", iid=str(row["id"]), values=(
                     row["college_code"], row["name"], row["district"] or "",
+                    row["student_strength"] if row["student_strength"] is not None else "",
                     row["contact_person"] or "", row["contact_phone"] or "",
                     row["contact_email"] or "",
                 ))

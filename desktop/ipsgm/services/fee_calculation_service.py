@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Mapping
 
 
 class FeeCalculationService:
@@ -22,8 +21,6 @@ class FeeCalculationService:
         *,
         college_id: int,
         competition_level: str,
-        participant_accommodation_days: Mapping[int, int] | None = None,
-        participating_faculty_accommodation_days: Mapping[int, int] | None = None,
         officiating_faculty_days: Mapping[int, int] | None = None,
     ) -> dict:
         level = str(competition_level or "").strip().upper()
@@ -68,14 +65,17 @@ class FeeCalculationService:
             "Charged for each participating faculty event at this competition level.",
         ))
 
-        student_days = self._validated_days(participant_accommodation_days or {})
-        faculty_days = self._validated_days(participating_faculty_accommodation_days or {})
-        accommodation_days = student_days + faculty_days
+        accommodation_days = int(self.connection.execute(
+            """SELECT COALESCE(SUM(a.occupied_beds * a.stay_days),0)
+               FROM room_allocations a
+               WHERE a.participant_college_id=? AND a.competition_level_id=?""",
+            (college_id, level_id),
+        ).fetchone()[0])
         accommodation_total = accommodation_days * self.PARTICIPANT_ACCOMMODATION_PAISE
         lines.append(self._line(
             "Participant/team-member accommodation", accommodation_days,
             self.PARTICIPANT_ACCOMMODATION_PAISE, accommodation_total,
-            "₹400 per participant/team member per day. Student and participating faculty days are included.",
+            "Calculated from occupied beds × stay days in the college-level room allocations.",
         ))
 
         if college["student_strength"] is None:
@@ -134,15 +134,6 @@ class FeeCalculationService:
         if row is None:
             raise ValueError(f"Competition level {code.title()} is not configured.")
         return int(row["id"])
-
-    @staticmethod
-    def _validated_days(values: Mapping[int, int]) -> int:
-        total = 0
-        for person_id, days in values.items():
-            if int(person_id) <= 0 or int(days) < 0:
-                raise ValueError("Accommodation days must be non-negative and linked to valid person IDs.")
-            total += int(days)
-        return total
 
     @staticmethod
     def _rupees(paise: int) -> int | float:

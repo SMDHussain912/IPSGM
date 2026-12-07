@@ -95,6 +95,21 @@ class ParticipantEligibilityService:
                 if str(item.get("competition_level") or competition_level).casefold()
                 == competition_level.casefold()
             ]
+            event_keys = {}
+            for item in level_events:
+                event_key = item.get("event_id")
+                if event_key is None:
+                    event_key = str(item.get("event_name") or "").strip().casefold()
+                if event_key in (None, ""):
+                    continue
+                event_keys.setdefault(str(event_key), 0)
+                event_keys[str(event_key)] += 1
+            duplicates = [key for key, count in event_keys.items() if count > 1]
+            if duplicates:
+                errors.append(
+                    "Duplicate event participation detected for event identifier(s): "
+                    + ", ".join(duplicates)
+                )
             athletics = [
                 item for item in level_events
                 if str(item.get("sport_type") or "").casefold() == "athletics"

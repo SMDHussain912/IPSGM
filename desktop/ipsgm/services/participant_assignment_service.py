@@ -111,10 +111,14 @@ class ParticipantAssignmentService:
                     f"({assigned_count}/{event_capacity} participants including substitutes)."
                 )
         if event["sport_type"] == "athletics":
+            event_group = (
+                "RELAY" if event["event_code"].endswith(("100x4", "400x4"))
+                else "INDIVIDUAL"
+            )
             category_limit = self.connection.execute(
                 """SELECT max_total FROM college_category_limits
-                   WHERE sport_type='athletics' AND gender_category=?""",
-                (student["gender"],),
+                   WHERE sport_type='athletics' AND gender_category=? AND event_group=?""",
+                (student["gender"], event_group),
             ).fetchone()
             if category_limit is not None:
                 total_athletics = self.connection.execute(
@@ -123,13 +127,16 @@ class ParticipantAssignmentService:
                        JOIN events e ON e.id=a.event_id
                        WHERE s.college_id=? AND s.gender=?
                          AND a.competition_level_id=? AND a.is_active=1
-                         AND e.sport_type='athletics'""",
-                    (student["college_id"], student["gender"], level_id),
+                         AND e.sport_type='athletics'
+                         AND CASE
+                           WHEN e.event_code LIKE '%100x4' OR e.event_code LIKE '%400x4'
+                           THEN 'RELAY' ELSE 'INDIVIDUAL' END = ?""",
+                    (student["college_id"], student["gender"], level_id, event_group),
                 ).fetchone()[0]
                 if total_athletics >= int(category_limit["max_total"]):
                     raise ValueError(
-                        f"College athletics limit reached for {student['gender']} "
-                        f"({total_athletics}/{category_limit['max_total']} participants)."
+                        f"College {student['gender'].lower()} athletics {event_group.lower()} "
+                        f"limit reached ({total_athletics}/{category_limit['max_total']} event entries)."
                     )
         chest_number = self._next_chest_number(
             college["college_code"], event["chest_short_code"] or event["event_code"]

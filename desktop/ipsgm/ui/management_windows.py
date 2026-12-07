@@ -904,6 +904,10 @@ class EventResultsWindow(ctk.CTkToplevel):
         ctk.CTkOptionMenu(filters, values=list(self.event_options) or ["No events"], variable=self.event_var, width=280, command=lambda _v: self.refresh_participants()).pack(side="left")
         ctk.CTkOptionMenu(filters, values=list(self.college_options) or ["No colleges"], variable=self.college_var, width=270, command=lambda _v: self.refresh_participants()).pack(side="left", padx=6)
         ctk.CTkOptionMenu(filters, values=["Regional", "State"], variable=self.level_var, width=120, command=lambda _v: (self.refresh_participants(), self.refresh_results())).pack(side="left", padx=6)
+        self.category_var = tk.StringVar(value="All")
+        ctk.CTkOptionMenu(filters, values=["All", "Male", "Female"], variable=self.category_var, width=105, command=lambda _v: self.refresh_results()).pack(side="left", padx=6)
+        self.sport_filter_var = tk.StringVar(value="All")
+        ctk.CTkOptionMenu(filters, values=["All", "Athletics", "Games"], variable=self.sport_filter_var, width=115, command=lambda _v: self.refresh_results()).pack(side="left", padx=6)
         ctk.CTkButton(filters, text="Refresh", command=lambda: (self.refresh_participants(), self.refresh_results()), width=90).pack(side="left", padx=6)
 
         split = ctk.CTkFrame(self)
@@ -995,7 +999,11 @@ class EventResultsWindow(ctk.CTkToplevel):
             with get_connection() as connection:
                 service = EventPointsService(connection)
                 rows = service.list_event_results(competition_level=self.level_var.get())
-                standings = service.college_standings(competition_level=self.level_var.get())
+                standings = service.college_standings(
+                    competition_level=self.level_var.get(),
+                    sport_type=None if self.sport_filter_var.get() == "All" else self.sport_filter_var.get(),
+                    gender_category=None if self.category_var.get() == "All" else self.category_var.get(),
+                )
             self.results_table.delete(*self.results_table.get_children())
             for row in rows:
                 points = service.points_for(row["sport_type"], row["place"], bool(row["tied"]))

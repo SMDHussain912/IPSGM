@@ -105,8 +105,6 @@ class StudentManagementWindow(ctk.CTkToplevel):
             return
         try:
             payload = {
-                "college_id": self.college_lookup[self.college_var.get()],
-                "pin_number": self.pin_entry.get(),
                 "participant_name": self.name_entry.get(),
                 "gender": self.gender_var.get(),
                 "date_of_birth": self.dob_entry.get(),

@@ -10,6 +10,7 @@ except ImportError:
 
 from ipsgm.services.college_service import CollegeService
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
+from ipsgm.services.participant_data_validator import ParticipantDataValidator
 
 FORM_FIELDS = [
     ("college_code", "College Code"),
@@ -128,12 +129,20 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         for sheet in result["sheets"]:
             output.insert("end", f"WORKSHEET: {sheet['sheet']}\n")
             output.insert("end", f"Status: {sheet['status']} | Header row: {sheet['header_row']} | Records detected: {sheet.get('record_count', 0)}\n")
+            validation = ParticipantDataValidator().validate(sheet.get("records", []))
+            summary = validation["summary"]
+            output.insert("end", f"Validation: {summary['valid']} valid | {summary['invalid']} invalid | {summary['warnings']} with warnings\n")
             for mapping in sheet.get("mappings", []):
                 output.insert("end", f"  {mapping['source_header']}  ->  {mapping['target_field']}  ({mapping['confidence']:.0%}, {mapping['method']})\n")
             if sheet.get("unmapped_columns"):
                 output.insert("end", "  Needs mapping: " + ", ".join(sheet["unmapped_columns"]) + "\n")
-            for record in sheet.get("records", [])[:10]:
-                output.insert("end", "  " + " | ".join(f"{key}: {value}" for key, value in record.items()) + "\n")
+            for item in validation["records"][:10]:
+                record = item["record"]
+                output.insert("end", f"  [{item['status'].upper()}] " + " | ".join(f"{key}: {value}" for key, value in record.items()) + "\n")
+                for error in item["errors"]:
+                    output.insert("end", f"      ERROR: {error}\n")
+                for warning in item["warnings"]:
+                    output.insert("end", f"      REVIEW: {warning}\n")
             output.insert("end", "\n")
         output.configure(state="disabled")
 

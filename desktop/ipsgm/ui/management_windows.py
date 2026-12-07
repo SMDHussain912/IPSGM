@@ -366,6 +366,7 @@ class ImportHistoryWindow(WorkspaceWindow):
         self.geometry("1120x620")
         self.minsize(900, 500)
         self.colleges = CollegeService().list_colleges()
+        self.college_options = {"All colleges": None}
         self.college_options.update({
             f"{row['college_code']} · {row['name']}": row["id"]
             for row in self.colleges
@@ -906,7 +907,7 @@ class EventResultsWindow(WorkspaceWindow):
 
     def _build(self):
         ctk.CTkLabel(self, text="Add Points & Enter Results", font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w", padx=22, pady=(18, 2))
-        ctk.CTkLabel(self, text="Select the event, choose the student or team roster, select the finishing place, then save. College totals are the sum of its students' event points.", text_color=("gray35", "gray70")).pack(anchor="w", padx=22, pady=(0, 14))
+        ctk.CTkLabel(self, text="Select the event, choose participants, choose the finishing place and save. Points are calculated automatically.", text_color=("gray35", "gray70")).pack(anchor="w", padx=22, pady=(0, 14))
 
         filters = ctk.CTkFrame(self)
         filters.pack(fill="x", padx=20, pady=(0, 12))
@@ -1045,7 +1046,7 @@ class EventResultsWindow(WorkspaceWindow):
                 category = self.championship_var.get()
                 sport_type = "games" if category.endswith("Games") else "athletics" if "Sports" in category else None
                 gender = "Male" if category.startswith("Boys") else "Female" if category.startswith("Girls") else None
-                event_group = "INDIVIDUAL" if "Individual Sports" in category else None
+                event_group = None
                 standings = service.college_standings(
                     competition_level=self.level_var.get(),
                     sport_type=sport_type,

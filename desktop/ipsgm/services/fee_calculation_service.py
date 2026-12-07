@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 
 
 class FeeCalculationService:
@@ -126,6 +127,15 @@ class FeeCalculationService:
             "host_expense_total": self._rupees(host_honorarium),
             "currency": "INR",
         }
+
+    @staticmethod
+    def _validated_days(values: Mapping[int, int]) -> int:
+        total = 0
+        for person_id, days in values.items():
+            if int(person_id) <= 0 or int(days) < 0:
+                raise ValueError("Officiating faculty days must be non-negative and linked to valid staff IDs.")
+            total += int(days)
+        return total
 
     def _level_id(self, code: str) -> int:
         row = self.connection.execute(

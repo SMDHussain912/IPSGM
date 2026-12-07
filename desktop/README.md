@@ -39,7 +39,8 @@ Set `IPSGM_DATA_DIR` to use another data directory. Local database files are exc
 - CustomTkinter college management screen
 - Adaptive participant workbook parser: scans worksheets for likely header rows, suggests canonical field mappings using aliases/fuzzy matching, and retains source rows for manual mapping
 - Editable column mapping screen with per-worksheet field selectors
-- Participant data validation for required names/PINs, duplicate PINs, gender normalization, DOB parsing and review warnings
+- Participant data validation for required names/PINs, duplicate PINs, gender normalization, DOB parsing and row-level review/errors
+- Transactional workbook import into SQLite, with college-scoped duplicate skipping and import batch audit history
 - Optional local LLM mapping assistant through a llama.cpp-compatible local HTTP server
 - Participant data validator: normalizes names, PINs, gender and dates; reports missing required fields, duplicate PINs and review warnings without silently guessing
 
@@ -48,7 +49,7 @@ Participant workbook imports are now connected to SQLite. The operator selects t
 
 The college screen is connected to SQLite. Separate Student Management and Event Management windows are now connected to the student/event services. Operators can create students, search the student list, inspect eligibility, create athletics/games events, and register a selected student for an event at Regional or State level. Event registration blocks definite eligibility failures and duplicate registrations; `NEEDS_REVIEW` outcomes remain visible through the eligibility check instead of being guessed.
 
-The adaptive workbook workflow currently inspects and previews data only. It does **not** yet save imported rows. Next: connect validated workbook rows to a transactional bulk-import service, with duplicate handling, import-batch history and rollback on failure.
+The import dialog currently imports one selected worksheet per batch. To process another worksheet in the same workbook, run the import again and select that worksheet. A dedicated import-history screen, editable student records, registration approval/rejection, chest-number generation and the remaining operational modules are still pending.
 
 ## Optional local AI mapping assistant
 

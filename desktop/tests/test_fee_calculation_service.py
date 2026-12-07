@@ -88,7 +88,7 @@ class FeeCalculationServiceTests(unittest.TestCase):
         )
         self.assertEqual(result["institution_contribution"], 750.0)
 
-    def test_accommodation_and_officiating_honorarium_are_separated(self):
+    def test_room_allocation_is_free_and_officiating_honorarium_is_separate(self):
         rooms = RoomAllocationService(self.connection)
         room_id = rooms.create_room(
             host_college_id=self.college_id, room_number="A-101", capacity=10
@@ -103,14 +103,14 @@ class FeeCalculationServiceTests(unittest.TestCase):
             competition_level="Regional",
             officiating_faculty_days={self.officiating_id: 2},
         )
-        accommodation = next(
-            line for line in result["lines"]
-            if line["description"] == "Participant/team-member accommodation"
-        )
-        self.assertEqual(accommodation["amount"], 6000.0)
+        self.assertEqual(result["accommodation_bed_days"], 15)
+        self.assertEqual(result["accommodation_charge"], 0)
+        self.assertEqual(result["level_dues"], 0)
         self.assertEqual(result["host_expense_total"], 1000.0)
-        self.assertNotIn("Officiating umpire/referee honorarium",
-                         [line["description"] for line in result["lines"]])
+        self.assertNotIn(
+            "Accommodation",
+            " ".join(line["description"] for line in result["lines"]),
+        )
 
 
 if __name__ == "__main__":

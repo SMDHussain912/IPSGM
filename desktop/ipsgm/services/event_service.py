@@ -42,6 +42,7 @@ class EventService:
             "sport_type": sport_type,
             "event_type": event_type if sport_type == "athletics" else None,
             "gender_category": gender,
+            "chest_short_code": str(data.get("chest_short_code") or code).strip().lower(),
         }
 
     def create_event(self, data: dict[str, Any]) -> int:

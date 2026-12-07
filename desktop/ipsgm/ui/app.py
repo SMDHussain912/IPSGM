@@ -10,7 +10,7 @@ except ImportError:
     ctk = None
 
 from ipsgm.services.college_service import CollegeService
-from ipsgm.ui.management_windows import EventManagementWindow, FeeSummaryWindow, ImportHistoryWindow, ParticipantAssignmentWindow, RoomManagementWindow, EventResultsWindow, StaffManagementWindow, StudentManagementWindow
+from ipsgm.ui.management_windows import EventManagementWindow, FeeSummaryWindow, ImportHistoryWindow, ParticipantAssignmentWindow, EventPreferenceReviewWindow, RoomManagementWindow, EventResultsWindow, StaffManagementWindow, StudentManagementWindow
 from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 from ipsgm.services.participant_data_validator import ParticipantDataValidator
 from ipsgm.services.participant_mapping_service import ParticipantMappingService, FIELD_LABELS
@@ -89,6 +89,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Assignments", command=self.open_assignments, width=110).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Event Choices", command=self.open_event_preferences, width=110).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Faculty & Staff", command=self.open_staff_management, width=130).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Fees", command=self.open_fee_summary, width=70).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Rooms", command=self.open_room_management, width=80).pack(side="left", padx=4)
@@ -131,6 +132,9 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
 
     def open_assignments(self):
         ParticipantAssignmentWindow(self)
+
+    def open_event_preferences(self):
+        EventPreferenceReviewWindow(self)
 
     def open_staff_management(self):
         StaffManagementWindow(self)

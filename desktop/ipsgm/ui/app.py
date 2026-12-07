@@ -83,7 +83,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         nav("Faculty & Staff Games", self.open_staff_management)
         nav("Fees & Contributions", self.open_fee_summary)
         nav("Accommodation", self.open_room_management)
-        nav("Results & Championships", self.open_event_results)
+        nav("ADD POINTS / ENTER RESULTS", self.open_event_results)
         nav("Import History", self.open_import_history)
         spacer = ctk.CTkFrame(sidebar, fg_color="transparent")
         spacer.pack(fill="both", expand=True)
@@ -94,6 +94,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         top = ctk.CTkFrame(content, fg_color="transparent")
         top.pack(fill="x", pady=(0, 14))
         ctk.CTkLabel(top, text="Meet Control Centre", font=ctk.CTkFont(size=27, weight="bold")).pack(side="left")
+        ctk.CTkButton(top, text="ADD POINTS", command=self.open_event_results, width=160, height=40, corner_radius=9, font=ctk.CTkFont(size=13, weight="bold")).pack(side="right", padx=(10, 0))
         ctk.CTkLabel(top, text="29th Inter Polytechnic Sports & Games Meet", text_color=("gray40", "gray70")).pack(side="right", padx=8)
 
         cards = ctk.CTkFrame(content, fg_color="transparent")

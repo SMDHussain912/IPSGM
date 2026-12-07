@@ -50,78 +50,109 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             tk.Label(self, text="Install dependencies: pip install -r requirements.txt").pack()
 
     def _build_ui(self):
-        header = ctk.CTkFrame(self, corner_radius=0)
-        header.pack(fill="x")
-        ctk.CTkLabel(header, text="IPSGM MANAGEMENT", font=ctk.CTkFont(size=24, weight="bold")).pack(side="left", padx=24, pady=18)
-        ctk.CTkLabel(header, text="OFFLINE DESKTOP · SQLITE", font=ctk.CTkFont(size=12)).pack(side="right", padx=24)
+        self.configure(fg_color=("#F4F6FA", "#111827"))
+        shell = ctk.CTkFrame(self, fg_color="transparent")
+        shell.pack(fill="both", expand=True)
 
-        main = ctk.CTkFrame(self, fg_color="transparent")
-        main.pack(fill="both", expand=True, padx=22, pady=18)
-        ctk.CTkLabel(main, text="College Management", font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(main, text="Add and maintain participating polytechnic colleges.").pack(anchor="w", pady=(2, 14))
+        sidebar = ctk.CTkFrame(shell, width=220, corner_radius=0, fg_color=("#17243A", "#101827"))
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        ctk.CTkLabel(sidebar, text="IPSGM", font=ctk.CTkFont(size=27, weight="bold"), text_color="#FFFFFF").pack(anchor="w", padx=22, pady=(25, 0))
+        ctk.CTkLabel(sidebar, text="MEET MANAGEMENT · 2026–27", font=ctk.CTkFont(size=10), text_color="#AAB7CA").pack(anchor="w", padx=22, pady=(2, 22))
 
-        form = ctk.CTkFrame(main)
-        form.pack(fill="x", pady=(0, 14))
-        for index, (key, label) in enumerate(FORM_FIELDS):
-            row, col = divmod(index, 4)
-            cell = ctk.CTkFrame(form, fg_color="transparent")
-            cell.grid(row=row, column=col, sticky="ew", padx=9, pady=8)
-            ctk.CTkLabel(cell, text=label).pack(anchor="w")
-            entry = ctk.CTkEntry(cell, placeholder_text=label, width=230)
-            entry.pack(fill="x", pady=(3, 0))
-            self.entries[key] = entry
-            form.grid_columnconfigure(col, weight=1)
+        def nav(label, callback):
+            ctk.CTkButton(
+                sidebar, text=label, command=callback, anchor="w", height=39,
+                corner_radius=8, fg_color="transparent", hover_color=("#2A3B57", "#25344C"),
+                text_color="#E8EEF7",
+            ).pack(fill="x", padx=12, pady=3)
 
-        actions = ctk.CTkFrame(form, fg_color="transparent")
-        actions.grid(row=2, column=0, columnspan=4, sticky="w", padx=8, pady=(4, 8))
-        ctk.CTkButton(actions, text="Save College", command=self.save_college, width=130).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(actions, text="Clear Form", command=self.clear_form, width=110, fg_color="gray").pack(side="left", padx=4)
-        ctk.CTkButton(actions, text="Deactivate Selected", command=self.deactivate_selected, width=165, fg_color="#A33B3B", hover_color="#822D2D").pack(side="left", padx=4)
+        nav("Colleges", lambda: self.search_entry.focus_set())
+        nav("Import Participants", self.inspect_excel_workbook)
+        nav("Participant Records", self.open_student_management)
+        nav("Official Events", self.open_event_management)
+        nav("Event Assignments", self.open_assignments)
+        nav("Imported Event Choices", self.open_event_preferences)
+        nav("Faculty & Staff Games", self.open_staff_management)
+        nav("Fees & Contributions", self.open_fee_summary)
+        nav("Accommodation", self.open_room_management)
+        nav("Results & Championships", self.open_event_results)
+        nav("Import History", self.open_import_history)
+        spacer = ctk.CTkFrame(sidebar, fg_color="transparent")
+        spacer.pack(fill="both", expand=True)
+        ctk.CTkLabel(sidebar, text="OFFLINE DESKTOP\nSQLite · Local data", justify="left", text_color="#AAB7CA").pack(anchor="w", padx=22, pady=20)
 
-        toolbar = ctk.CTkFrame(main, fg_color="transparent")
-        toolbar.pack(fill="x", pady=(0, 8))
-        self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Search code, college name or district", width=340)
-        self.search_entry.pack(side="left")
+        content = ctk.CTkFrame(shell, fg_color="transparent")
+        content.pack(side="left", fill="both", expand=True, padx=24, pady=20)
+        top = ctk.CTkFrame(content, fg_color="transparent")
+        top.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(top, text="Meet Control Centre", font=ctk.CTkFont(size=27, weight="bold")).pack(side="left")
+        ctk.CTkLabel(top, text="29th Inter Polytechnic Sports & Games Meet", text_color=("gray40", "gray70")).pack(side="right", padx=8)
+
+        cards = ctk.CTkFrame(content, fg_color="transparent")
+        cards.pack(fill="x", pady=(0, 14))
+        self.college_stat = self._stat_card(cards, "COLLEGES", "0", 0)
+        self.participant_stat = self._stat_card(cards, "PARTICIPANTS", "0", 1)
+        self.assignment_stat = self._stat_card(cards, "EVENT ENTRIES", "0", 2)
+        self.result_stat = self._stat_card(cards, "RESULT AWARDS", "0", 3)
+
+        body = ctk.CTkFrame(content, fg_color="transparent")
+        body.pack(fill="both", expand=True)
+        left = ctk.CTkFrame(body)
+        left.pack(side="left", fill="both", expand=True, padx=(0, 12))
+        toolbar = ctk.CTkFrame(left, fg_color="transparent")
+        toolbar.pack(fill="x", padx=12, pady=12)
+        ctk.CTkLabel(toolbar, text="Participating Colleges", font=ctk.CTkFont(size=19, weight="bold")).pack(side="left")
+        self.search_entry = ctk.CTkEntry(toolbar, placeholder_text="Search colleges…", width=220)
+        self.search_entry.pack(side="right")
         self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_colleges())
-        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_colleges, width=90).pack(side="left", padx=8)
-        ctk.CTkButton(toolbar, text="Inspect Excel Workbook", command=self.inspect_excel_workbook, width=180).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Participants", command=self.open_student_management, width=100).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Assignments", command=self.open_assignments, width=110).pack(side="left", padx=4)
-        self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
-        self.count_label.pack(side="right")
-
-        toolbar2 = ctk.CTkFrame(main, fg_color="transparent")
-        toolbar2.pack(fill="x", pady=(0, 8))
-        ctk.CTkButton(toolbar2, text="Event Choices", command=self.open_event_preferences, width=130).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar2, text="Faculty & Staff", command=self.open_staff_management, width=150).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar2, text="Fees", command=self.open_fee_summary, width=90).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar2, text="Rooms", command=self.open_room_management, width=100).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar2, text="Results & Points", command=self.open_event_results, width=150).pack(side="left", padx=4)
-        table_frame = ctk.CTkFrame(main)
-        table_frame.pack(fill="both", expand=True)
-        columns = ("code", "name", "district", "strength", "contact", "phone", "email")
-        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=14)
+        table_frame = ctk.CTkFrame(left)
+        table_frame.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        columns = ("code", "name", "district", "strength", "contact", "phone")
+        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=16)
         headings = {
-            "code": ("College Code", 115),
-            "name": ("College Name", 260),
-            "district": ("District", 140),
-            "strength": ("Student Strength", 115),
-            "contact": ("Contact Person", 160),
-            "phone": ("Phone", 130),
-            "email": ("Email", 210),
+            "code": ("Code", 85), "name": ("College", 220), "district": ("District", 120),
+            "strength": ("Strength", 85), "contact": ("Coordinator", 140), "phone": ("Phone", 115),
         }
         for column, (label, width) in headings.items():
             self.table.heading(column, text=label)
-            self.table.column(column, width=width, minwidth=80, anchor="w")
+            self.table.column(column, width=width, minwidth=65, anchor="w")
         scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=scrollbar.set)
-        self.table.pack(side="left", fill="both", expand=True, padx=(10, 0), pady=10)
-        scrollbar.pack(side="right", fill="y", padx=(0, 8), pady=10)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scrollbar.pack(side="right", fill="y", padx=(0, 8), pady=8)
         self.table.bind("<<TreeviewSelect>>", self.on_select)
 
-        ctk.CTkLabel(main, text="Select a row to edit it. Deactivation is a soft delete; records remain in the database.", text_color=("gray40", "gray70")).pack(anchor="w", pady=(8, 0))
+        editor = ctk.CTkFrame(body, width=300)
+        editor.pack(side="right", fill="y")
+        editor.pack_propagate(False)
+        ctk.CTkLabel(editor, text="College Details", font=ctk.CTkFont(size=19, weight="bold")).pack(anchor="w", padx=16, pady=(16, 2))
+        ctk.CTkLabel(editor, text="Use the details supplied by the institution.", wraplength=260, text_color=("gray40", "gray70")).pack(anchor="w", padx=16, pady=(0, 10))
+        self.entries = {}
+        visible_fields = [
+            ("college_code", "College code"), ("name", "College name"),
+            ("district", "District"), ("student_strength", "Total student strength"),
+            ("contact_person", "Coordinator / contact person"), ("contact_phone", "Contact phone"),
+        ]
+        for key, label in visible_fields:
+            ctk.CTkLabel(editor, text=label).pack(anchor="w", padx=16, pady=(7, 1))
+            entry = ctk.CTkEntry(editor, placeholder_text=label, height=35)
+            entry.pack(fill="x", padx=16)
+            self.entries[key] = entry
+        ctk.CTkButton(editor, text="Save College", command=self.save_college, height=39).pack(fill="x", padx=16, pady=(18, 6))
+        ctk.CTkButton(editor, text="Clear Form", command=self.clear_form, height=35, fg_color=("gray75", "gray25"), text_color=("gray10", "gray95")).pack(fill="x", padx=16, pady=4)
+        ctk.CTkButton(editor, text="Deactivate Selected", command=self.deactivate_selected, height=35, fg_color="#9B3B45", hover_color="#7C2E36").pack(fill="x", padx=16, pady=4)
+        ctk.CTkLabel(editor, text="Selecting a college loads its details for editing. Deactivation preserves historical records.", wraplength=260, text_color=("gray40", "gray70")).pack(anchor="w", padx=16, pady=(14, 8))
+
+    def _stat_card(self, parent, label, value, column):
+        card = ctk.CTkFrame(parent, height=86)
+        card.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 8, 0), pady=0)
+        card.grid_propagate(False)
+        ctk.CTkLabel(card, text=label, font=ctk.CTkFont(size=10, weight="bold"), text_color=("gray45", "gray65")).pack(anchor="w", padx=14, pady=(12, 0))
+        number = ctk.CTkLabel(card, text=value, font=ctk.CTkFont(size=25, weight="bold"))
+        number.pack(anchor="w", padx=14)
+        parent.grid_columnconfigure(column, weight=1)
+        return number
 
     def open_student_management(self):
         StudentManagementWindow(self)
@@ -455,7 +486,6 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     row["college_code"], row["name"], row["district"] or "",
                     row["student_strength"] if row["student_strength"] is not None else "",
                     row["contact_person"] or "", row["contact_phone"] or "",
-                    row["contact_email"] or "",
                 ))
             self.count_label.configure(text=f"{len(rows)} colleges")
         except Exception:

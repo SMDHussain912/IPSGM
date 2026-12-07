@@ -60,7 +60,7 @@ class ParticipantWorkbookParser:
                 if header is None:
                     sheets.append({"sheet": ws.title, "status": "no_table_detected", "header_row": None, "columns": [], "records": []})
                     continue
-                header_row, headers, score = header
+                header_row, headers, score, _nonempty = header
                 matches = self.suggest_mappings(headers)
                 source_rows = self._read_source_rows(ws, header_row)
                 source_columns = [{"index": index, "header": header} for index, header in enumerate(headers)]
@@ -89,8 +89,12 @@ class ParticipantWorkbookParser:
             matches = self.suggest_mappings(values)
             score = len({m.target_field for m in matches if m.confidence >= 0.72})
             nonempty = sum(bool(v) for v in values)
-            if nonempty >= 2 and (best is None or score > best[2]):
-                best = (row_index, values, score)
+            if nonempty >= 2 and (
+                best is None
+                or score > best[2]
+                or (score == best[2] and nonempty > best[3])
+            ):
+                best = (row_index, values, score, nonempty)
         return best
 
     def suggest_mappings(self, headers: list[str]) -> list[ColumnMatch]:
@@ -106,8 +110,14 @@ class ParticipantWorkbookParser:
                     candidate = normalize_header(alias)
                     if normalized == candidate:
                         score, current_method = 1.0, "exact_alias"
-                    elif candidate in normalized or normalized in candidate:
-                        score, current_method = 0.86, "contains"
+                    elif (
+                        len(candidate) >= 4
+                        and (
+                            candidate in normalized.split()
+                            or normalized in candidate.split()
+                        )
+                    ):
+                        score, current_method = 0.86, "whole_word"
                     else:
                         score, current_method = SequenceMatcher(None, normalized, candidate).ratio(), "fuzzy"
                     if score > best_score:

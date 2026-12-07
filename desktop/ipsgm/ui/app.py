@@ -318,7 +318,6 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
 
         model_bar = ctk.CTkFrame(dialog, fg_color="transparent")
         model_bar.pack(fill="x", padx=18, pady=(0, 8))
-        ctk.CTkLabel(model_bar, text="Local AI model").pack(side="left", padx=(0, 8))
         model_id = "ggml-org/Qwen3.5-0.8B-GGUF"
         ai_status = ctk.CTkLabel(model_bar, text="Optional · local AI suggestions")
         ai_status.pack(side="left", padx=10)

@@ -487,9 +487,16 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                     row["student_strength"] if row["student_strength"] is not None else "",
                     row["contact_person"] or "", row["contact_phone"] or "",
                 ))
-            self.count_label.configure(text=f"{len(rows)} colleges")
+            with get_connection() as connection:
+                participants = connection.execute("SELECT COUNT(*) FROM students WHERE is_active=1").fetchone()[0]
+                assignments = connection.execute("SELECT COUNT(*) FROM event_assignments WHERE is_active=1").fetchone()[0]
+                awards = connection.execute("SELECT COUNT(*) FROM event_result_entries").fetchone()[0]
+            self.college_stat.configure(text=str(len(rows)))
+            self.participant_stat.configure(text=str(participants))
+            self.assignment_stat.configure(text=str(assignments))
+            self.result_stat.configure(text=str(awards))
         except Exception:
-            messagebox.showerror("Database error", "Could not load colleges. Check the application log.", parent=self)
+            messagebox.showerror("Database error", "Could not load dashboard data. Check the application log.", parent=self)
 
     def on_select(self, _event=None):
         selection = self.table.selection()

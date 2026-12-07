@@ -62,13 +62,17 @@ class ParticipantWorkbookParser:
                     continue
                 header_row, headers, score = header
                 matches = self.suggest_mappings(headers)
-                records = self._read_records(ws, header_row, headers, matches)
+                source_rows = self._read_source_rows(ws, header_row)
+                source_columns = [{"index": index, "header": header} for index, header in enumerate(headers)]
+                records = self._read_records_from_rows(source_rows, matches, source_columns)
                 sheets.append({
                     "sheet": ws.title,
                     "status": "candidate" if score >= 2 else "review",
                     "header_row": header_row,
                     "header_score": score,
                     "columns": headers,
+                    "source_columns": source_columns,
+                    "source_rows": source_rows,
                     "mappings": [m.__dict__ for m in matches],
                     "unmapped_columns": [h for h in headers if normalize_header(h) and not any(m.source_header == h for m in matches)],
                     "records": records,
@@ -114,15 +118,28 @@ class ParticipantWorkbookParser:
         return result
 
     @staticmethod
-    def _read_records(ws, header_row: int, headers: list[str], matches: list[ColumnMatch]) -> list[dict[str, Any]]:
-        column_map = {headers.index(match.source_header): match.target_field for match in matches}
-        records = []
+    def _read_source_rows(ws, header_row: int) -> list[list[Any]]:
+        rows = []
         for row in ws.iter_rows(min_row=header_row + 1, values_only=True):
-            if not any(value is not None and str(value).strip() for value in row):
-                continue
+            values = list(row)
+            if any(value is not None and str(value).strip() for value in values):
+                rows.append(values)
+        return rows
+
+    @staticmethod
+    def _read_records_from_rows(source_rows, matches, source_columns) -> list[dict[str, Any]]:
+        column_map = {
+            column["index"]: next(
+                (match.target_field for match in matches if match.source_header == column["header"]),
+                None,
+            )
+            for column in source_columns
+        }
+        records = []
+        for row in source_rows:
             record = {}
             for index, field in column_map.items():
-                if index < len(row):
+                if field and index < len(row):
                     value = row[index]
                     record[field] = value.isoformat() if hasattr(value, "isoformat") else value
             if record:

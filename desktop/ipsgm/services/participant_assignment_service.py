@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import re
+import sqlite3
+from typing import Any
+
+from ipsgm.repositories.participant_assignment_repository import ParticipantAssignmentRepository
+from ipsgm.repositories.student_repository import StudentRepository
+from ipsgm.services.participant_eligibility_service import ParticipantEligibilityService
+
+
+class ParticipantAssignmentService:
+    """Assigns college-imported participants to events under operator control."""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        eligibility: ParticipantEligibilityService | None = None,
+    ):
+        self.connection = connection
+        self.students = StudentRepository(connection)
+        self.assignments = ParticipantAssignmentRepository(connection)
+        self.eligibility = eligibility or ParticipantEligibilityService()
+
+    def _level_id(self, level: str) -> int:
+        code = str(level or "").strip().upper()
+        if code not in {"REGIONAL", "STATE"}:
+            raise ValueError("Competition level must be Regional or State.")
+        row = self.connection.execute(
+            "SELECT id FROM competition_levels WHERE code=?", (code,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Competition level is not configured: {code.title()}.")
+        return int(row["id"])
+
+    @staticmethod
+    def _eligibility_student(student: sqlite3.Row) -> dict[str, Any]:
+        result = dict(student)
+        for field in ("regular_student", "industrial_training", "industrial_training_in_academic_schedule"):
+            if result.get(field) is not None:
+                result[field] = bool(result[field])
+        return result
+
+    def _next_chest_number(self, college_code: str, event_code: str) -> str:
+        college_part = re.sub(r"[^a-zA-Z0-9]+", "", college_code).lower()
+        event_part = re.sub(r"[^a-zA-Z0-9]+", "", event_code).lower()
+        if not college_part or not event_part:
+            raise ValueError("College code and event short code are required for chest-number generation.")
+        prefix = f"{college_part}-{event_part}-"
+        existing = self.connection.execute(
+            "SELECT chest_number FROM event_assignments WHERE chest_number LIKE ?",
+            (prefix + "%",),
+        ).fetchall()
+        used = []
+        for row in existing:
+            suffix = str(row["chest_number"] or "")[len(prefix):]
+            if suffix.isdigit():
+                used.append(int(suffix))
+        return f"{prefix}{max(used, default=0) + 1:02d}"
+
+    def assign(
+        self, *, student_id: int, event_id: int, competition_level: str
+    ) -> dict[str, Any]:
+        student = self.students.get(student_id)
+        if student is None or not student["is_active"]:
+            raise ValueError("Active participant not found. Import the college data or reactivate the participant.")
+        event = self.connection.execute(
+            "SELECT * FROM events WHERE id=? AND is_active=1", (event_id,)
+        ).fetchone()
+        if event is None:
+            raise ValueError("Active event not found.")
+        if event["gender_category"] in {"Male", "Female"} and student["gender"] != event["gender_category"]:
+            raise ValueError("Participant gender does not match this event category.")
+
+        level_id = self._level_id(competition_level)
+        current = [
+            dict(row) for row in self.assignments.list_for_student(student_id, level_id)
+        ]
+        proposed = dict(event)
+        proposed["event_id"] = event_id
+        proposed["competition_level"] = competition_level.title()
+        evaluation = self.eligibility.evaluate(
+            self._eligibility_student(student),
+            competition_level.title(),
+            proposed_events=current + [proposed],
+        )
+        if evaluation["status"] == "INELIGIBLE":
+            raise ValueError("Assignment blocked by eligibility rules: " + "; ".join(evaluation["errors"]))
+
+        college = self.connection.execute(
+            "SELECT college_code FROM colleges WHERE id=?", (student["college_id"],)
+        ).fetchone()
+        chest_number = self._next_chest_number(college["college_code"], event["event_code"])
+        assignment_id = self.assignments.create(student_id, event_id, level_id, chest_number)
+        return {
+            "assignment_id": assignment_id,
+            "chest_number": chest_number,
+            "eligibility": evaluation,
+        }
+
+    def list_assignments(
+        self,
+        *,
+        college_id: int | None = None,
+        event_id: int | None = None,
+        competition_level: str | None = None,
+        search: str = "",
+    ) -> list[sqlite3.Row]:
+        level_id = self._level_id(competition_level) if competition_level else None
+        return self.assignments.list_assignments(
+            college_id=college_id,
+            event_id=event_id,
+            level_id=level_id,
+            search=search,
+        )
+
+    def unassign(self, assignment_id: int) -> bool:
+        if not self.assignments.unassign(assignment_id):
+            raise ValueError("Active event assignment not found.")
+        return True

@@ -214,6 +214,15 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         def selected_data():
             return next(sheet for sheet in usable_sheets if sheet["sheet"] == selected_sheet.get())
 
+        def apply_sheet_gender(records):
+            sheet_name = str(selected_data()["sheet"]).strip().casefold()
+            default_gender = "Male" if sheet_name.startswith("boys") else "Female" if sheet_name.startswith("girls") else None
+            if default_gender:
+                for record in records:
+                    if not record.get("gender"):
+                        record["gender"] = default_gender
+            return records
+
         def build_mapping_rows():
             for child in mapping_frame.winfo_children():
                 child.destroy()
@@ -247,7 +256,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         def validate_preview():
             sheet = selected_data()
             try:
-                records = ParticipantMappingService().map_rows(sheet["source_rows"], current_mapping())
+                records = apply_sheet_gender(ParticipantMappingService().map_rows(sheet["source_rows"], current_mapping()))
             except ValueError as exc:
                 messagebox.showerror("Mapping error", str(exc), parent=dialog)
                 return
@@ -338,9 +347,9 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
                 return
             # Rebuild from current selectors so changed mappings cannot import a stale preview.
             try:
-                current_records = ParticipantMappingService().map_rows(
+                current_records = apply_sheet_gender(ParticipantMappingService().map_rows(
                     selected_data()["source_rows"], current_mapping()
-                )
+                ))
                 validation = ParticipantDataValidator().validate(current_records)
                 latest_validation["data"] = validation
                 latest_validation["sheet"] = selected_data()["sheet"]

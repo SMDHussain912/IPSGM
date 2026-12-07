@@ -85,7 +85,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_colleges, width=90).pack(side="left", padx=8)
         ctk.CTkButton(toolbar, text="Inspect Excel Workbook", command=self.inspect_excel_workbook, width=180).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Students", command=self.open_student_management, width=100).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)\n        ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
         self.count_label = ctk.CTkLabel(toolbar, text="0 colleges")
         self.count_label.pack(side="right")
 

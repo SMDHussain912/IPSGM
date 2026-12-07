@@ -204,6 +204,8 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             return
 
         dialog = ctk.CTkToplevel(self)
+        self.withdraw()
+        dialog.protocol("WM_DELETE_WINDOW", lambda: (dialog.destroy(), self.deiconify(), self.lift()))
         dialog.title(f"Map Participant Columns - {result['file_name']}")
         dialog.geometry("1100x780")
         dialog.transient(self)
@@ -317,20 +319,15 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         model_bar = ctk.CTkFrame(dialog, fg_color="transparent")
         model_bar.pack(fill="x", padx=18, pady=(0, 8))
         ctk.CTkLabel(model_bar, text="Local AI model").pack(side="left", padx=(0, 8))
-        model_options = {
-            "Light · Qwen3.5 0.8B": "ggml-org/Qwen3.5-0.8B-GGUF",
-            "Balanced · Qwen2.5 3B": "Qwen2.5-3B-Instruct",
-        }
-        selected_model = tk.StringVar(value="Light · Qwen3.5 0.8B")
-        ctk.CTkOptionMenu(model_bar, values=list(model_options), variable=selected_model, width=230).pack(side="left")
-        ai_status = ctk.CTkLabel(model_bar, text="Optional · local server only")
+        model_id = "ggml-org/Qwen3.5-0.8B-GGUF"
+        ai_status = ctk.CTkLabel(model_bar, text="Optional · local AI suggestions")
         ai_status.pack(side="left", padx=10)
 
         def request_ai_suggestions():
             sheet = selected_data()
             columns = sheet["source_columns"]
             rows = sheet["source_rows"][:5]
-            model_id = model_options[selected_model.get()]
+            model_id = "ggml-org/Qwen3.5-0.8B-GGUF"
             ai_status.configure(text="Asking local model…")
             ai_button.configure(state="disabled")
 
@@ -441,7 +438,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
 
         import_button = ctk.CTkButton(controls, text="Import Valid Rows", command=import_valid_rows, width=160)
         import_button.pack(side="left", padx=8)
-        ctk.CTkButton(controls, text="Close", command=dialog.destroy, width=100, fg_color="gray").pack(side="right")
+        ctk.CTkButton(controls, text="Back to Dashboard", command=lambda: (dialog.destroy(), self.deiconify(), self.lift()), width=160, fg_color="gray").pack(side="right")
         sheet_picker.configure(command=lambda _value: (build_mapping_rows(), validate_preview()))
         build_mapping_rows()
         validate_preview()

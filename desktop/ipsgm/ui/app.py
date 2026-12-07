@@ -84,7 +84,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         self.search_entry.bind("<KeyRelease>", lambda _event: self.refresh_colleges())
         ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_colleges, width=90).pack(side="left", padx=8)
         ctk.CTkButton(toolbar, text="Inspect Excel Workbook", command=self.inspect_excel_workbook, width=180).pack(side="left", padx=4)
-        ctk.CTkButton(toolbar, text="Students", command=self.open_student_management, width=100).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Participants", command=self.open_student_management, width=100).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Events", command=self.open_event_management, width=90).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Import History", command=self.open_import_history, width=130).pack(side="left", padx=4)
         ctk.CTkButton(toolbar, text="Assignments", command=self.open_assignments, width=110).pack(side="left", padx=4)
@@ -129,7 +129,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
     def inspect_excel_workbook(self):
         path = filedialog.askopenfilename(
             parent=self,
-            title="Select a college registration workbook",
+            title="Select a college participant workbook",
             filetypes=[("Excel workbooks", "*.xlsx *.xlsm"), ("All files", "*.*")],
         )
         if not path:
@@ -310,7 +310,7 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
         def import_valid_rows():
             college_id = college_options.get(college_var.get())
             if college_id is None:
-                messagebox.showwarning("Select college", "Register and select an active college first.", parent=dialog)
+                messagebox.showwarning("Select college", "Add and select an active college first.", parent=dialog)
                 return
             # Rebuild from current selectors so changed mappings cannot import a stale preview.
             try:

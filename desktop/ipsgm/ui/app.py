@@ -163,11 +163,17 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
             ctk.CTkLabel(mapping_frame, text="Source column", font=ctk.CTkFont(weight="bold")).grid(row=0, column=0, sticky="w", padx=8, pady=6)
             ctk.CTkLabel(mapping_frame, text="Map to participant field", font=ctk.CTkFont(weight="bold")).grid(row=0, column=1, sticky="w", padx=8, pady=6)
             suggestions = {item["source_header"]: item for item in sheet.get("mappings", [])}
+            default_fields_used = set()
             for row_index, column in enumerate(sheet["source_columns"], start=1):
                 header = str(column["header"]).strip() or f"Unnamed column {column['index'] + 1}"
                 ctk.CTkLabel(mapping_frame, text=header, width=360, anchor="w").grid(row=row_index, column=0, sticky="w", padx=8, pady=5)
                 suggestion = suggestions.get(column["header"], {})
-                default = FIELD_LABELS.get(suggestion.get("target_field", ""), "Ignore column")
+                suggested_field = suggestion.get("target_field", "")
+                if suggested_field in default_fields_used:
+                    suggested_field = ""
+                if suggested_field:
+                    default_fields_used.add(suggested_field)
+                default = FIELD_LABELS.get(suggested_field, "Ignore column")
                 options = ["Ignore column"] + list(FIELD_LABELS.values())
                 variable = tk.StringVar(value=default)
                 picker = ctk.CTkOptionMenu(mapping_frame, values=options, variable=variable, width=260)

@@ -887,7 +887,7 @@ class EventResultsWindow(WorkspaceWindow):
 
     def __init__(self, master):
         super().__init__(master)
-        self.title("Results & Championships")
+        self.title("Add Points & Enter Results")
         self.geometry("1320x820")
         self.minsize(1050, 680)
         self.colleges = CollegeService().list_colleges()
@@ -932,7 +932,7 @@ class EventResultsWindow(WorkspaceWindow):
 
         entry = ctk.CTkFrame(self)
         entry.pack(fill="x", padx=20, pady=(0, 12))
-        ctk.CTkLabel(entry, text="Assigned participants", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", padx=14, pady=(10, 2))
+        ctk.CTkLabel(entry, text="1. Select participant(s)", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", padx=14, pady=(10, 2))
         ctk.CTkLabel(entry, text="Select one athlete, or select all members of a relay/team roster when they share the same placing. Each student is saved separately.", text_color=("gray40", "gray70")).pack(anchor="w", padx=14, pady=(0, 8))
         self.participant_table = ttk.Treeview(entry, columns=("chest", "pin", "name", "existing"), show="headings", selectmode="extended", height=7)
         for key, label, width in (
@@ -946,14 +946,14 @@ class EventResultsWindow(WorkspaceWindow):
         controls = ctk.CTkFrame(entry, fg_color="transparent")
         controls.pack(fill="x", padx=12, pady=(0, 12))
         self.place_var = tk.StringVar(value="1")
-        ctk.CTkLabel(controls, text="Place").pack(side="left", padx=(0, 6))
+        ctk.CTkLabel(controls, text="2. Finishing place").pack(side="left", padx=(0, 6))
         ctk.CTkOptionMenu(controls, values=["1", "2", "3", "4"], variable=self.place_var, width=85).pack(side="left")
         self.tied_var = tk.BooleanVar(value=False)
         self.tied_check = ctk.CTkCheckBox(controls, text="Fourth place is tied (Sports only)", variable=self.tied_var)
         self.tied_check.pack(side="left", padx=12)
         self.note_entry = ctk.CTkEntry(controls, placeholder_text="Optional result note", width=240)
         self.note_entry.pack(side="left", padx=8)
-        ctk.CTkButton(controls, text="Save points for selected students", command=self.save_result, width=230).pack(side="right")
+        ctk.CTkButton(controls, text="3. Save Points", command=self.save_result, width=230).pack(side="right")
 
         lower = ctk.CTkFrame(self, fg_color="transparent")
         lower.pack(fill="both", expand=True, padx=20, pady=(0, 18))

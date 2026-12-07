@@ -143,3 +143,38 @@ class StudentService:
         if evaluation["status"] == "INELIGIBLE":
             raise ValueError("Registration blocked: " + "; ".join(evaluation["errors"]))
         return self.events.register(student_id, event_id, level_id)
+
+
+    def update_student(self, student_id: int, data: dict[str, Any]) -> bool:
+        required = ("participant_name",)
+        if any(data.get(key) in (None, "") for key in required):
+            raise ValueError("Participant name is required.")
+        gender_value = str(data.get("gender") or "").strip().casefold()
+        gender_aliases = {
+            "m": "Male", "male": "Male", "boy": "Male",
+            "f": "Female", "female": "Female", "girl": "Female",
+            "other": "Other",
+        }
+        gender = gender_aliases.get(gender_value)
+        if gender_value and gender is None:
+            raise ValueError("Gender must be Male, Female or Other.")
+        payload = {
+            "participant_name": " ".join(str(data["participant_name"]).split()),
+            "gender": gender,
+            "date_of_birth": data.get("date_of_birth") or None,
+            "year_or_branch": data.get("year_or_branch") or None,
+            "mobile": data.get("mobile") or None,
+            "regular_student": self._bool_or_none(data.get("regular_student")),
+            "industrial_training": self._bool_or_none(data.get("industrial_training")),
+            "industrial_training_in_academic_schedule": self._bool_or_none(
+                data.get("industrial_training_in_academic_schedule")
+            ),
+        }
+        if not self.students.update(student_id, payload):
+            raise ValueError("Active student record not found.")
+        return True
+
+    def deactivate_student(self, student_id: int) -> bool:
+        if not self.students.deactivate(student_id):
+            raise ValueError("Active student record not found.")
+        return True

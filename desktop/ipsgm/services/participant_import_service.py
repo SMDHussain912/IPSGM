@@ -178,6 +178,28 @@ class ParticipantImportService:
             (college_id,),
         ).fetchall()
 
+    def resolve_event_preference(self, preference_id: int, event_id: int) -> None:
+        preference = self.connection.execute(
+            """SELECT p.id, s.gender FROM participant_event_preferences p
+               JOIN students s ON s.id=p.student_id WHERE p.id=?""",
+            (preference_id,),
+        ).fetchone()
+        if preference is None:
+            raise ValueError("Imported event choice not found.")
+        event = self.connection.execute(
+            "SELECT id, gender_category FROM events WHERE id=? AND is_active=1",
+            (event_id,),
+        ).fetchone()
+        if event is None:
+            raise ValueError("Select an active official event.")
+        if event["gender_category"] in {"Male", "Female"} and event["gender_category"] != preference["gender"]:
+            raise ValueError("Selected event gender does not match the participant.")
+        self.connection.execute(
+            """UPDATE participant_event_preferences
+               SET event_id=?, match_status='MATCHED' WHERE id=?""",
+            (event_id, preference_id),
+        )
+
     def list_event_preferences(self, student_id: int | None = None, match_status: str | None = None):
         clauses = []
         params: list[Any] = []

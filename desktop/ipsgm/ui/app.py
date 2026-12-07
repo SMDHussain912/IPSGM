@@ -9,7 +9,7 @@ except ImportError:
     ctk = None
 
 from ipsgm.services.college_service import CollegeService
-from ipsgm.services.excel_workbook_inspector import ExcelWorkbookInspector, WorkbookInspectionError
+from ipsgm.services.participant_workbook_parser import ParticipantWorkbookParser
 
 FORM_FIELDS = [
     ("college_code", "College Code"),
@@ -106,30 +106,36 @@ class IPSGMApplication(ctk.CTk if ctk else tk.Tk):
     def inspect_excel_workbook(self):
         path = filedialog.askopenfilename(
             parent=self,
-            title="Select a college Excel workbook",
+            title="Select a college registration workbook",
             filetypes=[("Excel workbooks", "*.xlsx *.xlsm"), ("All files", "*.*")],
         )
         if not path:
             return
         try:
-            result = ExcelWorkbookInspector.inspect(path)
-        except WorkbookInspectionError as exc:
-            messagebox.showerror("Excel inspection failed", str(exc), parent=self)
+            result = ParticipantWorkbookParser().inspect(path)
+        except Exception as exc:
+            messagebox.showerror("Workbook inspection failed", str(exc), parent=self)
             return
 
         preview = ctk.CTkToplevel(self)
-        preview.title(f"Workbook Preview - {result['file_name']}")
-        preview.geometry("900x600")
+        preview.title(f"Participant Import Preview - {result['file_name']}")
+        preview.geometry("1000x700")
         preview.transient(self)
         ctk.CTkLabel(preview, text=result["file_name"], font=ctk.CTkFont(size=18, weight="bold")).pack(anchor="w", padx=16, pady=(14, 4))
-        ctk.CTkLabel(preview, text=f"{result['sheet_count']} worksheet(s). Read-only preview; no records have been imported.").pack(anchor="w", padx=16, pady=(0, 10))
+        ctk.CTkLabel(preview, text="Automatic structure detection and suggested mappings. Nothing is saved to the database.", wraplength=940).pack(anchor="w", padx=16, pady=(0, 10))
+        output = ctk.CTkTextbox(preview)
+        output.pack(fill="both", expand=True, padx=16, pady=(0, 16))
         for sheet in result["sheets"]:
-            ctk.CTkLabel(preview, text=f"{sheet['name']} — {sheet['max_row']} row(s), {sheet['max_column']} column(s)", font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=16, pady=(8, 2))
-            content = ctk.CTkTextbox(preview, height=min(170, max(70, len(sheet["preview"]) * 24)))
-            content.pack(fill="x", padx=16, pady=(0, 8))
-            for row in sheet["preview"]:
-                content.insert("end", " | ".join(row) + "\n")
-            content.configure(state="disabled")
+            output.insert("end", f"WORKSHEET: {sheet['sheet']}\n")
+            output.insert("end", f"Status: {sheet['status']} | Header row: {sheet['header_row']} | Records detected: {sheet.get('record_count', 0)}\n")
+            for mapping in sheet.get("mappings", []):
+                output.insert("end", f"  {mapping['source_header']}  ->  {mapping['target_field']}  ({mapping['confidence']:.0%}, {mapping['method']})\n")
+            if sheet.get("unmapped_columns"):
+                output.insert("end", "  Needs mapping: " + ", ".join(sheet["unmapped_columns"]) + "\n")
+            for record in sheet.get("records", [])[:10]:
+                output.insert("end", "  " + " | ".join(f"{key}: {value}" for key, value in record.items()) + "\n")
+            output.insert("end", "\n")
+        output.configure(state="disabled")
 
     def _form_data(self):
         return {key: entry.get() for key, entry in self.entries.items()}

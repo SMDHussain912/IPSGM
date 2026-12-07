@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 import uuid
 from typing import Any
@@ -8,16 +9,70 @@ from ipsgm.repositories.student_repository import StudentRepository
 
 
 class ParticipantImportService:
-    """Imports operator-approved workbook rows atomically and records an audit batch."""
+    """Imports college-submitted participant rows and preserves their event choices."""
 
     STUDENT_FIELDS = {
         "pin_number", "participant_name", "gender", "date_of_birth",
         "year_or_branch", "mobile",
     }
 
+    EVENT_ALIASES = {
+        "100 mts": "100 metres", "100m": "100 metres",
+        "200 mts": "200 metres", "200m": "200 metres",
+        "400 mts": "400 metres", "400m": "400 metres",
+        "800 mts": "800 metres", "800m": "800 metres",
+        "1500 mts": "1500 metres", "1500m": "1500 metres",
+        "volley ball": "volleyball", "kho kho": "kho-kho",
+        "table tennis singles": "table tennis (singles & doubles)",
+        "table tennis doubles": "table tennis (singles & doubles)",
+        "badminton singles": "badminton (singles & doubles)",
+        "badminton doubles": "badminton (singles & doubles)",
+    }
+
     def __init__(self, connection: sqlite3.Connection):
         self.connection = connection
         self.students = StudentRepository(connection)
+
+    @staticmethod
+    def _event_labels(value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, (list, tuple, set)):
+            raw = [str(item).strip() for item in value]
+        else:
+            raw = re.split(r"[;|\n]+", str(value))
+        result = []
+        seen = set()
+        for item in raw:
+            label = " ".join(item.split()).strip(" ,")
+            key = label.casefold()
+            if label and key not in seen:
+                seen.add(key)
+                result.append(label)
+        return result
+
+    @staticmethod
+    def _normalize_event_label(value: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", value.casefold())
+
+    def _match_event(self, label: str, gender: str | None):
+        alias = self.EVENT_ALIASES.get(label.casefold().strip(), label)
+        normalized = self._normalize_event_label(alias)
+        rows = self.connection.execute(
+            """SELECT id, event_name, event_code, chest_short_code
+               FROM events
+               WHERE gender_category=? AND is_active=1""",
+            (gender,),
+        ).fetchall()
+        matches = [
+            row for row in rows
+            if normalized in {
+                self._normalize_event_label(row["event_name"]),
+                self._normalize_event_label(row["event_code"]),
+                self._normalize_event_label(row["chest_short_code"] or ""),
+            }
+        ]
+        return matches[0] if len(matches) == 1 else None
 
     def import_records(
         self,
@@ -39,16 +94,19 @@ class ParticipantImportService:
             raise ValueError("Select an active college before importing participants.")
 
         batch_id = str(uuid.uuid4())
-        inserted = []
+        pending_students = []
+        duplicate_choices = []
         duplicates = []
         for index, record in enumerate(records, start=1):
             pin = str(record.get("pin_number") or "").strip().upper()
             name = " ".join(str(record.get("participant_name") or "").split())
             if not pin or not name:
                 raise ValueError(f"Record {index} is missing a required PIN or participant name.")
+            labels = self._event_labels(record.get("event_name"))
             existing = self.students.find_by_pin(college_id, pin)
             if existing is not None:
                 duplicates.append({"row": index, "pin_number": pin, "student_id": existing["id"]})
+                duplicate_choices.append((int(existing["id"]), labels, record.get("gender")))
                 continue
             payload = {key: record.get(key) for key in self.STUDENT_FIELDS}
             payload.update({
@@ -60,25 +118,36 @@ class ParticipantImportService:
                 "industrial_training_in_academic_schedule": None,
                 "source_import_batch": batch_id,
             })
-            inserted.append(payload)
+            pending_students.append((payload, labels))
 
         total = len(records) + invalid_count
         status = "COMPLETED_WITH_SKIPS" if duplicates or invalid_count else "COMPLETED"
-        # The caller uses get_connection(), which commits only after this method returns.
-        # A savepoint ensures this import can roll back without discarding earlier work
-        # in an outer transaction.
+        inserted_ids = []
+        preference_counts = {"matched": 0, "unmatched": 0}
         self.connection.execute("SAVEPOINT participant_import")
         try:
-            for payload in inserted:
-                self.students.create(payload)
+            for payload, labels in pending_students:
+                student_id = self.students.create(payload)
+                inserted_ids.append((student_id, labels, payload.get("gender")))
             self.connection.execute(
                 """INSERT INTO import_batches
                    (id, college_id, source_file, source_sheet, status, total_rows,
                     inserted_rows, duplicate_rows, invalid_rows)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (batch_id, college_id, source_file, source_sheet, status, total,
-                 len(inserted), len(duplicates), invalid_count),
+                 len(pending_students), len(duplicates), invalid_count),
             )
+            for student_id, labels, gender in inserted_ids + duplicate_choices:
+                for label in labels:
+                    matched = self._match_event(label, gender)
+                    self.connection.execute(
+                        """INSERT OR IGNORE INTO participant_event_preferences
+                           (student_id, import_batch_id, source_event_name, event_id, match_status)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        (student_id, batch_id, label, matched["id"] if matched else None,
+                         "MATCHED" if matched else "UNMATCHED"),
+                    )
+                    preference_counts["matched" if matched else "unmatched"] += 1
             self.connection.execute("RELEASE SAVEPOINT participant_import")
         except Exception:
             self.connection.execute("ROLLBACK TO SAVEPOINT participant_import")
@@ -89,9 +158,10 @@ class ParticipantImportService:
             "batch_id": batch_id,
             "status": status,
             "total_rows": total,
-            "inserted": len(inserted),
+            "inserted": len(pending_students),
             "duplicates": duplicates,
             "invalid": invalid_count,
+            "event_preferences": preference_counts,
         }
 
     def list_batches(self, college_id: int | None = None):
@@ -106,4 +176,24 @@ class ParticipantImportService:
                FROM import_batches b JOIN colleges c ON c.id=b.college_id
                WHERE b.college_id=? ORDER BY b.created_at DESC""",
             (college_id,),
+        ).fetchall()
+
+    def list_event_preferences(self, student_id: int | None = None, match_status: str | None = None):
+        clauses = []
+        params: list[Any] = []
+        if student_id is not None:
+            clauses.append("p.student_id=?")
+            params.append(student_id)
+        if match_status:
+            clauses.append("p.match_status=?")
+            params.append(match_status.upper())
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        return self.connection.execute(
+            """SELECT p.*, s.pin_number, s.participant_name, s.gender,
+                      e.event_name, e.event_code
+               FROM participant_event_preferences p
+               JOIN students s ON s.id=p.student_id
+               LEFT JOIN events e ON e.id=p.event_id""" + where +
+            " ORDER BY s.participant_name COLLATE NOCASE, p.source_event_name",
+            params,
         ).fetchall()

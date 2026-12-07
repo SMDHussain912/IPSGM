@@ -29,7 +29,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
 
     def _build(self):
         ctk.CTkLabel(self, text="Student Management", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 3))
-        ctk.CTkLabel(self, text="Create and inspect student records linked to registered colleges.").pack(anchor="w", padx=20, pady=(0, 12))
+        ctk.CTkLabel(self, text="Manage participant records imported from college workbooks.").pack(anchor="w", padx=20, pady=(0, 12))
 
         form = ctk.CTkFrame(self)
         form.pack(fill="x", padx=20, pady=(0, 12))
@@ -45,7 +45,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
         self.training_schedule_var = tk.StringVar(value="Unknown")
 
         ctk.CTkLabel(form, text="College").grid(row=0, column=0, sticky="w", padx=8, pady=(10, 2))
-        ctk.CTkOptionMenu(form, values=list(self.college_lookup) or ["No colleges registered"], variable=self.college_var, width=270).grid(row=1, column=0, padx=8, pady=(0, 8), sticky="ew")
+        ctk.CTkOptionMenu(form, values=list(self.college_lookup) or ["No colleges added"], variable=self.college_var, width=270).grid(row=1, column=0, padx=8, pady=(0, 8), sticky="ew")
         for col, widget in enumerate((self.pin_entry, self.name_entry, self.dob_entry), start=1):
             widget.grid(row=1, column=col, padx=8, pady=(22, 8), sticky="ew")
         self.branch_entry.grid(row=1, column=4, padx=8, pady=(22, 8), sticky="ew")
@@ -100,7 +100,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
 
     def save_student(self):
         if not self.college_lookup:
-            messagebox.showwarning("No colleges", "Register a college before adding students.", parent=self)
+            messagebox.showwarning("No colleges", "Add a college before adding students.", parent=self)
             return
         try:
             payload = {
@@ -173,7 +173,7 @@ class StudentManagementWindow(ctk.CTkToplevel):
             return
         if not messagebox.askyesno(
             "Confirm deactivation",
-            "Deactivate this student? Existing registrations and history will be retained.",
+            "Deactivate this participant? Existing event assignment history will be retained.",
             parent=self,
         ):
             return

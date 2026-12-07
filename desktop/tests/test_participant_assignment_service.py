@@ -97,6 +97,35 @@ class ParticipantAssignmentServiceTests(unittest.TestCase):
                 student_id=self.student_id, event_id=event_id, competition_level="Regional"
             )
 
+
+    def test_official_event_catalogue_short_code_is_used_for_chest_number(self):
+        event_id = self.connection.execute(
+            "SELECT id FROM events WHERE event_code='game-b-kabaddi'"
+        ).fetchone()["id"]
+        outcome = self.assignments.assign(
+            student_id=self.student_id, event_id=event_id, competition_level="Regional"
+        )
+        self.assertEqual(outcome["chest_number"], "010-kbd-01")
+
+    def test_college_event_capacity_includes_substitutes(self):
+        event_id = self.connection.execute(
+            "SELECT id FROM events WHERE event_code='game-b-chess'"
+        ).fetchone()["id"]
+        self.assignments.assign(
+            student_id=self.student_id, event_id=event_id, competition_level="Regional"
+        )
+        second_student = self.connection.execute(
+            """INSERT INTO students
+               (college_id, pin_number, participant_name, gender, date_of_birth,
+                regular_student, industrial_training, industrial_training_in_academic_schedule)
+               VALUES (?, '26010-CM-002', 'Student Two', 'Male', '2007-05-01', 1, 0, 0)""",
+            (self.college_id,),
+        ).lastrowid
+        with self.assertRaisesRegex(ValueError, "College event limit reached"):
+            self.assignments.assign(
+                student_id=second_student, event_id=event_id, competition_level="Regional"
+            )
+
     def test_assignment_list_filters_by_level_and_unassigns(self):
         event_id = self.create_event("100M", "100 Metres")
         outcome = self.assignments.assign(

@@ -1,4 +1,3 @@
-import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -93,7 +92,7 @@ class ParticipantAssignmentServiceTests(unittest.TestCase):
         self.assignments.assign(
             student_id=self.student_id, event_id=event_id, competition_level="Regional"
         )
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaisesRegex(ValueError, "already assigned"):
             self.assignments.assign(
                 student_id=self.student_id, event_id=event_id, competition_level="Regional"
             )

@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+
+class StaffService:
+    """Maintains college-supplied faculty records and their event assignments."""
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+
+    def create_staff(self, *, college_id: int, full_name: str, staff_category: str,
+                     gender: str | None = None, staff_code: str | None = None,
+                     designation: str | None = None, mobile: str | None = None) -> int:
+        name = " ".join(str(full_name or "").split())
+        category = str(staff_category or "").strip().upper()
+        normalized_gender = str(gender or "").strip().title() or None
+        if not name:
+            raise ValueError("Staff name is required.")
+        if category not in {"PARTICIPATING_FACULTY", "OFFICIATING"}:
+            raise ValueError("Staff category must be Participating Faculty or Officiating.")
+        if normalized_gender not in {None, "Male", "Female", "Other"}:
+            raise ValueError("Staff gender must be Male or Female.")
+        college = self.connection.execute(
+            "SELECT id FROM colleges WHERE id=? AND is_active=1", (college_id,)
+        ).fetchone()
+        if college is None:
+            raise ValueError("Select an active college.")
+        cursor = self.connection.execute(
+            """INSERT INTO staff_members
+               (college_id, staff_code, full_name, gender, designation, mobile, staff_category)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (college_id, staff_code, name, normalized_gender, designation, mobile, category),
+        )
+        return int(cursor.lastrowid)
+
+    def list_staff(self, college_id: int | None = None):
+        sql = """SELECT s.*, c.college_code, c.name AS college_name
+                 FROM staff_members s JOIN colleges c ON c.id=s.college_id
+                 WHERE s.is_active=1"""
+        params: list[Any] = []
+        if college_id is not None:
+            sql += " AND s.college_id=?"
+            params.append(college_id)
+        return self.connection.execute(sql + " ORDER BY c.college_code, s.full_name COLLATE NOCASE", params).fetchall()
+
+    def list_staff_events(self, gender: str | None = None):
+        if gender:
+            return self.connection.execute(
+                "SELECT * FROM staff_events WHERE is_active=1 AND gender_category=? ORDER BY event_name",
+                (gender.title(),),
+            ).fetchall()
+        return self.connection.execute(
+            "SELECT * FROM staff_events WHERE is_active=1 ORDER BY gender_category, event_name"
+        ).fetchall()
+
+    def assign_event(self, *, staff_id: int, staff_event_id: int, competition_level: str) -> int:
+        staff = self.connection.execute(
+            "SELECT * FROM staff_members WHERE id=? AND is_active=1", (staff_id,)
+        ).fetchone()
+        if staff is None:
+            raise ValueError("Active staff member not found.")
+        if staff["staff_category"] != "PARTICIPATING_FACULTY":
+            raise ValueError("Only participating faculty can be assigned to staff games.")
+        event = self.connection.execute(
+            "SELECT * FROM staff_events WHERE id=? AND is_active=1", (staff_event_id,)
+        ).fetchone()
+        if event is None:
+            raise ValueError("Active staff event not found.")
+        if staff["gender"] != event["gender_category"]:
+            raise ValueError("Staff gender does not match this staff event.")
+        level = self.connection.execute(
+            "SELECT id FROM competition_levels WHERE code=?",
+            (str(competition_level).strip().upper(),),
+        ).fetchone()
+        if level is None:
+            raise ValueError("Competition level must be Regional or State.")
+        cursor = self.connection.execute(
+            """INSERT INTO staff_event_assignments
+               (staff_id, staff_event_id, competition_level_id)
+               VALUES (?, ?, ?)""",
+            (staff_id, staff_event_id, level["id"]),
+        )
+        return int(cursor.lastrowid)

@@ -11,6 +11,7 @@ from ipsgm.services.college_service import CollegeService
 from ipsgm.services.event_service import EventService
 from ipsgm.services.student_service import StudentService
 from ipsgm.services.participant_assignment_service import ParticipantAssignmentService
+from ipsgm.services.participant_import_service import ParticipantImportService
 from ipsgm.services.staff_service import StaffService
 from ipsgm.services.fee_calculation_service import FeeCalculationService
 from ipsgm.services.room_allocation_service import RoomAllocationService
@@ -1007,3 +1008,83 @@ class EventResultsWindow(ctk.CTkToplevel):
                 self.standings.insert("end", f'{index}. {row["college_name"]} — {row["total_points"]} pts\n')
         except Exception as exc:
             messagebox.showerror("Results refresh failed", str(exc), parent=self)
+
+
+class EventPreferenceReviewWindow(ctk.CTkToplevel):
+    """Reviews event choices extracted from college workbooks."""
+
+    def __init__(self, master):
+        super().__init__(master)
+        self.title("Imported Event Choices")
+        self.geometry("1160x650")
+        self.minsize(940, 520)
+        with get_connection() as connection:
+            self.events = EventService(connection).list_events()
+        self.event_options = {
+            f'{row["event_code"]} · {row["event_name"]} · {row["gender_category"]}': row["id"]
+            for row in self.events
+        }
+        self._build()
+        self.refresh_preferences()
+
+    def _build(self):
+        ctk.CTkLabel(self, text="Imported Event Choices", font=ctk.CTkFont(size=24, weight="bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ctk.CTkLabel(self, text="These are event names supplied by colleges in their workbooks. Unmatched names stay visible until the operator links them to an official event.").pack(anchor="w", padx=20, pady=(0, 12))
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.pack(fill="x", padx=20, pady=(0, 8))
+        self.status_var = tk.StringVar(value="All")
+        ctk.CTkOptionMenu(toolbar, values=["All", "UNMATCHED", "MATCHED", "ASSIGNED"], variable=self.status_var, command=lambda _v: self.refresh_preferences(), width=140).pack(side="left")
+        self.event_var = tk.StringVar(value=next(iter(self.event_options), "No events"))
+        ctk.CTkOptionMenu(toolbar, values=list(self.event_options) or ["No events"], variable=self.event_var, width=360).pack(side="left", padx=8)
+        ctk.CTkButton(toolbar, text="Link Selected Choice", command=self.resolve_selected, width=160).pack(side="left", padx=4)
+        ctk.CTkButton(toolbar, text="Refresh", command=self.refresh_preferences, width=90).pack(side="left", padx=4)
+        self.count_label = ctk.CTkLabel(toolbar, text="0 choices")
+        self.count_label.pack(side="right")
+
+        frame = ctk.CTkFrame(self)
+        frame.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        columns = ("pin", "participant", "gender", "requested", "matched", "status")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings")
+        for key, label, width in (
+            ("pin", "PIN", 145), ("participant", "Participant", 190),
+            ("gender", "Gender", 80), ("requested", "College event name", 230),
+            ("matched", "Official event", 260), ("status", "Status", 100),
+        ):
+            self.table.heading(key, text=label)
+            self.table.column(key, width=width, minwidth=70)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
+
+    def refresh_preferences(self):
+        status = None if self.status_var.get() == "All" else self.status_var.get()
+        try:
+            with get_connection() as connection:
+                rows = ParticipantImportService(connection).list_event_preferences(match_status=status)
+            self.table.delete(*self.table.get_children())
+            for row in rows:
+                self.table.insert("", "end", iid=str(row["id"]), values=(
+                    row["pin_number"], row["participant_name"], row["gender"] or "",
+                    row["source_event_name"],
+                    f'{row["event_code"]} · {row["event_name"]}' if row["event_id"] else "—",
+                    row["match_status"],
+                ))
+            self.count_label.configure(text=f"{len(rows)} choices")
+        except Exception as exc:
+            messagebox.showerror("Event choices failed", str(exc), parent=self)
+
+    def resolve_selected(self):
+        selection = self.table.selection()
+        event_id = self.event_options.get(self.event_var.get())
+        if not selection or event_id is None:
+            messagebox.showwarning("Select a choice", "Select an imported event choice and an official event.", parent=self)
+            return
+        try:
+            with get_connection() as connection:
+                ParticipantImportService(connection).resolve_event_preference(
+                    int(selection[0]), event_id
+                )
+            self.refresh_preferences()
+        except Exception as exc:
+            messagebox.showerror("Event choice mapping failed", str(exc), parent=self)

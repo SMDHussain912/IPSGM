@@ -35,6 +35,19 @@ INSERT INTO staff_events (event_code,event_name,gender_category,chest_short_code
 ('staff-women-table-tennis','Table Tennis (Singles & Doubles)','Female','staff-tt'),
 ('staff-women-badminton','Badminton (Singles & Doubles)','Female','staff-badminton');
 
+CREATE TABLE staff_event_participation_limits (
+    staff_event_id INTEGER PRIMARY KEY REFERENCES staff_events(id) ON DELETE RESTRICT,
+    max_on_field INTEGER NOT NULL CHECK (max_on_field > 0),
+    max_substitutes INTEGER NOT NULL DEFAULT 0 CHECK (max_substitutes >= 0),
+    source_page INTEGER NOT NULL DEFAULT 8
+);
+
+INSERT INTO staff_event_participation_limits (staff_event_id,max_on_field,max_substitutes)
+SELECT id,
+       CASE WHEN event_code LIKE '%cricket' THEN 11 ELSE 3 END,
+       CASE WHEN event_code LIKE '%cricket' THEN 4 ELSE 0 END
+FROM staff_events;
+
 CREATE TABLE staff_event_assignments (
     id INTEGER PRIMARY KEY,
     staff_id INTEGER NOT NULL REFERENCES staff_members(id) ON DELETE RESTRICT,

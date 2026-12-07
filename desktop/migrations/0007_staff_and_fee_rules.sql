@@ -79,7 +79,6 @@ INSERT INTO fee_rules
 ('STUDENT_REGIONAL','Student participation fee - Regional','STUDENT','REGIONAL','PER_PERSON_PER_LEVEL',40000,0,9),
 ('STUDENT_STATE','Student participation fee - State','STUDENT','STATE','PER_PERSON_PER_LEVEL',60000,0,9),
 ('FACULTY_EVENT','Participating faculty fee per event per level','FACULTY',NULL,'PER_EVENT_PER_LEVEL',50000,0,9),
-('PARTICIPANT_ACCOMMODATION_DAY','Accommodation per participant/team member per day','STUDENT',NULL,'PER_PERSON_PER_DAY',40000,0,9),
 ('OFFICIATING_FACULTY_HONORARIUM_DAY','Honorarium paid to each officiating umpire/referee per day','OFFICIATING_FACULTY',NULL,'PER_PERSON_PER_DAY',50000,0,10),
 ('INSTITUTION_CONTRIBUTION','Institution contribution per enrolled student, minimum applies','INSTITUTION',NULL,'PER_STUDENT_INSTITUTION_MINIMUM',5000,75000,10);
 

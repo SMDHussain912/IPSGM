@@ -81,3 +81,16 @@ The service returns `ELIGIBLE`, `INELIGIBLE`, or `NEEDS_REVIEW`, with passed che
 **Intentionally not auto-decided:** previous participation-history limits (the academic-year interpretation is unresolved), Regional-to-State qualification, event-specific limits not yet fully transcribed, and unclassified athletics events. Missing DOB or unconfirmed student status produces review rather than a guessed decision. Verify the original official guidelines and confirm interpretations before production use.
 
 The service is currently a domain module with unit tests; it is not yet connected to the workbook UI or persisted eligibility history.
+
+## Student and event database foundation
+
+Migration `0002_students_events_eligibility.sql` adds:
+
+- Student records linked to colleges, with college-scoped unique PINs.
+- An event catalogue with sport type, athletics track/field classification and gender category.
+- Regional/State student event registrations with duplicate-registration constraints and optional chest-number storage.
+- Append-only eligibility check history with rule version, reference date and JSON decision details.
+
+`StudentService` creates student records, checks event category compatibility, evaluates event limits using existing plus proposed registrations, blocks registrations that are definitely ineligible, and persists eligibility decisions. Outcomes marked `NEEDS_REVIEW` are not silently treated as ineligible; the operator workflow still needs to resolve them.
+
+The event and student services are domain/data-layer foundations. A complete student/event management screen, bulk workbook import transaction, and approval workflow are not implemented yet.

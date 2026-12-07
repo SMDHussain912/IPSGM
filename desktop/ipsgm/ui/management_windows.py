@@ -685,7 +685,7 @@ class FeeSummaryWindow(ctk.CTkToplevel):
         self.output.pack(fill="both", expand=True, padx=20, pady=(0, 12))
         ctk.CTkLabel(
             self,
-            text="Accommodation is calculated from occupied beds × stay days. Officiating honorarium is a host expense, not a college fee.",
+            text="The PDF provides free, unfurnished accommodation on request; room occupancy is for logistics and adds no fee. Officiating honorarium is a host expense, not a college fee.",
             wraplength=840, text_color=("gray40", "gray70"),
         ).pack(anchor="w", padx=20, pady=(0, 16))
 

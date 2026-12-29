@@ -433,7 +433,7 @@ app.post("/team-register", async (req, res, next) => {
         pin_no: String(pins[i] || "").trim().toUpperCase(),
         cfms_id: String([].concat(b[prefix + "Cfms"] || [])[i] || "").trim(),
         designation: String([].concat(b[prefix + "Designation"] || [])[i] || "").trim(),
-        mobile: null,
+        mobile,
       }));
     };
     const members = readRoster("member");
@@ -781,6 +781,15 @@ app.post("/register", async (req, res, next) => {
         "Complete all required fields and select valid Athletics/Games events."
       );
     }
+    const dob = String(b.dateOfBirth || "").trim();
+    const mobile = String(b.mobile || "").trim();
+    const dobDate = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? new Date(dob + "T00:00:00Z") : null;
+    const cutoff = new Date("2026-12-28T00:00:00Z");
+    const ageLimit = new Date(cutoff);
+    ageLimit.setUTCFullYear(ageLimit.getUTCFullYear() - 21);
+    if (!dobDate || Number.isNaN(dobDate.getTime()) || dobDate.toISOString().slice(0, 10) !== dob || dobDate <= ageLimit) return reject("Not eligible: students must be below 21 years of age on 28 December 2026.");
+    if (!/^[0-9]{10}$/.test(mobile)) return reject("Enter a valid 10-digit mobile number.");
+
     if (
       !b.institutionName?.trim() ||
       !b.district?.trim() ||
@@ -876,7 +885,7 @@ app.post("/register", async (req, res, next) => {
 
     const payload = {
       full_name: b.fullName.trim(),
-      date_of_birth: null,
+      date_of_birth: dob,
       gender,
       mobile: null,
       institution_name: b.institutionName.trim(),
@@ -910,6 +919,8 @@ app.post("/register", async (req, res, next) => {
 
     const details = [
       ["Full Name", b.fullName.trim()],
+      ["Date of Birth", dob],
+      ["Mobile Number", mobile],
       ["PIN Number", pin],
       ["Gender", "Boys"],
       ["College", b.institutionName.trim()],

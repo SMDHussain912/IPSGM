@@ -50,27 +50,10 @@ const athletics = {
     "Discus Throw",
     "Javelin Throw",
   ],
-  GIRLS: [
-    "100m",
-    "200m",
-    "400m",
-    "800m",
-    "4 x 100m Relay",
-    "High Jump",
-    "Long Jump",
-    "Triple Jump",
-    "Shot Put",
-    "Discus Throw",
-  ],
 };
 
 const games = {
   BOYS: [
-    "Chess",
-    "Table Tennis (Singles)",
-    "Badminton (Singles)",
-  ],
-  GIRLS: [
     "Chess",
     "Table Tennis (Singles)",
     "Badminton (Singles)",
@@ -98,13 +81,6 @@ const teamEvents = {
     "Ball Badminton",
     "Kho-Kho",
     "Cricket",
-  ],
-  GIRLS: [
-    "Volleyball",
-    "Kabaddi",
-    "Table Tennis (Doubles)",
-    "Badminton (Doubles)",
-    "Kho-Kho",
   ],
 };
 

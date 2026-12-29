@@ -41,6 +41,7 @@
   "use strict";
   const KEY = "ipsgm_default_college";
   const catalog = Array.isArray(window.IPSGM_CATALOG?.colleges) ? window.IPSGM_CATALOG.colleges : [];
+  const next = new URLSearchParams(location.search).get("next") === "participants" ? "participants" : "";
   const input = document.getElementById("defaultCollegeSearch");
   const picker = document.getElementById("collegePicker");
   const list = document.getElementById("collegeOptions");
@@ -63,7 +64,7 @@
   } catch {}
 
   function updateContinue() {
-    proceed.disabled = !(selectedCollege?.name && participation);
+    proceed.disabled = !(selectedCollege?.name && selectedCollege?.code && (next || participation));
   }
   function closeList() {
     list.hidden = true;
@@ -97,20 +98,6 @@
       button.addEventListener("click", () => choose(college));
       list.append(button);
     });
-    const useTyped = input.value.trim() && !catalog.some(c => c.name.toLowerCase() === query || String(c.code || "").toLowerCase() === query);
-    if (useTyped) {
-      const manual = document.createElement("button");
-      manual.type = "button";
-      manual.className = "college-option college-option-manual";
-      manual.setAttribute("role", "option");
-      const name = document.createElement("strong");
-      name.textContent = "Use “" + input.value.trim() + "”";
-      const meta = document.createElement("small");
-      meta.textContent = "Enter institution manually";
-      manual.append(name, meta);
-      manual.addEventListener("click", () => choose({ name: input.value.trim(), code: "OTHER" }));
-      list.append(manual);
-    }
     if (!list.children.length) {
       const empty = document.createElement("p");
       empty.className = "college-empty";
@@ -166,8 +153,23 @@
       hint.textContent = "Choose your Polytechnic and participation type first.";
       return;
     }
-    sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
-    location.href = participation === "team" ? "/team-register" : "/register";
+    proceed.disabled = true;
+    hint.textContent = "Starting your Polytechnic's one-hour session...";
+    fetch("/college-session/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ collegeCode: selectedCollege.code })
+    }).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not start the college session.");
+      return data;
+    }).then(() => {
+      sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
+      location.href = next ? "/participants" : (participation === "team" ? "/team-register" : "/register");
+    }).catch(error => {
+      hint.textContent = error.message;
+      proceed.disabled = false;
+    });
   });
   updateContinue();
 })();

@@ -549,8 +549,8 @@ app.post("/team-register", async (req, res, next) => {
         const memberships = (existingTeams || []).filter((team) => (!editRef || team.reference !== editRef) && [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
         const sportsCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("ATHLETICS|")).length;
         const gamesCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("GAMES|")).length + memberships.length;
-        const sportsLimit = 3;
-        if (sportsCount > sportsLimit || gamesCount + 1 > 2) return reject(member.full_name + " (" + member.pin_no + ") has reached the event limit. Combined individual + team limit: " + sportsLimit + " sports and 2 games.");
+        const sportsLimit = 5;
+        if (sportsCount > sportsLimit || gamesCount + 1 > 2) return reject(member.full_name + " (" + member.pin_no + ") has reached the event limit. Combined individual + team limit: " + sportsLimit + " Athletics events and 2 Games.");
       }
     }
 
@@ -747,14 +747,18 @@ app.post("/register", async (req, res, next) => {
     }
 
     const athEvents = events.filter((e) => e.category === "ATHLETICS");
-    const athLimit = 3;
+    const trackEvents = new Set(["100m", "200m", "400m", "800m", "1500m", "4 x 100m Relay", "4 x 400m Relay"]);
+    const trackCount = athEvents.filter((e) => trackEvents.has(e.name)).length;
+    const fieldCount = athEvents.length - trackCount;
     const gamesCount = events.filter((e) => e.category === "GAMES").length;
     if (
       (!athEvents.length && !gamesCount) ||
-      athEvents.length > athLimit ||
+      trackCount > 3 ||
+      fieldCount > 2 ||
+      athEvents.length > 5 ||
       gamesCount > 2
     ) {
-      return reject("Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games).");
+      return reject("Boys may select up to 3 Track events, 2 Field events (5 Athletics total), and 2 Games.");
     }
     // Team-game entries also consume the participant's shared Games allowance.
     const teamEntries = await getTeamEntriesForPin(pin);

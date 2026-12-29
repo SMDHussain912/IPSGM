@@ -18,7 +18,6 @@
         <label>Gender / Category *
           <select name="gender" id="teamGender" required><option value="">Select category</option>
           <option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option>
-          <option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option>
           <option value="MEN" <%= p.gender === 'MEN' ? 'selected' : '' %>>Men (Staff)</option>
           <option value="WOMEN" <%= p.gender === 'WOMEN' ? 'selected' : '' %>>Women (Staff)</option></select>
         </label>
@@ -110,7 +109,7 @@
  function catalog(){return staffMode()?{events:staffEvents,rules:staffRules}:{events:studentEvents,rules:studentRules};}
  function setGenderOptions(){
    const old=gender.value;gender.replaceChildren(new Option("Select category",""));
-   const opts=staffMode()?[["MEN","Men (Staff)"],["WOMEN","Women (Staff)"]]:[["BOYS","Boys"],["GIRLS","Girls"]];
+   const opts=staffMode()?[["MEN","Men (Staff)"]]:[["BOYS","Boys"]];
    opts.forEach(([v,l])=>gender.add(new Option(l,v)));
    gender.value=opts.some(x=>x[0]===old)?old:(savedType===type.value?savedGender:"");
    document.querySelectorAll(".student-confirm").forEach(x=>x.hidden=staffMode());
@@ -155,7 +154,7 @@
   for(let i=0;i<count;i++){
    const field=document.createElement("fieldset");field.className="team-member";
    const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
-   const fields=staffMode()?[["Full name *",prefix+"Name","text",100],["CFMS ID *",prefix+"Cfms","text",8],["Designation *",prefix+"Designation","text",100],["Mobile number *",prefix+"Mobile","tel",10]]:[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13],["Mobile number *",prefix+"Mobile","tel",10]];
+   const fields=staffMode()?[["Full name *",prefix+"Name","text",100],["CFMS ID *",prefix+"Cfms","text",8],["Designation *",prefix+"Designation","text",100]]:[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13]];
    for(const [label,name,inputType,max] of fields){
     const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
     const input=document.createElement("input");input.name=name;input.type=inputType;input.required=true;input.maxLength=max;

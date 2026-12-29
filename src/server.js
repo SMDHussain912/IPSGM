@@ -432,12 +432,14 @@ app.post("/team-register", async (req, res, next) => {
     const readRoster = (prefix) => {
       const names = [].concat(b[prefix + "Name"] || []);
       const pins = [].concat(b[prefix + "Pin"] || []);
+      const values = (field) => [].concat(b[prefix + field] || []);
       return names.map((name, i) => ({
         full_name: String(name || "").trim(),
         pin_no: String(pins[i] || "").trim().toUpperCase(),
-        cfms_id: String([].concat(b[prefix + "Cfms"] || [])[i] || "").trim(),
-        designation: String([].concat(b[prefix + "Designation"] || [])[i] || "").trim(),
-        mobile: null,
+        date_of_birth: String(values("Dob")[i] || "").trim(),
+        mobile: String(values("Mobile")[i] || "").trim(),
+        branch: String(values("Branch")[i] || "").trim().toUpperCase(),
+        academic_year: String(values("Year")[i] || "").trim(),
       }));
     };
     const members = readRoster("member");
@@ -478,6 +480,23 @@ app.post("/team-register", async (req, res, next) => {
       if (!member.full_name) {
         return reject("Member " + (i + 1) + ": enter a full name.");
       }
+      const dobMatch = member.date_of_birth.match(/^\\d{4}-\\d{2}-\\d{2}$/);
+      const dobDate = dobMatch ? new Date(member.date_of_birth + "T00:00:00Z") : null;
+      const dobCutoff = new Date("2026-12-28T00:00:00Z");
+      const minDob = new Date(dobCutoff);
+      minDob.setUTCFullYear(minDob.getUTCFullYear() - 21);
+      if (!dobDate || Number.isNaN(dobDate.getTime()) || dobDate.toISOString().slice(0,10) !== member.date_of_birth || dobDate <= minDob) {
+        return reject("Member " + (i + 1) + ": date of birth must show an age below 21 on 28 December 2026.");
+      }
+      if (!/^[0-9]{10}$/.test(member.mobile)) {
+        return reject("Member " + (i + 1) + ": enter a valid 10-digit mobile number.");
+      }
+      if (!["CIV","MEC","AUT","EEE","ECE","CME","CAI"].includes(member.branch)) {
+        return reject("Member " + (i + 1) + ": select a valid diploma branch.");
+      }
+      if (!["1","2","3"].includes(member.academic_year)) {
+        return reject("Member " + (i + 1) + ": select the current academic year.");
+      }
       if (isStaffTeam) {
         if (!/^\d{8}$/.test(member.cfms_id) || !member.designation) {
           return reject("Staff member " + (i + 1) + ": enter an 8-digit CFMS ID and designation.");
@@ -496,8 +515,17 @@ app.post("/team-register", async (req, res, next) => {
         return reject("Member " + (i + 1) + ": the PIN number does not match the selected college.");
       }
       const joiningYear = 2000 + Number(pinMatch[1]);
-      if (competitionYear - joiningYear < 0 || competitionYear - joiningYear > 2) {
+      const yearDifference = competitionYear - joiningYear;
+      if (yearDifference < 0 || yearDifference > 2) {
         return reject("Member " + (i + 1) + ": only students in their first three academic years are eligible.");
+      }
+      const expectedAcademicYear = String(yearDifference + 1);
+      if (member.academic_year !== expectedAcademicYear) {
+        return reject("Member " + (i + 1) + ": academic year does not match the joining year in the PIN.");
+      }
+      const allowedBranchCodes = pinBranchAliases[member.branch] || [];
+      if (!allowedBranchCodes.includes(pinMatch[3])) {
+        return reject("Member " + (i + 1) + ": selected diploma branch does not match the branch code in the PIN.");
       }
       if (teamCollegeCode && teamCollegeCode !== pinMatch[2]) {
         return reject("All team members must have PIN numbers from the same Polytechnic college code.");

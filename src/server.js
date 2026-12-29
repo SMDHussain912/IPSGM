@@ -175,7 +175,10 @@ app.post("/college-session/start", async (req, res, next) => {
     if (/^[a-f0-9]{64}$/i.test(token)) {
       const currentHash = crypto.createHash("sha256").update(token).digest("hex");
       const current = await supabase.query("SELECT college_code FROM ipsgm_college_sessions WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1", [currentHash]);
-      if (current.rows[0] && current.rows[0].college_code !== code) token = "";
+      if (current.rows[0] && current.rows[0].college_code !== code) {
+        await supabase.query("DELETE FROM ipsgm_college_sessions WHERE token_hash = $1", [currentHash]);
+        token = "";
+      }
     } else {
       token = "";
     }

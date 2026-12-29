@@ -90,7 +90,7 @@
   const missing=[...document.querySelectorAll("#teamMembers input[required],#teamSubstitutes input[required]")].some((input)=>!input.value.trim());
   if(missing){alert("Complete all playing roster and substitute fields before previewing.");return;}
   previewContent.replaceChildren();
-  addPreviewSection("Team details",["Team: "+previewValue("teamName"),"Category: "+("Student"),"Gender: "+gender.options[gender.selectedIndex].text,"Event: "+eventSelect.value,"Registration fee: "+(document.getElementById("teamFeeDisplay")?.value||"—"),"Institution: "+previewValue("institutionName"),"District: "+previewValue("district")]);
+  addPreviewSection("Team details",["Team: "+previewValue("teamName"),"Category: "+("Student"),"Gender: "+"Boys","Event: "+eventSelect.value,"Registration fee: "+(document.getElementById("teamFeeDisplay")?.value||"—"),"Institution: "+previewValue("institutionName"),"District: "+previewValue("district")]);
   const collect=(root,title)=>{const people=[...root.querySelectorAll("fieldset")].map((field)=>{const values=[...field.querySelectorAll("input")].map((input)=>input.value.trim());return field.querySelector("legend").textContent+": "+values.join(" · ");});addPreviewSection(title,people.length?people:["None"]);};
   collect(membersRoot,"Playing roster");collect(subsRoot,"Substitutes");
   previewLayer.hidden=false;document.body.classList.add("team-preview-open");document.getElementById("closeTeamPreview").focus();
@@ -99,7 +99,6 @@
  previewBtn.addEventListener("click",showTeamPreview);document.getElementById("closeTeamPreview").addEventListener("click",closeTeamPreview);document.getElementById("editTeamDetails").addEventListener("click",closeTeamPreview);
  previewLayer.addEventListener("click",(event)=>{if(event.target===previewLayer)closeTeamPreview();});
  document.addEventListener("keydown",(event)=>{if(event.key==="Escape"&&!previewLayer.hidden)closeTeamPreview();});
- const staffMode=()=>false;
  function catalog(){return {events:studentEvents,rules:studentRules};}
  function setGenderOptions(){
    gender.value="BOYS";

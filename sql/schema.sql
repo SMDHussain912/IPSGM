@@ -19,7 +19,6 @@ ALTER TABLE registrations DROP COLUMN IF EXISTS terms_accepted;
 ALTER TABLE registrations DROP COLUMN IF EXISTS is_regular_student;
 ALTER TABLE registrations DROP COLUMN IF EXISTS created_at;
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_number;
-ALTER TABLE registrations DROP COLUMN IF EXISTS academic_year;
 ALTER TABLE registrations DROP COLUMN IF EXISTS admission_date;
 ALTER TABLE registrations DROP COLUMN IF EXISTS parent_name;
 ALTER TABLE registrations DROP COLUMN IF EXISTS parent_mobile;

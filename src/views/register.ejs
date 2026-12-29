@@ -28,10 +28,8 @@
 
     <label>
       Gender *
-      <select name="gender" id="gender" required>
-        <option value="">Select</option>
-        <option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option>
-      </select>
+      <select id="gender" disabled aria-disabled="true"><option value="BOYS" selected>Boys</option></select>
+      <input type="hidden" name="gender" value="BOYS">
     </label>
 
     <div class="search-select" id="collegeSelect">

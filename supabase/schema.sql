@@ -49,8 +49,6 @@ ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_registrations ENABLE ROW LEVEL SECURITY;
 
 -- Existing installations: restore required student DOB and mobile fields.
-ALTER TABLE public.registrations ALTER COLUMN date_of_birth SET NOT NULL;
-ALTER TABLE public.registrations ALTER COLUMN mobile SET NOT NULL;
 ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_mobile_check;
 ALTER TABLE public.registrations ADD CONSTRAINT registrations_mobile_check CHECK (mobile ~ '^[0-9]{10}
 ALTER TABLE public.staff_registrations ALTER COLUMN mobile DROP NOT NULL;

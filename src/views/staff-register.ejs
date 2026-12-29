@@ -29,18 +29,12 @@
       <select name="gender" id="staffGender" required>
         <option value="">Select</option>
         <option value="MEN" <%= p.gender === 'MEN' ? 'selected' : '' %>>Men</option>
-        <option value="WOMEN" <%= p.gender === 'WOMEN' ? 'selected' : '' %>>Women</option>
       </select>
     </label>
 
     <label>
       Designation *
       <input name="designation" required maxlength="100" placeholder="e.g. Lecturer / Physical Director" value="<%= p.designation || '' %>">
-    </label>
-
-    <label>
-      Mobile number *
-      <input name="mobile" required type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="<%= p.mobile || '' %>">
     </label>
 
     <div class="search-select">
@@ -61,7 +55,7 @@
     </div>
 
     <p class="wide hint">
-      Men &amp; Women: Table Tennis (Singles), Badminton (Singles). Doubles and Cricket are in Team Registration.
+    Men: Table Tennis (Singles), Badminton (Singles). Doubles and Cricket are in Team Registration.
     </p>
 
     <label class="wide agree">
@@ -92,16 +86,7 @@
 </section>
 <script src="/catalog.js"></script>
 <script>
-const staffEvents = {
-  MEN: [
-    "Table Tennis - Singles",
-    "Badminton - Singles",
-  ],
-  WOMEN: [
-    "Table Tennis - Singles",
-    "Badminton - Singles",
-  ],
-};
+const staffEvents = { MEN: ["Table Tennis - Singles", "Badminton - Singles"] };
 
 const gender = document.querySelector("#staffGender");
 const box = document.querySelector("#staffEvents");

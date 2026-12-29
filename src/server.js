@@ -428,7 +428,7 @@ app.post("/team-register", async (req, res, next) => {
     const eventName = String(b.eventName || "").trim();
     const isStaffTeam = participationType === "STAFF_TEAM";
     if (gender !== (isStaffTeam ? "MEN" : "BOYS")) {
-      return reject("This portal accepts Boys student teams and Men staff teams only.");
+      return res.status(400).send("This portal accepts Boys student teams and Men staff teams only.");
     }
     const eventCatalog = isStaffTeam ? staffTeamEvents : teamEvents;
     const rosterCatalog = isStaffTeam ? staffTeamRosterRules : teamRosterRules;

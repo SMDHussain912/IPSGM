@@ -173,9 +173,7 @@ app.get("/participants/export", async (req, res, next) => {
   try {
     const exportType = String(req.query.type || "students");
     const college = String(req.query.college || "").trim();
-    const fmtDob = (d) =>
-      /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d.split("-").reverse().join("-") : d || "";
-    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g === "GIRLS" ? "GIRL" : g);
+    const fmtGender = (g) => (g === "BOYS" ? "BOY" : g);
 
     const buildSheetRows = (title, headers, rows, mapRow) => {
       const sheetRows = [
@@ -242,22 +240,22 @@ app.get("/participants/export", async (req, res, next) => {
       title: `IPSGM 2026–27 · ${isStaffTeams ? "Staff" : "Student"} Team Registrations` + (college ? ` (${college})` : " (All Colleges)"),
       headers: [
         "Reference", "Team Name", "Event", "Gender", "College", "District",
-        "Captain Name", isStaffTeams ? "Captain CFMS ID" : "Captain PIN", "Captain Mobile",
+        "Captain Name", isStaffTeams ? "Captain CFMS ID" : "Captain PIN",
         "Playing Players", "Substitutes", "Fee",
       ],
       mapRow: (r) => {
         const cap = r.captain || {};
         const fmtMember = (m) =>
           isStaffTeams
-            ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""}, ${m.mobile || ""})`
-            : `${m.full_name || ""} (${m.pin_no || ""}, ${m.mobile || ""})`;
+            ? `${m.full_name || ""} (${m.cfms_id || ""}, ${m.designation || ""})`
+            : `${m.full_name || ""} (${m.pin_no || ""})`;
         const memberCount = (r.playing_members || []).length + (r.substitutes || []).length;
         const fee = memberCount * (isStaffTeams ? 500 : 400);
         return {
           fee,
           cells: [
             r.reference, r.team_name, r.event_name, r.gender, r.institution_name, r.district,
-            cap.full_name || "", isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""), cap.mobile || "",
+            cap.full_name || "", isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
             (r.playing_members || []).map(fmtMember).join("; "),
             (r.substitutes || []).map(fmtMember).join("; "),
             fee,
@@ -526,7 +524,7 @@ app.post("/team-register", async (req, res, next) => {
         const memberships = (existingTeams || []).filter((team) => (!editRef || team.reference !== editRef) && [...(team.playing_members || []), ...(team.substitutes || [])].some((entry) => normalizePin(entry.pin_no) === key));
         const sportsCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("ATHLETICS|")).length;
         const gamesCount = (individual?.selected_events || []).filter((event) => String(event).startsWith("GAMES|")).length + memberships.length;
-        const sportsLimit = gender === "GIRLS" ? 2 : 3;
+        const sportsLimit = 3;
         if (sportsCount > sportsLimit || gamesCount + 1 > 2) return reject(member.full_name + " (" + member.pin_no + ") has reached the event limit. Combined individual + team limit: " + sportsLimit + " sports and 2 games.");
       }
     }

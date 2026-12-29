@@ -451,18 +451,20 @@ app.post("/team-register", async (req, res, next) => {
     const gender = b.gender;
     const eventName = String(b.eventName || "").trim();
     const isStaffTeam = participationType === "STAFF_TEAM";
+    if (gender !== (isStaffTeam ? "MEN" : "BOYS")) {
+      return reject("This portal accepts Boys student teams and Men staff teams only.");
+    }
     const eventCatalog = isStaffTeam ? staffTeamEvents : teamEvents;
     const rosterCatalog = isStaffTeam ? staffTeamRosterRules : teamRosterRules;
     const readRoster = (prefix) => {
       const names = [].concat(b[prefix + "Name"] || []);
       const pins = [].concat(b[prefix + "Pin"] || []);
-      const mobiles = [].concat(b[prefix + "Mobile"] || []);
       return names.map((name, i) => ({
         full_name: String(name || "").trim(),
         pin_no: String(pins[i] || "").trim().toUpperCase(),
         cfms_id: String([].concat(b[prefix + "Cfms"] || [])[i] || "").trim(),
         designation: String([].concat(b[prefix + "Designation"] || [])[i] || "").trim(),
-        mobile: String(mobiles[i] || "").trim(),
+        mobile: null,
       }));
     };
     const members = readRoster("member");
@@ -502,8 +504,8 @@ app.post("/team-register", async (req, res, next) => {
     const seenPins = new Set();
     let teamCollegeCode = null;
     for (const [i, member] of [...members, ...substitutes].entries()) {
-      if (!member.full_name || !/^[6-9][0-9]{9}$/.test(member.mobile)) {
-        return reject("Member " + (i + 1) + ": enter a full name and valid 10-digit mobile number.");
+      if (!member.full_name) {
+        return reject("Member " + (i + 1) + ": enter a full name.");
       }
       if (isStaffTeam) {
         if (!/^\d{8}$/.test(member.cfms_id) || !member.designation) {
@@ -675,9 +677,6 @@ app.post("/staff-register", async (req, res, next) => {
     if (!b.designation?.trim() || !b.institutionName?.trim() || !b.district?.trim()) {
       return reject("Enter your designation, college/institution and district.");
     }
-    if (!/^[6-9][0-9]{9}$/.test(b.mobile || "")) {
-      return reject("Enter a valid 10-digit mobile number.");
-    }
     if (b.eligibilityConfirmed !== "on") {
       return reject(
         "Confirm that you belong to an eligible Department of Higher Education staff category."
@@ -706,7 +705,7 @@ app.post("/staff-register", async (req, res, next) => {
       full_name: b.fullName.trim(),
       gender,
       designation: b.designation.trim(),
-      mobile: b.mobile,
+      mobile: null,
       institution_name: b.institutionName.trim(),
       district: b.district.trim(),
       selected_events: events,
@@ -743,7 +742,6 @@ app.post("/staff-register", async (req, res, next) => {
           ["Full Name", b.fullName.trim()],
           ["Gender", gender],
           ["Designation", b.designation.trim()],
-          ["Mobile", b.mobile],
           ["College / Institution", b.institutionName.trim()],
           ["District", b.district.trim()],
           ["Selected Events", events],
@@ -806,8 +804,7 @@ app.post("/register", async (req, res, next) => {
     }
     if (
       !b.fullName?.trim() ||
-      !b.dateOfBirth ||
-      !["BOYS", "GIRLS"].includes(gender) ||
+      gender !== "BOYS" ||
       !events.length ||
       events.some((e) => !validEvent(e))
     ) {
@@ -856,17 +853,6 @@ app.post("/register", async (req, res, next) => {
       );
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth)) {
-      return reject("Enter a valid date of birth.");
-    }
-    if (
-      new Date(b.dateOfBirth + "T00:00:00Z") <= new Date("2005-06-01T00:00:00Z")
-    ) {
-      return reject(
-        "Not eligible: participants must be under 21 years of age as of 1 June 2026."
-      );
-    }
-
     const hasKabaddi = events.some(
       (e) => e.category === "GAMES" && e.name === "Kabaddi"
     );
@@ -888,18 +874,14 @@ app.post("/register", async (req, res, next) => {
     }
 
     const athEvents = events.filter((e) => e.category === "ATHLETICS");
-    const athLimit = gender === "GIRLS" ? 2 : 3;
+    const athLimit = 3;
     const gamesCount = events.filter((e) => e.category === "GAMES").length;
     if (
       (!athEvents.length && !gamesCount) ||
       athEvents.length > athLimit ||
       gamesCount > 2
     ) {
-      return reject(
-        gender === "GIRLS"
-          ? "Select at least 1 Athletics event or 1 Game (Girls max: 2 Athletics, 2 Games)."
-          : "Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games)."
-      );
+      return reject("Select at least 1 Athletics event or 1 Game (Boys max: 3 Athletics, 2 Games).");
     }
     // Team-game entries also consume the participant's shared Games allowance.
     const teamEntries = await getTeamEntriesForPin(pin);
@@ -928,9 +910,9 @@ app.post("/register", async (req, res, next) => {
 
     const payload = {
       full_name: b.fullName.trim(),
-      date_of_birth: b.dateOfBirth,
+      date_of_birth: null,
       gender,
-      mobile: b.mobile,
+      mobile: null,
       institution_name: b.institutionName.trim(),
       district: b.district.trim(),
       branch: b.branch.trim(),
@@ -960,24 +942,10 @@ app.post("/register", async (req, res, next) => {
       throw insertError;
     }
 
-    const dob = new Date(b.dateOfBirth + "T00:00:00Z");
-    const refDate = new Date("2026-06-01T00:00:00Z");
-    let age = refDate.getUTCFullYear() - dob.getUTCFullYear();
-    if (
-      refDate.getUTCMonth() < dob.getUTCMonth() ||
-      (refDate.getUTCMonth() === dob.getUTCMonth() &&
-        refDate.getUTCDate() < dob.getUTCDate())
-    ) {
-      age--;
-    }
-
     const details = [
       ["Full Name", b.fullName.trim()],
       ["PIN Number", pin],
-      ["Date of Birth", b.dateOfBirth],
-      ["Age", age + " years"],
-      ["Gender", gender],
-      ["Mobile", b.mobile],
+      ["Gender", "Boys"],
       ["College", b.institutionName.trim()],
       ["District", b.district.trim()],
       ["Branch", b.branch.trim()],

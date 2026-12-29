@@ -3,9 +3,9 @@ CREATE TABLE IF NOT EXISTS public.registrations (
  id BIGSERIAL PRIMARY KEY,
  reference VARCHAR(40) UNIQUE NOT NULL,
  full_name VARCHAR(100) NOT NULL,
- date_of_birth DATE NOT NULL,
- gender VARCHAR(10) NOT NULL CHECK(gender IN ('BOYS','GIRLS')),
- mobile VARCHAR(10) NOT NULL,
+ date_of_birth DATE,
+ gender VARCHAR(10) NOT NULL CHECK(gender = 'BOYS'),
+ mobile VARCHAR(10),
  institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL,
  branch VARCHAR(100) NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS public.staff_registrations (
  full_name VARCHAR(100) NOT NULL,
  gender VARCHAR(8) NOT NULL CHECK(gender IN ('MEN','WOMEN')),
  designation VARCHAR(100) NOT NULL,
- mobile VARCHAR(10) NOT NULL,
+ mobile VARCHAR(10),
  institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL,
  selected_events TEXT[] NOT NULL,
@@ -47,3 +47,10 @@ ALTER TABLE public.staff_registrations
 CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON public.staff_registrations(institution_name);
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_registrations ENABLE ROW LEVEL SECURITY;
+
+-- Existing installations: DOB and mobile are no longer collected by this boys-only portal.
+ALTER TABLE public.registrations ALTER COLUMN date_of_birth DROP NOT NULL;
+ALTER TABLE public.registrations ALTER COLUMN mobile DROP NOT NULL;
+ALTER TABLE public.staff_registrations ALTER COLUMN mobile DROP NOT NULL;
+ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_gender_check;
+ALTER TABLE public.registrations ADD CONSTRAINT registrations_gender_check CHECK (gender = 'BOYS');

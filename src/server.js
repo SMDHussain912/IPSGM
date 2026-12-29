@@ -246,8 +246,8 @@ app.get("/participants/export", async (req, res, next) => {
     const individualSpec = (isStaff) => ({
       title: `IPSGM 2026–27 · Individual ${isStaff ? "Staff" : "Student"} Registrations` + (college ? ` (${college})` : " (All Colleges)"),
       headers: isStaff
-        ? ["CFMS ID", "Full Name", "Gender", "Designation", "Mobile", "College", "District", "Events", "Fee"]
-        : ["PIN Number", "Full Name", "Date of Birth", "Gender", "Mobile", "College", "District", "Branch", "Body Weight (kg)", "Athletics", "Games", "Fee"],
+        ? ["CFMS ID", "Full Name", "Gender", "Designation", "College", "District", "Events", "Fee"]
+        : ["PIN Number", "Full Name", "Gender", "College", "District", "Branch", "Body Weight (kg)", "Athletics", "Games", "Fee"],
       mapRow: (r) => {
         const list = r.selected_events || [];
         const fee = isStaff ? 500 : 400;
@@ -256,8 +256,8 @@ app.get("/participants/export", async (req, res, next) => {
         return {
           fee,
           cells: isStaff
-            ? [r.cfms_id, r.full_name, fmtGender(r.gender), r.designation, r.mobile, r.institution_name, r.district, list.join(", "), fee]
-            : [r.pin_no, r.full_name, fmtDob(r.date_of_birth), fmtGender(r.gender), r.mobile, r.institution_name, r.district, r.branch, r.body_weight_kg ?? "", ath, gam, fee],
+            ? [r.cfms_id, r.full_name, fmtGender(r.gender), r.designation, r.institution_name, r.district, list.join(", "), fee]
+            : [r.pin_no, r.full_name, fmtGender(r.gender), r.institution_name, r.district, r.branch, r.body_weight_kg ?? "", ath, gam, fee],
         };
       },
     });
@@ -811,9 +811,6 @@ app.post("/register", async (req, res, next) => {
       return reject(
         "Complete all required fields and select valid Athletics/Games events."
       );
-    }
-    if (!/^[6-9][0-9]{9}$/.test(b.mobile || "")) {
-      return reject("Enter a valid 10-digit mobile number.");
     }
     if (
       !b.institutionName?.trim() ||

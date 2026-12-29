@@ -146,24 +146,30 @@ function recordBelongsToCollege(row, type, code, collegeName) {
 app.use(async (req, res, next) => {
   const protectedPath = req.path === "/participants" || req.path === "/participants/delete" ||
     req.path === "/participants/export" || req.path === "/register" || req.path === "/team-register";
-  if (!protectedPath) return next();
+  const choicePath = req.path === "/register-choice" || req.path === "/register-choice/type" ||
+    req.path === "/register-choice/category";
+  if (!protectedPath && !choicePath) return next();
   try {
     await collegeSessionTableReady;
     const token = readCookie(req, sessionCookieName);
     if (!/^[a-f0-9]{64}$/i.test(token)) {
-      res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
-      return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
+      if (protectedPath) {
+        res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+        return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
+      }
+      return next();
     }
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const result = await supabase.query("SELECT college_code, expires_at FROM ipsgm_college_sessions WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1", [tokenHash]);
     const session = result.rows[0];
     if (!session || !collegeByCode.has(session.college_code)) {
       res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
-      return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
+      if (protectedPath) return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
+      return next();
     }
     req.collegeSession = { ...collegeByCode.get(session.college_code), expiresAt: session.expires_at };
     res.locals.collegeSession = req.collegeSession;
-    next();
+    return next();
   } catch (error) { next(error); }
 });
 app.post("/college-session/start", async (req, res, next) => {
@@ -193,7 +199,11 @@ app.post("/college-session/start", async (req, res, next) => {
     res.cookie(sessionCookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 1000 });
     res.set("Cache-Control", "no-store");
     return res.json({ ok: true, college: college.name, code, expiresAt: claim.rows[0].expires_at });
-  } catch (error) { next(error); }
+  } catch (error) {
+    console.error("College session start failed:", error);
+    res.set("Cache-Control", "no-store");
+    return res.status(500).json({ error: "Could not start the one-hour session. The server could not save the session. Please try again; if it continues, contact the IPSGM administrator." });
+  }
 });
 
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));

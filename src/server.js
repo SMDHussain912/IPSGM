@@ -159,7 +159,7 @@ app.use(async (req, res, next) => {
     const session = result.rows[0];
     if (!session || !collegeByCode.has(session.college_code)) {
       res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
-      return res.status(403).send("Your Polytechnic's one-hour session has expired. Select your college to start a new session.");
+      return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
     }
     req.collegeSession = { ...collegeByCode.get(session.college_code), expiresAt: session.expires_at };
     next();

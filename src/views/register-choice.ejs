@@ -14,7 +14,7 @@
       <button class="college-toggle" id="collegeToggle" type="button" aria-label="Show college list" aria-expanded="false"><span aria-hidden="true">⌄</span></button>
       <div class="college-options" id="collegeOptions" role="listbox" hidden></div>
     </div>
-    <p class="choice-feedback" id="collegeStatus" aria-live="polite">Choose a college from the list. You can also enter another institution manually.</p>
+    <p class="choice-feedback" id="collegeStatus" aria-live="polite">Choose one of the 25 approved Polytechnics from the list.</p>
   </section>
 
   <section class="choice-panel">
@@ -56,7 +56,7 @@
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    if (saved?.name) {
+    if (saved?.name && catalog.some((college) => college.code === saved.code)) {
       input.value = saved.name;
       selectedCollege = saved;
       status.textContent = "Selected: " + saved.name + (saved.code && saved.code !== "OTHER" ? " · Code " + saved.code : "");
@@ -73,7 +73,7 @@
     activeIndex = -1;
   }
   function choose(college) {
-    selectedCollege = { name: college.name, code: college.code || "OTHER", district: college.district || "" };
+    selectedCollege = { name: college.name, code: college.code, district: college.district || "" };
     input.value = college.name;
     sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
     status.textContent = "Selected: " + college.name + (college.code ? " · Code " + college.code : "");
@@ -101,7 +101,7 @@
     if (!list.children.length) {
       const empty = document.createElement("p");
       empty.className = "college-empty";
-      empty.textContent = "No matching colleges. Keep typing to enter the institution manually.";
+      empty.textContent = "No approved Polytechnic matches that search.";
       list.append(empty);
     }
     list.hidden = false;
@@ -111,7 +111,7 @@
   input.addEventListener("input", () => {
     selectedCollege = null;
     sessionStorage.removeItem(KEY);
-    status.textContent = "Choose a matching result or use the institution name you entered.";
+    status.textContent = "Choose a Polytechnic from the approved list.";
     renderOptions();
     updateContinue();
   });
@@ -131,7 +131,7 @@
       event.preventDefault();
       const options = [...list.querySelectorAll(".college-option")];
       if (!list.hidden && activeIndex >= 0) options[activeIndex]?.click();
-      else if (input.value.trim()) choose({ name: input.value.trim(), code: "OTHER" });
+      else status.textContent = "Choose a Polytechnic from the approved list.";
     } else if (event.key === "Escape") closeList();
   });
   document.addEventListener("click", event => { if (!picker.contains(event.target)) closeList(); });

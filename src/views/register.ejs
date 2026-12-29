@@ -16,6 +16,17 @@
     </label>
 
     <label>
+      Date of birth *
+      <input type="date" name="dateOfBirth" id="dateOfBirth" required max="2005-12-28" value="<%= p.date_of_birth || '' %>">
+      <small class="hint">Students must be below 21 years of age on 28 December 2026.</small>
+    </label>
+
+    <label>
+      Mobile number *
+      <input type="tel" name="mobile" id="mobile" required inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" value="<%= p.mobile || '' %>">
+    </label>
+
+    <label>
       Gender *
       <select name="gender" id="gender" required>
         <option value="">Select</option>

@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const morgan = require("morgan");
-const { createClient } = require("@supabase/supabase-js");
+const supabase = require("./db");
 const { buildXlsx } = require("./xlsx");
 
 const competitionYear = Number(process.env.IPSGM_YEAR || 2026);
@@ -16,17 +16,6 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
   throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.");
 }
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY,
-  {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  }
-);
 
 app.set("trust proxy", 1);
 app.set("view engine", "ejs");

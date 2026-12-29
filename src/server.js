@@ -434,6 +434,7 @@ app.get("/register", async (req, res, next) => {
         .eq("reference", String(req.query.edit).trim())
         .maybeSingle();
       if (error) throw error;
+      if (data && pinCollegeCode(data.pin_no) !== req.collegeSession.code) return res.status(403).send("This registration does not belong to your active Polytechnic session.");
       prefill = data
         ? { ...data, body_weight_kg: req.query.w || data.body_weight_kg || "" }
         : null;
@@ -462,6 +463,7 @@ app.get("/team-register", async (req, res, next) => {
         .eq("reference", String(req.query.edit).trim())
         .maybeSingle();
       if (error) throw error;
+      if (data && teamCollegeCode(data) !== req.collegeSession.code) return res.status(403).send("This team does not belong to your active Polytechnic session.");
       if (data) {
         prefill = {
           reference: data.reference,
@@ -535,8 +537,13 @@ app.post("/team-register", async (req, res, next) => {
     if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
       return reject("Enter the team name, choose a gender and select a valid team event.");
     }
-    if (!b.institutionName?.trim() || !b.collegeCode?.trim()) {
-      return reject("Select a college from the searchable list.");
+    if (!b.institutionName?.trim() || b.collegeCode !== req.collegeSession.code) {
+      return reject("The selected Polytechnic does not match your active one-hour session.");
+    }
+    if (editRef) {
+      const { data: existing, error: existingError } = await supabase.from("team_registrations").select("*").eq("reference", editRef).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing || teamCollegeCode(existing) !== req.collegeSession.code) return res.status(403).send("This team does not belong to your active Polytechnic session.");
     }
     const rosterRule = rosterCatalog[eventName];
     if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
@@ -641,7 +648,7 @@ app.post("/team-register", async (req, res, next) => {
       team_name: b.teamName.trim(),
       event_name: eventName,
       gender,
-      institution_name: b.institutionName.trim(),
+      institution_name: req.collegeSession.name,
       district: "",
       playing_members: playingMembers,
       substitutes: substituteMembers,
@@ -694,6 +701,11 @@ app.post("/register", async (req, res, next) => {
     const gender = "BOYS";
     const pin = (b.pinNo || "").trim().toUpperCase();
     const editRef = (b.editReference || "").trim();
+    if (editRef) {
+      const { data: existing, error: existingError } = await supabase.from("registrations").select("*").eq("reference", editRef).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing || pinCollegeCode(existing.pin_no) !== req.collegeSession.code) return res.status(403).send("This registration does not belong to your active Polytechnic session.");
+    }
 
     const events = rawEvents.map((v) => {
       const i = v.indexOf("|");
@@ -757,8 +769,8 @@ app.post("/register", async (req, res, next) => {
 
     if (
       !b.institutionName?.trim() ||
+      b.collegeCode !== req.collegeSession.code ||
       !b.branch?.trim() ||
-      !b.collegeCode?.trim() ||
       !b.branchCode?.trim()
     ) {
       return reject("Select your College and branch, and enter your academic year.");
@@ -861,7 +873,7 @@ app.post("/register", async (req, res, next) => {
       date_of_birth: dob,
       gender,
       mobile,
-      institution_name: b.institutionName.trim(),
+      institution_name: req.collegeSession.name,
       district: "",
       branch: b.branch.trim(),
       academic_year: Number(academicYear),

@@ -84,7 +84,7 @@
  function addPreviewSection(title,items){const section=document.createElement("section");section.className="preview-section";const h=document.createElement("h3");h.textContent=title;section.append(h);const ul=document.createElement("ul");items.forEach((item)=>{const li=document.createElement("li");li.textContent=item;ul.append(li);});section.append(ul);previewContent.append(section);}
  function showTeamPreview(){
   const rule=catalog().rules[eventSelect.value];
-  if(!previewValue("teamName")||!gender.value||!eventSelect.value||!previewValue("institutionName")||!collegeCode.value||!previewValue("district")||!rule){alert("Complete the team name, category, event and select your college first.");return;}
+  if(!previewValue("teamName")||!gender.value||!eventSelect.value||!previewValue("institutionName")||!collegeCode.value||!rule){alert("Complete the team name, category, event and select your college first.");return;}
   if(!validateTeamPins(true)){alert("Fix the invalid or duplicate PIN numbers before previewing.");document.querySelector('#teamForm input[name$="Pin"]:invalid')?.focus();return;}
   const missing=[...document.querySelectorAll("#teamMembers input[required],#teamMembers select[required],#teamSubstitutes input[required],#teamSubstitutes select[required]")].some((input)=>!input.value.trim());
   if(missing){alert("Complete all playing roster and substitute fields before previewing.");return;}

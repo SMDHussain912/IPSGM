@@ -162,6 +162,7 @@ app.use(async (req, res, next) => {
       return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
     }
     req.collegeSession = { ...collegeByCode.get(session.college_code), expiresAt: session.expires_at };
+    res.locals.collegeSession = req.collegeSession;
     next();
   } catch (error) { next(error); }
 });

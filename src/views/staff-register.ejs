@@ -231,7 +231,6 @@ document.querySelector("form").addEventListener("submit", (e) => {
       "Full name: " + val("fullName"),
       "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
       "Designation: " + val("designation"),
-      "Mobile: " + val("mobile"),
       "College / Institution: " + (inst.value.trim() || "—"),
       "District: " + val("district"),
       "Registration fee: ₹500",
@@ -265,8 +264,6 @@ const showMsg = (el, msg) => {
 };
 
 const cfms = document.querySelector('input[name="cfmsId"]');
-const mob = document.querySelector('input[name="mobile"]');
-
 cfms.addEventListener("input", () => {
   cfms.value = cfms.value.replace(/\D/g, "").slice(0, 8);
   showMsg(
@@ -277,14 +274,5 @@ cfms.addEventListener("input", () => {
   );
 });
 
-mob.addEventListener("input", () => {
-  mob.value = mob.value.replace(/\D/g, "").slice(0, 10);
-  showMsg(
-    mob,
-    mob.value && !/^[6-9][0-9]{9}$/.test(mob.value)
-      ? "Enter a valid 10-digit mobile number starting with 6–9."
-      : ""
-  );
-});
 </script>
 <%- include("partials/foot") %>

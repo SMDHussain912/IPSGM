@@ -95,4 +95,4 @@ class Query {
   then(resolve, reject) { return this.execute().then(resolve, reject); }
 }
 
-module.exports = { from: (table) => new Query(table) };
+module.exports = { from: (table) => new Query(table), query: (...args) => pool.query(...args) };

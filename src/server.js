@@ -8,6 +8,10 @@ const rateLimit = require("express-rate-limit");
 const morgan = require("morgan");
 const supabase = require("./db");
 const { buildXlsx } = require("./xlsx");
+const allowedColleges = require("./allowed-colleges.json");
+const collegeByCode = new Map(allowedColleges.map((college) => [college.code, college]));
+const sessionCookieName = "ipsgm_college_session";
+const collegeSessionTableReady = supabase.query(`CREATE TABLE IF NOT EXISTS ipsgm_college_sessions (college_code VARCHAR(3) PRIMARY KEY, token_hash CHAR(64) NOT NULL, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
 
 const competitionYear = Number(process.env.IPSGM_YEAR || 2026);
 const app = express();
@@ -119,6 +123,68 @@ const pinBranchAliases = {
   CAI: ["CS"],
 };
 
+
+function readCookie(req, name) {
+  const item = String(req.headers.cookie || "").split(";").map((part) => part.trim()).find((part) => part.startsWith(name + "="));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+}
+function pinCollegeCode(pin) {
+  const match = String(pin || "").toUpperCase().match(/^\\d{2}(\\d{3})-?[A-Z]{1,3}-?\\d{3}$/);
+  return match ? match[1] : "";
+}
+function teamCollegeCode(team) {
+  const members = [...(team.playing_members || []), ...(team.substitutes || [])];
+  if (!members.length) return "";
+  const codes = members.map((member) => pinCollegeCode(member.pin_no));
+  return codes.every((code) => code && code === codes[0]) ? codes[0] : "";
+}
+function recordBelongsToCollege(row, type, code, collegeName) {
+  if (type === "team") return teamCollegeCode(row) === code;
+  if (type === "student") return pinCollegeCode(row.pin_no) === code;
+  return String(row.institution_name || "").trim() === collegeName;
+}
+app.use(async (req, res, next) => {
+  const protectedPath = req.path === "/participants" || req.path === "/participants/delete" ||
+    req.path === "/participants/export" || req.path === "/register" || req.path === "/team-register";
+  if (!protectedPath) return next();
+  try {
+    await collegeSessionTableReady;
+    const token = readCookie(req, sessionCookieName);
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+      res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+      return res.redirect(302, req.path.startsWith("/participants") ? "/register-choice?next=participants" : "/register-choice");
+    }
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const result = await supabase.query("SELECT college_code, expires_at FROM ipsgm_college_sessions WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1", [tokenHash]);
+    const session = result.rows[0];
+    if (!session || !collegeByCode.has(session.college_code)) {
+      res.clearCookie(sessionCookieName, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+      return res.status(403).send("Your Polytechnic's one-hour session has expired. Select your college to start a new session.");
+    }
+    req.collegeSession = { ...collegeByCode.get(session.college_code), expiresAt: session.expires_at };
+    next();
+  } catch (error) { next(error); }
+});
+app.post("/college-session/start", async (req, res, next) => {
+  try {
+    await collegeSessionTableReady;
+    const code = String(req.body.collegeCode || "").trim();
+    const college = collegeByCode.get(code);
+    if (!college) return res.status(400).json({ error: "Select one of the 25 approved Polytechnics." });
+    let token = readCookie(req, sessionCookieName);
+    if (!/^[a-f0-9]{64}$/i.test(token)) token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const claim = await supabase.query(
+      "INSERT INTO ipsgm_college_sessions (college_code, token_hash, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 hour') ON CONFLICT (college_code) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = NOW() WHERE ipsgm_college_sessions.expires_at <= NOW() OR ipsgm_college_sessions.token_hash = EXCLUDED.token_hash RETURNING expires_at",
+      [code, tokenHash]
+    );
+    if (!claim.rows.length) return res.status(409).json({ error: "This Polytechnic already has an active one-hour session in another browser. Try again after it expires." });
+    res.cookie(sessionCookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 1000 });
+    res.set("Cache-Control", "no-store");
+    return res.json({ ok: true, college: college.name, code, expiresAt: claim.rows[0].expires_at });
+  } catch (error) { next(error); }
+});
+
 app.get("/favicon.ico", (req, res) => res.redirect(301, "/favicon.svg"));
 
 app.get("/college-viewer", (req, res) => res.redirect("/participants"));
@@ -130,17 +196,19 @@ app.get("/participants", async (req, res, next) => {
       { data: staff, error: e2 },
       { data: teams, error: e3 },
     ] = await Promise.all([
-      supabase.from("registrations").select("*").order("id", { ascending: false }),
-      supabase.from("staff_registrations").select("*").order("id", { ascending: false }),
-      supabase.from("team_registrations").select("*").order("id", { ascending: false }),
+      supabase.from("registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
+      supabase.from("staff_registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
+      supabase.from("team_registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
     ]);
     if (e1) throw e1;
     if (e2) throw e2;
     if (e3) throw e3;
+    res.set("Cache-Control", "no-store");
     res.render("participants", {
-      students: students || [],
-      staff: staff || [],
-      teams: teams || [],
+      students: (students || []).filter((row) => recordBelongsToCollege(row, "student", req.collegeSession.code, req.collegeSession.name)),
+      staff: (staff || []).filter((row) => recordBelongsToCollege(row, "staff", req.collegeSession.code, req.collegeSession.name)),
+      teams: (teams || []).filter((row) => recordBelongsToCollege(row, "team", req.collegeSession.code, req.collegeSession.name)),
+      collegeSession: req.collegeSession,
     });
   } catch (err) {
     next(err);
@@ -150,12 +218,13 @@ app.get("/participants", async (req, res, next) => {
 app.post("/participants/delete", async (req, res, next) => {
   try {
     const { type, reference } = req.body;
-    const table = type === "team" ? "team_registrations" : type === "staff" ? "staff_registrations" : "registrations";
+    const safeType = type === "team" ? "team" : type === "staff" ? "staff" : "student";
+    const table = safeType === "team" ? "team_registrations" : safeType === "staff" ? "staff_registrations" : "registrations";
     if (reference) {
-      const { error } = await supabase
-        .from(table)
-        .delete()
-        .eq("reference", String(reference));
+      const { data: row, error: readError } = await supabase.from(table).select("*").eq("reference", String(reference)).maybeSingle();
+      if (readError) throw readError;
+      if (!row || !recordBelongsToCollege(row, safeType, req.collegeSession.code, req.collegeSession.name)) return res.status(403).send("You can only remove registrations belonging to your active Polytechnic session.");
+      const { error } = await supabase.from(table).delete().eq("reference", String(reference));
       if (error) throw error;
     }
     res.redirect("/participants");
@@ -167,7 +236,7 @@ app.post("/participants/delete", async (req, res, next) => {
 app.get("/participants/export", async (req, res, next) => {
   try {
     const exportType = String(req.query.type || "students");
-    const college = String(req.query.college || "").trim();
+    const college = req.collegeSession.name;
     const fmtGender = (g) => (g === "BOYS" ? "BOY" : g);
 
     const buildSheetRows = (title, headers, rows, mapRow) => {

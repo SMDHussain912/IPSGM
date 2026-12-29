@@ -67,11 +67,11 @@ function updateWeight() {
 }
 
 function athAllowed(t, f) {
-  return t + f <= (gender.value === "GIRLS" ? 2 : 3);
+  return t <= 3 && f <= 2 && t + f <= 5;
 }
 
 function updateEventLimits() {
-  const aLimit = gender.value === "GIRLS" ? 2 : 3;
+  const aLimit = 5;
   const gLimit = 2;
   const aChecked = [
     ...athBox.querySelectorAll('input[type="checkbox"]:checked'),
@@ -96,7 +96,7 @@ function updateEventLimits() {
 
   const ac = document.querySelector("#athleticsCount");
   const gc = document.querySelector("#gamesCount");
-  if (ac) ac.textContent = aChecked.length + "/" + aLimit + " selected";
+  if (ac) ac.textContent = "Track " + tSel + "/3 · Field " + fSel + "/2 · Total " + aChecked.length + "/" + aLimit;
   if (gc) gc.textContent = gSelected + "/" + gLimit + " selected";
 }
 
@@ -273,19 +273,16 @@ function validateStudentForm() {
   ].map((x) => x.value);
   const aSel = selected.filter((x) => x.startsWith("ATHLETICS|"));
   const gCount = selected.filter((x) => x.startsWith("GAMES|")).length;
-  const aLimit = gender.value === "GIRLS" ? 2 : 3;
+  const trackCount = aSel.filter((x) => TRACK.has(x.slice(10))).length;
+  const fieldCount = aSel.length - trackCount;
 
   if (!aSel.length && !gCount) {
     alert("Select at least 1 Athletics event or 1 Game.");
     athBox.querySelector("input")?.focus();
     return false;
   }
-  if (aSel.length > aLimit || gCount > 2) {
-    alert(
-      gender.value === "GIRLS"
-        ? "Girls may select up to 2 Athletics events and up to 2 Games."
-        : "Boys may select up to 3 Athletics events and up to 2 Games."
-    );
+  if (trackCount > 3 || fieldCount > 2 || aSel.length > 5 || gCount > 2) {
+    alert("Boys may select up to 3 Track events, 2 Field events (5 Athletics total), and 2 Games.");
     athBox.querySelector("input")?.focus();
     return false;
   }

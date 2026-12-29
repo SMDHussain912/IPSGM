@@ -938,3 +938,55 @@ body.team-preview-open{overflow:hidden}
   .participants-card .toolbar-actions{grid-template-columns:1fr}
   .participants-card .toolbar-actions .btn{width:100%}
 }
+
+
+/* Frontend usability pass: clearer hierarchy, touch targets and data tables */
+.card>h1{font-size:clamp(30px,4vw,42px);letter-spacing:-.6px}
+.card>.hint,.card>p.hint{max-width:760px;line-height:1.65}
+.card .grid{gap:17px}
+.grid>label{gap:7px;line-height:1.35}
+.grid input:not([type=checkbox]),.grid select,.grid textarea{
+  min-height:46px;border-radius:11px;padding:11px 13px;
+  transition:border-color .16s ease,box-shadow .16s ease,background .16s ease
+}
+.grid textarea{min-height:110px;resize:vertical}
+.grid input:not([type=checkbox]):hover,.grid select:hover,.grid textarea:hover{border-color:#64748b}
+.grid input:not([type=checkbox]):focus,.grid select:focus,.grid textarea:focus{
+  border-color:#2563eb;box-shadow:0 0 0 4px #2563eb1c;outline:0
+}
+.grid input::placeholder,.toolbar input::placeholder{color:#64748b;opacity:1}
+.event{border-radius:12px;transition:background .15s,border-color .15s,transform .15s}
+.event:hover{border-color:#60a5fa;transform:translateY(-1px)}
+.btn{border-radius:11px;min-height:44px;font-weight:800;transition:transform .15s,background .15s,box-shadow .15s}
+.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 18px #1d4ed826}
+.btn:active{transform:translateY(0)}
+.participants-card .section-heading{display:flex;align-items:center;gap:9px;margin-top:32px;padding-bottom:10px;border-bottom:1px solid #94a3b8;font-size:17px}
+.participants-card .section-heading span{display:inline-grid;place-items:center;min-width:27px;height:25px;padding:0 7px;border-radius:8px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:900}
+.participants-card .table-wrap{max-height:560px;overscroll-behavior:contain;scrollbar-width:thin}
+.participants-card .data-table th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 #94a3b8}
+.participants-card .data-table tbody tr:hover td{background:#eff6ff}
+.participants-card .data-table tbody tr[hidden]{display:none}
+.participants-card .row-actions{align-items:center}
+.participants-card .row-actions .btn{min-height:32px}
+.participants-card .table-total{box-shadow:0 3px 10px #0f172a08}
+.participants-card .college-total-card{background:linear-gradient(110deg,#dbeafe,#eff6ff);border-color:#60a5fa}
+.participants-card .toolbar input[type=search]:focus,.participants-card .toolbar-actions select:focus{
+  outline:0;border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20
+}
+@media(min-width:761px){
+  header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px)}
+  .participants-card .toolbar{position:sticky;top:74px;z-index:5;padding:10px 0;background:#dbe4f0eF}
+}
+@media(max-width:600px){
+  .card>h1{font-size:32px}
+  .participants-card .section-heading{font-size:15px;margin-top:25px}
+  .participants-card .table-wrap{max-height:460px}
+  .participants-card .data-table th,.participants-card .data-table td{padding:9px 10px}
+  .participants-card .row-actions{flex-direction:column;align-items:stretch}
+  .participants-card .row-actions .btn{width:100%;min-width:70px}
+  .participants-card .table-total{font-size:12px;padding:11px 12px}
+  .participants-card .table-total strong{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

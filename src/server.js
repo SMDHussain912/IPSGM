@@ -12,8 +12,8 @@ const { buildXlsx } = require("./xlsx");
 const competitionYear = Number(process.env.IPSGM_YEAR || 2026);
 const app = express();
 
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
-  throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.");
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL must be configured.");
 }
 
 

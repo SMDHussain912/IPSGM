@@ -34,7 +34,6 @@
           <input type="hidden" name="collegeCode" id="teamCollegeCode" value="<%= p.college_code || '' %>">
           <div class="search-options" id="teamCollegeOptions" role="listbox"></div>
         </div>
-        <label>District *<input name="district" id="teamDistrict" required maxlength="100" value="<%= p.district || '' %>" placeholder="District"></label>
       </div>
       <div class="team-help"><strong>Before submitting</strong><p>Check every name and ID carefully. All roster sizes are validated again by the server.</p></div>
     </aside>
@@ -72,12 +71,12 @@
  const savedMembers=<%- JSON.stringify(savedMembers) %>;
  const savedSubs=<%- JSON.stringify(savedSubs) %>;
  const type=document.getElementById("participationType"),gender=document.getElementById("teamGender"),eventSelect=document.getElementById("teamEvent");
- const collegeInput=document.getElementById("teamCollegeSearch"),collegeHidden=document.getElementById("teamCollege"),collegeCode=document.getElementById("teamCollegeCode"),collegeOptions=document.getElementById("teamCollegeOptions"),districtInput=document.getElementById("teamDistrict"),participantsPanel=document.getElementById("participantsPanel");
+ const collegeInput=document.getElementById("teamCollegeSearch"),collegeHidden=document.getElementById("teamCollege"),collegeCode=document.getElementById("teamCollegeCode"),collegeOptions=document.getElementById("teamCollegeOptions"),participantsPanel=document.getElementById("participantsPanel");
  const collegeCatalog=window.IPSGM_CATALOG?.colleges||[];
  const summary=document.getElementById("rosterSummary"),membersRoot=document.getElementById("teamMembers"),subsRoot=document.getElementById("teamSubstitutes");
  const previewBtn=document.getElementById("previewTeamBtn"),previewLayer=document.getElementById("teamPreview"),previewContent=document.getElementById("teamPreviewContent");
  function previewValue(name){return document.querySelector('[name="'+name+'"]')?.value?.trim()||"—";}
- const collegePicker=window.IPSGM_SEARCH_SELECT({input:collegeInput,list:collegeOptions,options:collegeCatalog,appendOther:true,otherPlaceholder:"Enter college name...",onChoose:(item)=>{if(item.isOther){collegeHidden.value="";collegeCode.value="OTHER";}else{collegeHidden.value=item.name;collegeCode.value=item.code;districtInput.value=item.district||districtInput.value;}syncParticipantsAccess();},onManualInput:(value)=>{collegeHidden.value=value.trim();collegeCode.value="OTHER";syncParticipantsAccess();},onClear:()=>{collegeHidden.value="";collegeCode.value="";syncParticipantsAccess();}});
+ const collegePicker=window.IPSGM_SEARCH_SELECT({input:collegeInput,list:collegeOptions,options:collegeCatalog,appendOther:true,otherPlaceholder:"Enter college name...",onChoose:(item)=>{if(item.isOther){collegeHidden.value="";collegeCode.value="OTHER";}else{collegeHidden.value=item.name;collegeCode.value=item.code;}syncParticipantsAccess();},onManualInput:(value)=>{collegeHidden.value=value.trim();collegeCode.value="OTHER";syncParticipantsAccess();},onClear:()=>{collegeHidden.value="";collegeCode.value="";syncParticipantsAccess();}});
  function syncParticipantsAccess(){const allowed=!!collegeHidden.value.trim()&&!!collegeCode.value;participantsPanel?.querySelectorAll("input,select").forEach(input=>{input.disabled=!allowed;});participantsPanel?.setAttribute("aria-disabled",String(!allowed));if(!allowed){document.getElementById("playingHint").textContent="Select your college in Step 02 to unlock participant details.";document.getElementById("substituteHint").textContent="Select your college in Step 02 to unlock participant details.";}}
  try{const saved=JSON.parse(sessionStorage.getItem("ipsgm_default_college")||"null");if(saved?.name){const match=collegeCatalog.find(c=>c.name===saved.name);if(!collegeInput.value&&!collegeHidden.value){collegeInput.value=saved.name;collegeHidden.value=saved.name;collegeCode.value=match?.code||saved.code||"OTHER";if(match?.district||saved.district)districtInput.value=match?.district||saved.district;}if(collegeHidden.value===saved.name){if(!collegeCode.value)collegeCode.value=match?.code||saved.code||"OTHER";collegeInput.readOnly=true;collegeInput.setAttribute("aria-readonly","true");}}}catch{}
  if(collegeHidden.value){const match=collegeCatalog.find(c=>c.name===collegeHidden.value);if(match){collegeCode.value=match.code;collegeInput.value=match.name;}else if(!collegeCode.value)collegeCode.value="OTHER";}
@@ -140,18 +139,15 @@
   for(let i=0;i<count;i++){
    const field=document.createElement("fieldset");field.className="team-member";
    const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
-   const fields=[["Full name *",prefix+"Name","text",100],["Date of birth *",prefix+"Dob","date",10],["Mobile number *",prefix+"Mobile","tel",10],["Diploma branch *",prefix+"Branch","select",0],["Academic year *",prefix+"Year","select",0],["Polytechnic PIN *",prefix+"Pin","text",13]];
+   const fields=[["Full name *",prefix+"Name","text",100],["Date of birth *",prefix+"Dob","date",10],["Mobile number *",prefix+"Mobile","tel",10],["Diploma branch *",prefix+"Branch","text",40],["Academic year *",prefix+"Year","text",1],["Polytechnic PIN *",prefix+"Pin","text",13]];
    for(const [label,name,inputType,max] of fields){
     const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
-    let input;
-    if(inputType==="select"){
-      input=document.createElement("select");
-      const choices=name.endsWith("Branch")?[["","Select branch"],["CIV","Civil Engineering"],["MEC","Mechanical Engineering"],["AUT","Automobile Engineering"],["EEE","Electrical & Electronics Engineering"],["ECE","Electronics & Communication Engineering"],["CME","Computer Engineering"],["CAI","Artificial Intelligence"]]:[["","Select year"],["1","1st Year"],["2","2nd Year"],["3","3rd Year"]];
-      choices.forEach(([value,text])=>input.add(new Option(text,value)));
-    }else{
-      input=document.createElement("input");input.type=inputType;
-      if(max && (inputType==="text" || inputType==="tel"))input.maxLength=max;
-    }
+    const input=document.createElement("input");input.type=inputType;
+    if(max && (inputType==="text" || inputType==="tel"))input.maxLength=max;
+    if(name.endsWith("Branch")){input.placeholder="Enter branch code (e.g. CME)";input.autocomplete="off";input.style.textTransform="uppercase";}
+    if(name.endsWith("Year")){input.placeholder="Enter 1, 2 or 3";input.inputMode="numeric";input.pattern="[1-3]";}
+    if(inputType==="date"){input.min="1900-01-01";input.max="2005-12-29";}
+    if(inputType==="tel"){input.inputMode="numeric";input.pattern="[0-9]{10}";input.placeholder="10-digit mobile";}
     input.name=name;input.required=true;
     if(name.endsWith("Dob")){input.max="2005-12-29";input.min="1900-01-01";}
     if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[0-9]{10}";input.placeholder="10-digit mobile";}

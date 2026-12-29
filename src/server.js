@@ -172,7 +172,14 @@ app.post("/college-session/start", async (req, res, next) => {
     const college = collegeByCode.get(code);
     if (!college) return res.status(400).json({ error: "Select one of the 25 approved Polytechnics." });
     let token = readCookie(req, sessionCookieName);
-    if (!/^[a-f0-9]{64}$/i.test(token)) token = crypto.randomBytes(32).toString("hex");
+    if (/^[a-f0-9]{64}$/i.test(token)) {
+      const currentHash = crypto.createHash("sha256").update(token).digest("hex");
+      const current = await supabase.query("SELECT college_code FROM ipsgm_college_sessions WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1", [currentHash]);
+      if (current.rows[0] && current.rows[0].college_code !== code) token = "";
+    } else {
+      token = "";
+    }
+    if (!token) token = crypto.randomBytes(32).toString("hex");
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const claim = await supabase.query(
       "INSERT INTO ipsgm_college_sessions (college_code, token_hash, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 hour') ON CONFLICT (college_code) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = NOW() WHERE ipsgm_college_sessions.expires_at <= NOW() OR ipsgm_college_sessions.token_hash = EXCLUDED.token_hash RETURNING expires_at",
@@ -196,9 +203,9 @@ app.get("/participants", async (req, res, next) => {
       { data: staff, error: e2 },
       { data: teams, error: e3 },
     ] = await Promise.all([
-      supabase.from("registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
+      supabase.from("registrations").select("*").order("id", { ascending: false }),
       supabase.from("staff_registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
-      supabase.from("team_registrations").select("*").eq("institution_name", req.collegeSession.name).order("id", { ascending: false }),
+      supabase.from("team_registrations").select("*").order("id", { ascending: false }),
     ]);
     if (e1) throw e1;
     if (e2) throw e2;

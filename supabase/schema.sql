@@ -3,9 +3,9 @@ CREATE TABLE IF NOT EXISTS public.registrations (
  id BIGSERIAL PRIMARY KEY,
  reference VARCHAR(40) UNIQUE NOT NULL,
  full_name VARCHAR(100) NOT NULL,
- date_of_birth DATE,
+ date_of_birth DATE NOT NULL,
  gender VARCHAR(10) NOT NULL CHECK(gender = 'BOYS'),
- mobile VARCHAR(10),
+ mobile VARCHAR(10) NOT NULL,
  institution_name VARCHAR(160) NOT NULL,
  district VARCHAR(100) NOT NULL,
  branch VARCHAR(100) NOT NULL,
@@ -48,9 +48,18 @@ CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON public.staff_r
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_registrations ENABLE ROW LEVEL SECURITY;
 
--- Existing installations: DOB and mobile are no longer collected by this boys-only portal.
-ALTER TABLE public.registrations ALTER COLUMN date_of_birth DROP NOT NULL;
-ALTER TABLE public.registrations ALTER COLUMN mobile DROP NOT NULL;
+-- Existing installations: restore required student DOB and mobile fields.
+ALTER TABLE public.registrations ALTER COLUMN date_of_birth SET NOT NULL;
+ALTER TABLE public.registrations ALTER COLUMN mobile SET NOT NULL;
+ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_mobile_check;
+ALTER TABLE public.registrations ADD CONSTRAINT registrations_mobile_check CHECK (mobile ~ '^[0-9]{10}
+ALTER TABLE public.staff_registrations ALTER COLUMN mobile DROP NOT NULL;
+ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_gender_check;
+ALTER TABLE public.registrations ADD CONSTRAINT registrations_gender_check CHECK (gender = 'BOYS');
+
+ALTER TABLE public.staff_registrations DROP CONSTRAINT IF EXISTS staff_registrations_gender_check;
+ALTER TABLE public.staff_registrations ADD CONSTRAINT staff_registrations_gender_check CHECK (gender = 'MEN');
+);
 ALTER TABLE public.staff_registrations ALTER COLUMN mobile DROP NOT NULL;
 ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_gender_check;
 ALTER TABLE public.registrations ADD CONSTRAINT registrations_gender_check CHECK (gender = 'BOYS');

@@ -14,27 +14,22 @@
 
   <h2 class="section-heading">1. Select participation type</h2>
   <div class="registration-choice-grid" id="participationGrid">
-    <article class="feature choice-card">
+    <article class="feature choice-card" data-card-participation="individual">
       <span class="number">INDIVIDUAL</span>
       <h3>Individual Registration</h3>
       <p>Register one student or eligible staff member.</p>
       <button class="choice-option" type="button" data-participation="individual" aria-pressed="false">Individual</button>
     </article>
-    <article class="feature choice-card">
+    <article class="feature choice-card" data-card-participation="team">
       <span class="number">TEAM</span>
       <h3>Team Registration</h3>
       <p>Register a sports team with its captain and roster.</p>
       <button class="choice-option" type="button" data-participation="team" aria-pressed="false">Team</button>
     </article>
   </div>
-  
+
   <section class="choice-step" id="categoryStep" hidden aria-labelledby="categoryHeading">
     <h2 class="section-heading" id="categoryHeading">2. Select participant category</h2>
-    <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team first.</p>
-    <div class="registration-choice-grid registration-category-grid">
-      <article class="feature">
-  <div class="choice-step" id="categoryStep" hidden>
-    <h2 class="section-heading">2. Select category</h2>
     <div class="registration-choice-grid registration-category-grid" id="categoryGrid">
       <article class="feature choice-card">
         <span class="number">STUDENT</span>
@@ -61,19 +56,17 @@
   const KEY = "ipsgm_default_college";
   const input = document.getElementById("defaultCollegeSearch");
   const list = document.getElementById("defaultCollegeOptions");
-  const cols = window.IPSGM_CATALOG?.colleges || [];
+  const colleges = window.IPSGM_CATALOG?.colleges || [];
   const categoryStep = document.getElementById("categoryStep");
   const hint = document.getElementById("selectionHint");
   const proceed = document.getElementById("continueRegistration");
   let participation = "";
   let category = "";
 
-  sessionStorage.removeItem(KEY);
-
   const picker = window.IPSGM_SEARCH_SELECT({
     input,
     list,
-    options: cols,
+    options: colleges,
     appendOther: true,
     otherPlaceholder: "Enter college / institution name...",
     onChoose: (college) => {
@@ -93,10 +86,7 @@
       const name = value.trim();
       if (name) {
         sessionStorage.setItem(KEY, JSON.stringify({
-          name,
-          code: "OTHER",
-          district: "",
-          isOther: true
+          name, code: "OTHER", district: "", isOther: true
         }));
       } else {
         sessionStorage.removeItem(KEY);
@@ -108,55 +98,46 @@
     }
   });
 
-  const categoryStep = document.getElementById("categoryStep");
-  const hint = document.getElementById("selectionHint");
-  const proceed = document.getElementById("continueRegistration");
+  function updateContinue() {
+    proceed.disabled = !(participation && category);
+  }
 
-  function syncCards(attr, activeBtn) {
-    document.querySelectorAll("[" + attr + "]").forEach((btn) => {
-      const active = btn === activeBtn;
-      btn.setAttribute("aria-pressed", String(active));
-      btn.closest(".choice-card")?.classList.toggle("is-selected", active);
+  function selectCard(button, selector) {
+    document.querySelectorAll(selector).forEach((item) => {
+      const active = item === button;
+      item.setAttribute("aria-pressed", String(active));
+      item.closest(".choice-card")?.classList.toggle("is-selected", active);
     });
   }
 
   document.querySelectorAll("[data-participation]").forEach((button) => {
-    const select = () => {
+    button.addEventListener("click", () => {
       participation = button.dataset.participation;
       category = "";
-      syncCards("data-participation", button);
-      syncCards("data-category", null);
+      selectCard(button, "[data-participation]");
+      document.querySelectorAll("[data-category]").forEach((item) => {
+        item.setAttribute("aria-pressed", "false");
+        item.closest(".choice-card")?.classList.remove("is-selected");
+      });
       categoryStep.hidden = false;
       hint.textContent = "Now select Student or Staff.";
-      proceed.disabled = true;
-    };
-    button.closest(".choice-card")?.addEventListener("click", (e) => {
-      if (e.target !== button) select();
+      updateContinue();
     });
-    button.addEventListener("click", select);
   });
 
   document.querySelectorAll("[data-category]").forEach((button) => {
-    const select = () => {
+    button.addEventListener("click", () => {
       category = button.dataset.category;
-      document.querySelectorAll("[data-category]").forEach((item) => {
-        item.setAttribute("aria-pressed", String(item === button));
-      });
-      hint.textContent = "Your selection is ready.";
-      proceed.disabled = !participation || !category;
-      syncCards("data-category", button);
-      hint.textContent = "Selected: " + (participation === "team" ? "Team" : "Individual") + " · " + (category === "staff" ? "Staff" : "Student") + ".";
-      proceed.disabled = false;
-    };
-    button.closest(".choice-card")?.addEventListener("click", (e) => {
-      if (e.target !== button) select();
+      selectCard(button, "[data-category]");
+      hint.textContent = "Selected: " +
+        (participation === "team" ? "Team" : "Individual") + " · " +
+        (category === "staff" ? "Staff" : "Student") + ".";
+      updateContinue();
     });
-    button.addEventListener("click", select);
   });
 
   proceed.addEventListener("click", () => {
     picker.commitIfTyped();
-
     let college = null;
     try {
       college = JSON.parse(sessionStorage.getItem(KEY) || "null");
@@ -168,6 +149,7 @@
       input.focus();
       return;
     }
+    input.setCustomValidity("");
 
     if (participation === "individual" && category === "student") {
       location.href = "/register";
@@ -181,16 +163,13 @@
   });
 
   document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (event) => {
-  document.querySelector('a.nav-pill[href="/participants"]')?.addEventListener("click", (e) => {
     picker.commitIfTyped();
-    let hasCollege = false;
+    let college = null;
     try {
-      hasCollege = !!JSON.parse(sessionStorage.getItem(KEY) || "null")?.name;
+      college = JSON.parse(sessionStorage.getItem(KEY) || "null");
     } catch {}
-
-    if (!hasCollege) {
+    if (!college?.name) {
       event.preventDefault();
-      e.preventDefault();
       input.setCustomValidity("Please select or enter your college/institution.");
       input.reportValidity();
       input.focus();
@@ -198,13 +177,21 @@
   });
 
   if (new URLSearchParams(location.search).get("next") === "participants") {
-    const pageHint = document.querySelector(".registration-card > .hint");
-    if (pageHint) {
-      pageHint.textContent = "Select your college first, then click Participants in the header.";
-    }
-    document.querySelector(".registration-card > .hint").textContent = "Select your college first, then click Participants in the header.";
+    hint.textContent = "Select your college first, then click Participants in the header.";
     input.focus();
   }
 })();
 </script>
+<style>
+.choice-college{margin:22px 0}
+.section-heading{font:800 20px 'Barlow Condensed',sans-serif;margin:26px 0 12px;color:#fff}
+.registration-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.choice-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.choice-card .choice-option{margin-top:auto}
+.choice-card.is-selected{border-color:var(--lime);box-shadow:0 0 0 2px #c7f36b30}
+.choice-option{border:1px solid #718096;border-radius:9px;padding:11px 18px;background:#ffffff12;color:#fff;font-weight:800;cursor:pointer}
+.choice-option[aria-pressed="true"]{background:var(--lime);border-color:var(--lime);color:#101827}
+.choice-step[hidden]{display:none}
+@media(max-width:560px){.registration-choice-grid{grid-template-columns:1fr}}
+</style>
 <%- include("partials/foot") %>

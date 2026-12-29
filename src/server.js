@@ -384,7 +384,8 @@ app.get("/register", async (req, res, next) => {
 app.get("/team-register", async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
-    let prefill = req.query.type === "staff" ? { participation_type: "STAFF_TEAM" } : null;
+    if (req.query.type === "staff") return res.redirect(302, "/register-choice");
+    let prefill = null;
     if (req.query.edit) {
       const { data, error } = await supabase
         .from("team_registrations")
@@ -416,15 +417,18 @@ app.post("/team-register", async (req, res, next) => {
   try {
     const b = req.body;
     const editRef = String(b.editReference || "").trim();
-    const participationType = b.participationType === "STAFF_TEAM" ? "STAFF_TEAM" : "TEAM";
-    const gender = b.gender;
-    const eventName = String(b.eventName || "").trim();
-    const isStaffTeam = participationType === "STAFF_TEAM";
-    if (gender !== (isStaffTeam ? "MEN" : "BOYS")) {
-      return res.status(400).send("This portal accepts Boys student teams and Men staff teams only.");
+    if (b.participationType && b.participationType !== "TEAM") {
+      return res.status(400).send("Staff registration is not available on this portal.");
     }
-    const eventCatalog = isStaffTeam ? staffTeamEvents : teamEvents;
-    const rosterCatalog = isStaffTeam ? staffTeamRosterRules : teamRosterRules;
+    const participationType = "TEAM";
+    const gender = "BOYS";
+    const eventName = String(b.eventName || "").trim();
+    const isStaffTeam = false;
+    if (b.gender !== "BOYS") {
+      return res.status(400).send("Only Boys student teams can register.");
+    }
+    const eventCatalog = teamEvents;
+    const rosterCatalog = teamRosterRules;
     const readRoster = (prefix) => {
       const names = [].concat(b[prefix + "Name"] || []);
       const pins = [].concat(b[prefix + "Pin"] || []);
@@ -443,8 +447,6 @@ app.post("/team-register", async (req, res, next) => {
         error: message,
         teamEvents,
         teamRosterRules,
-        staffTeamEvents,
-        staffTeamRosterRules,
         prefill: {
           reference: editRef,
           participation_type: participationType,
@@ -528,7 +530,7 @@ app.post("/team-register", async (req, res, next) => {
       return reject(isStaffTeam ? "Confirm that all listed members are eligible Department of Higher Education staff and accept the registration conditions." : "Confirm that all listed members are bonafide regular students and accept the registration conditions.");
     }
 
-    const reference = editRef || ((isStaffTeam ? "TS-" : "TM-") + crypto.randomUUID().slice(0, 8).toUpperCase());
+    const reference = editRef || ("TM-" + crypto.randomUUID().slice(0, 8).toUpperCase());
     const playingMembers = members.map((member, index) => ({
       ...member,
       role: index === 0 ? "CAPTAIN" : "PLAYER",
@@ -555,7 +557,7 @@ app.post("/team-register", async (req, res, next) => {
     if (error) throw error;
 
     const totalMembers = members.length + substitutes.length;
-    const feePerMemberPaise = isStaffTeam ? 50000 : 40000;
+    const feePerMemberPaise = 40000;
     const teamFeePaise = totalMembers * feePerMemberPaise;
 
     const details = [
@@ -564,11 +566,11 @@ app.post("/team-register", async (req, res, next) => {
       ["Gender", gender],
       ["College / Institution", b.institutionName.trim()],
       ["District", b.district.trim()],
-      ["Registration Fee", `₹${Math.round(teamFeePaise / 100).toLocaleString("en-IN")} (${totalMembers} × ₹${isStaffTeam ? 500 : 400})`],
-      ["Playing Players", members.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")],
+      ["Registration Fee", `₹${Math.round(teamFeePaise / 100).toLocaleString("en-IN")} (${totalMembers} × ₹${400})`],
+      ["Playing Players", members.map((m) => m.full_name + " (" + (m.pin_no) + ")")],
     ];
     if (substitutes.length) {
-      details.push(["Substitutes", substitutes.map((m) => m.full_name + " (" + (isStaffTeam ? m.cfms_id : m.pin_no) + ")")]);
+      details.push(["Substitutes", substitutes.map((m) => m.full_name + " (" + (m.pin_no) + ")")]);
     }
 
     res.render("success", {
@@ -587,146 +589,14 @@ app.post("/team-register", async (req, res, next) => {
   }
 });
 
-app.get("/staff-register", async (req, res, next) => {
-  try {
-    res.set("Cache-Control", "no-store");
-    let prefill = null;
-    if (req.query.edit) {
-      const { data, error } = await supabase
-        .from("staff_registrations")
-        .select("*")
-        .eq("reference", String(req.query.edit).trim())
-        .maybeSingle();
-      if (error) throw error;
-      prefill = data;
-    }
-    res.render("staff-register", { error: null, staffGames, prefill });
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.post("/staff-register", async (req, res, next) => {
-  try {
-    const b = req.body;
-    const events = [].concat(b.selectedEvents || []);
-    const gender = b.gender;
-    const editRef = (b.editReference || "").trim();
-    const reject = (reason) =>
-      res
-        .status(400)
-        .render("staff-register", {
-          error: reason,
-          staffGames,
-          prefill: {
-            reference: editRef,
-            cfms_id: b.cfmsId || "",
-            full_name: b.fullName || "",
-            gender: gender || "",
-            designation: b.designation || "",
-            mobile: b.mobile || "",
-            institution_name: b.institutionName || "",
-            district: b.district || "",
-            selected_events: events,
-          },
-        });
-
-    const allowed = gender === "MEN" ? staffGames.MEN : null;
-    if (!/^[0-9]{8}$/.test(b.cfmsId || "")) {
-      return reject("Enter your 8-digit CFMS ID.");
-    }
-    if (
-      !b.fullName?.trim() ||
-      !allowed ||
-      !events.length ||
-      events.some((e) => !allowed.includes(e))
-    ) {
-      return reject("Complete all required fields and select valid staff events.");
-    }
-    if (!b.designation?.trim() || !b.institutionName?.trim() || !b.district?.trim()) {
-      return reject("Enter your designation, college/institution and district.");
-    }
-    if (b.eligibilityConfirmed !== "on") {
-      return reject(
-        "Confirm that you belong to an eligible Department of Higher Education staff category."
-      );
-    }
-
-    const fee = 50000;
-    const reference =
-      editRef || "ST-" + crypto.randomUUID().slice(0, 8).toUpperCase();
-
-    let lookup = supabase
-      .from("staff_registrations")
-      .select("id")
-      .eq("cfms_id", b.cfmsId);
-    if (editRef) lookup = lookup.neq("reference", editRef);
-    const { data: existing, error: lookupError } = await lookup.maybeSingle();
-    if (lookupError) throw lookupError;
-    if (existing) {
-      return reject(
-        "This CFMS ID has already been registered. Contact the organising college if you need to correct your entry."
-      );
-    }
-
-    const payload = {
-      cfms_id: b.cfmsId,
-      full_name: b.fullName.trim(),
-      gender,
-      designation: b.designation.trim(),
-      mobile: null,
-      institution_name: b.institutionName.trim(),
-      district: b.district.trim(),
-      selected_events: events,
-      eligibility_confirmed: true,
-    };
-
-    const { error: insertError } = editRef
-      ? await supabase
-          .from("staff_registrations")
-          .update(payload)
-          .eq("reference", editRef)
-      : await supabase
-          .from("staff_registrations")
-          .insert({ reference, ...payload });
-
-    if (insertError) {
-      if (
-        insertError.code === "23505" &&
-        insertError.message?.includes("staff_registrations_cfms_id_key")
-      ) {
-        return reject("This CFMS ID has already been registered.");
-      }
-      throw insertError;
-    }
-
-    res.render("success", {
-      registration: {
-        reference,
-        stage: "STAFF",
-        feeAmountPaise: fee,
-        status: editRef ? "Updated & Submitted" : "Eligible & Submitted",
-        details: [
-          ["CFMS ID", b.cfmsId],
-          ["Full Name", b.fullName.trim()],
-          ["Gender", gender],
-          ["Designation", b.designation.trim()],
-          ["College / Institution", b.institutionName.trim()],
-          ["District", b.district.trim()],
-          ["Selected Events", events],
-        ],
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+app.get("/staff-register", (req, res) => res.redirect(302, "/register-choice"));
+app.post("/staff-register", (req, res) => res.redirect(302, "/register-choice"));
 
 app.post("/register", async (req, res, next) => {
   try {
     const b = req.body;
     const rawEvents = [].concat(b.selectedEvents || []);
-    const gender = b.gender;
+    const gender = "BOYS";
     const pin = (b.pinNo || "").trim().toUpperCase();
     const editRef = (b.editReference || "").trim();
 

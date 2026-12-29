@@ -157,17 +157,31 @@
     hint.textContent = "Starting your Polytechnic's one-hour session...";
     fetch("/college-session/start", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+        "Accept": "application/json"
+      },
+      credentials: "same-origin",
+      cache: "no-store",
       body: new URLSearchParams({ collegeCode: selectedCollege.code })
     }).then(async response => {
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not start the college session.");
+      const raw = await response.text();
+      let data;
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        const detail = raw.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180);
+        throw new Error("The server returned an unexpected response (" + response.status + "). " + (detail || "Please try again."));
+      }
+      if (!response.ok) throw new Error(data.error || "Could not start the college session (" + response.status + ").");
+      if (!data.ok || !data.expiresAt) throw new Error("The server did not confirm the one-hour session.");
       return data;
-    }).then(() => {
+    }).then(data => {
       sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
+      hint.textContent = "Session active · expires at " + new Date(data.expiresAt).toLocaleTimeString();
       location.href = next ? "/participants" : (participation === "team" ? "/team-register" : "/register");
     }).catch(error => {
-      hint.textContent = error.message;
+      hint.textContent = error.message || "Could not start the college session. Please try again.";
       proceed.disabled = false;
     });
   });

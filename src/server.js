@@ -65,10 +65,6 @@ const staffGames = {
     "Table Tennis - Singles",
     "Badminton - Singles",
   ],
-  WOMEN: [
-    "Table Tennis - Singles",
-    "Badminton - Singles",
-  ],
 };
 
 // Events that require a team entry. Individual-only events stay in /register.
@@ -88,7 +84,6 @@ const teamEvents = {
 // Relay entry forms specify four participants per relay (pages 16-18).
 const staffTeamEvents = {
   MEN: ["Table Tennis - Doubles", "Badminton - Doubles", "Cricket"],
-  WOMEN: ["Table Tennis - Doubles", "Badminton - Doubles"],
 };
 const staffTeamRosterRules = {
   "Table Tennis - Doubles": { playing: 2, substitutes: 0 },
@@ -636,7 +631,7 @@ app.post("/staff-register", async (req, res, next) => {
           },
         });
 
-    const allowed = staffGames[gender];
+    const allowed = gender === "MEN" ? staffGames.MEN : null;
     if (!/^[0-9]{8}$/.test(b.cfmsId || "")) {
       return reject("Enter your 8-digit CFMS ID.");
     }

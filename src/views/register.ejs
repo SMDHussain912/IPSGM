@@ -49,8 +49,9 @@
     </div>
 
     <label>
-      District *
-      <input name="district" id="district" required value="<%= p.district || '' %>">
+      Academic year *
+      <input name="academicYear" id="academicYear" required inputmode="numeric" pattern="[1-3]" maxlength="1" placeholder="Enter 1, 2 or 3" value="<%= p.academic_year || '' %>">
+      <small class="hint">Enter your current year of study (1, 2 or 3).</small>
     </label>
 
     <label>

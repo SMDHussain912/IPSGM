@@ -457,7 +457,6 @@ app.post("/team-register", async (req, res, next) => {
           gender,
           institution_name: b.institutionName || "",
           college_code: b.collegeCode || "",
-          district: b.district || "",
           members,
           substitutes,
         },
@@ -467,8 +466,8 @@ app.post("/team-register", async (req, res, next) => {
     if (!b.teamName?.trim() || !allowed || !allowed.includes(eventName)) {
       return reject("Enter the team name, choose a gender and select a valid team event.");
     }
-    if (!b.institutionName?.trim() || !b.collegeCode?.trim() || !b.district?.trim()) {
-      return reject("Select a college from the searchable list and enter the district.");
+    if (!b.institutionName?.trim() || !b.collegeCode?.trim()) {
+      return reject("Select a college from the searchable list.");
     }
     const rosterRule = rosterCatalog[eventName];
     if (!rosterRule || members.length !== rosterRule.playing || substitutes.length !== rosterRule.substitutes) {
@@ -492,10 +491,10 @@ app.post("/team-register", async (req, res, next) => {
         return reject("Member " + (i + 1) + ": enter a valid 10-digit mobile number.");
       }
       if (!["CIV","MEC","AUT","EEE","ECE","CME","CAI"].includes(member.branch)) {
-        return reject("Member " + (i + 1) + ": select a valid diploma branch.");
+        return reject("Member " + (i + 1) + ": enter a valid diploma branch code (CIV, MEC, AUT, EEE, ECE, CME or CAI).");
       }
       if (!["1","2","3"].includes(member.academic_year)) {
-        return reject("Member " + (i + 1) + ": select the current academic year.");
+        return reject("Member " + (i + 1) + ": enter academic year 1, 2 or 3.");
       }
       if (isStaffTeam) {
         if (!/^\d{8}$/.test(member.cfms_id) || !member.designation) {
@@ -574,7 +573,8 @@ app.post("/team-register", async (req, res, next) => {
       event_name: eventName,
       gender,
       institution_name: b.institutionName.trim(),
-      district: b.district.trim(),
+      district: "",
+      academic_year: Number(academicYear),
       playing_members: playingMembers,
       substitutes: substituteMembers,
       captain,
@@ -593,7 +593,6 @@ app.post("/team-register", async (req, res, next) => {
       ["Event", eventName],
       ["Gender", gender],
       ["College / Institution", b.institutionName.trim()],
-      ["District", b.district.trim()],
       ["Registration Fee", `₹${Math.round(teamFeePaise / 100).toLocaleString("en-IN")} (${totalMembers} × ₹${400})`],
       ["Playing Players", members.map((m) => m.full_name + " (" + (m.pin_no) + ")")],
     ];
@@ -649,7 +648,6 @@ app.post("/register", async (req, res, next) => {
           gender: gender || "",
           mobile: b.mobile || "",
           institution_name: b.institutionName || "",
-          district: b.district || "",
           branch: b.branch || "",
           pin_no: pin,
           body_weight_kg: b.bodyWeightKg || "",
@@ -690,12 +688,11 @@ app.post("/register", async (req, res, next) => {
 
     if (
       !b.institutionName?.trim() ||
-      !b.district?.trim() ||
       !b.branch?.trim() ||
       !b.collegeCode?.trim() ||
       !b.branchCode?.trim()
     ) {
-      return reject("Select your College and branch from the searchable lists.");
+      return reject("Select your College and branch, and enter your academic year.");
     }
 
     const pinMatch = pin.match(/^(\d{2})(\d{3})-?([A-Z]{1,3})-?(\d{3})$/);
@@ -717,6 +714,11 @@ app.post("/register", async (req, res, next) => {
     }
 
     const joiningYear = 2000 + Number(pinMatch[1]);
+    const academicYear = String(b.academicYear || "").trim();
+    const expectedAcademicYear = competitionYear - joiningYear + 1;
+    if (!["1", "2", "3"].includes(academicYear) || Number(academicYear) !== expectedAcademicYear) {
+      return reject("Academic year must match the year indicated by your Polytechnic PIN.");
+    }
     const yearsSinceJoining = competitionYear - joiningYear;
     if (yearsSinceJoining < 0 || yearsSinceJoining > 2) {
       return reject(
@@ -791,7 +793,7 @@ app.post("/register", async (req, res, next) => {
       gender,
       mobile,
       institution_name: b.institutionName.trim(),
-      district: b.district.trim(),
+      district: "",
       branch: b.branch.trim(),
       pin_no: pin,
       sports_categories: categories,
@@ -826,8 +828,8 @@ app.post("/register", async (req, res, next) => {
       ["PIN Number", pin],
       ["Gender", "Boys"],
       ["College", b.institutionName.trim()],
-      ["District", b.district.trim()],
       ["Branch", b.branch.trim()],
+      ["Academic Year", academicYear],
       ["Body Weight (kg)", b.bodyWeightKg],
       ["Selected Events", events.map((e) => e.category + ": " + e.name)],
     ];

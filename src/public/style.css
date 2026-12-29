@@ -990,3 +990,26 @@ body.team-preview-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Rounded card treatment for registration selection intro and continue action */
+#ipsgm-choice-page .choice-intro{
+  padding:clamp(20px,4vw,32px);
+  border:1px solid #bfdbfe;
+  border-radius:24px;
+  background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);
+  box-shadow:0 12px 30px #1e3a8a10;
+}
+#ipsgm-choice-page .choice-intro h1{letter-spacing:-.8px}
+#ipsgm-choice-page .choice-footer{
+  padding:clamp(16px,3vw,22px);
+  border:1px solid #bfdbfe;
+  border-radius:22px;
+  background:linear-gradient(135deg,#ffffff 0%,#eff6ff 100%);
+  box-shadow:0 12px 30px #1e3a8a10;
+}
+#ipsgm-choice-page .choice-continue{border-radius:14px}
+@media(max-width:600px){
+  #ipsgm-choice-page .choice-intro{padding:20px 17px;border-radius:19px}
+  #ipsgm-choice-page .choice-footer{padding:15px;border-radius:18px}
+}

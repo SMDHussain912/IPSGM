@@ -1,44 +1,55 @@
 <%- include("partials/head", { title: "Choose Registration | IPSGM" }) %>
-<section class="card registration-card">
-  <p class="tag">IPSGM 2026–27</p>
-  <h1>Choose Registration</h1>
-  <p class="hint">Enter or select your college, then choose a registration type.</p>
+<section class="ipsgm-choice" id="ipsgm-choice-page">
+  <div class="choice-intro">
+    <span class="choice-eyebrow">IPSGM 2026–27 · REGISTRATION PORTAL</span>
+    <h1>Choose Registration</h1>
+    <p>Start by selecting your polytechnic. Then choose the registration type and participant category.</p>
+  </div>
 
-  <div class="choice-college">
-    <label for="defaultCollegeSearch">College / Institution *</label>
-    <input id="defaultCollegeSearch" type="text" list="collegeSuggestions" placeholder="Type college name or code..." autocomplete="off" required>
+  <div class="choice-panel college-panel">
+    <div class="step-label"><span>01</span><div><strong>Your institution</strong><small>Search by college name or college code</small></div></div>
+    <label for="defaultCollegeSearch">College / Institution <span aria-hidden="true">*</span></label>
+    <input id="defaultCollegeSearch" type="text" list="collegeSuggestions" placeholder="Start typing your college name..." autocomplete="off" required>
     <datalist id="collegeSuggestions"></datalist>
-    <p class="hint" id="collegeStatus" aria-live="polite">Start typing to find your college in the existing catalogue.</p>
+    <p class="choice-feedback" id="collegeStatus" aria-live="polite">Select a matching college or enter your institution name.</p>
   </div>
 
-  <h2 class="section-heading">1. Select participation type</h2>
-  <div class="registration-choice-grid" id="participationGrid">
-    <button class="feature choice-card choice-option" type="button" data-participation="individual" aria-pressed="false">
-      <span class="number">INDIVIDUAL</span><strong>Individual Registration</strong>
-      <span>Register one student or eligible staff member.</span>
-    </button>
-    <button class="feature choice-card choice-option" type="button" data-participation="team" aria-pressed="false">
-      <span class="number">TEAM</span><strong>Team Registration</strong>
-      <span>Register a sports team with its captain and roster.</span>
-    </button>
-  </div>
-
-  <section class="choice-step" id="categoryStep" hidden>
-    <h2 class="section-heading">2. Select participant category</h2>
-    <div class="registration-choice-grid">
-      <button class="feature choice-card choice-option" type="button" data-category="student" aria-pressed="false">
-        <span class="number">STUDENT</span><strong>Student Registration</strong>
-        <span>For eligible Polytechnic students.</span>
+  <div class="choice-panel">
+    <div class="step-label"><span>02</span><div><strong>Participation type</strong><small>How are you registering?</small></div></div>
+    <div class="choice-grid" id="participationGrid">
+      <button class="choice-tile" type="button" data-participation="individual" aria-pressed="false">
+        <span class="tile-icon" aria-hidden="true">01</span>
+        <span class="tile-copy"><strong>Individual</strong><small>One student or staff member</small></span>
+        <span class="tile-check" aria-hidden="true">✓</span>
       </button>
-      <button class="feature choice-card choice-option" type="button" data-category="staff" aria-pressed="false">
-        <span class="number">STAFF</span><strong>Staff Registration</strong>
-        <span>For eligible staff members.</span>
+      <button class="choice-tile" type="button" data-participation="team" aria-pressed="false">
+        <span class="tile-icon" aria-hidden="true">02</span>
+        <span class="tile-copy"><strong>Team</strong><small>Register a team and its roster</small></span>
+        <span class="tile-check" aria-hidden="true">✓</span>
       </button>
     </div>
-  </section>
+  </div>
 
-  <p class="hint" id="selectionHint" aria-live="polite">Choose Individual or Team to continue.</p>
-  <button class="btn" id="continueRegistration" type="button" disabled>Continue</button>
+  <div class="choice-panel category-panel" id="categoryStep" hidden>
+    <div class="step-label"><span>03</span><div><strong>Participant category</strong><small>Who is being registered?</small></div></div>
+    <div class="choice-grid">
+      <button class="choice-tile" type="button" data-category="student" aria-pressed="false">
+        <span class="tile-icon" aria-hidden="true">ST</span>
+        <span class="tile-copy"><strong>Student</strong><small>Bonafide Polytechnic student</small></span>
+        <span class="tile-check" aria-hidden="true">✓</span>
+      </button>
+      <button class="choice-tile" type="button" data-category="staff" aria-pressed="false">
+        <span class="tile-icon" aria-hidden="true">SF</span>
+        <span class="tile-copy"><strong>Staff</strong><small>Eligible teaching or non-teaching staff</small></span>
+        <span class="tile-check" aria-hidden="true">✓</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="choice-footer">
+    <p id="selectionHint" aria-live="polite">Complete the selections above to continue.</p>
+    <button class="choice-continue" id="continueRegistration" type="button" disabled>Continue <span aria-hidden="true">→</span></button>
+  </div>
 </section>
 
 <script src="/catalog.js"></script>
@@ -57,8 +68,6 @@
   let category = "";
   let selectedCollege = null;
 
-  // Use the existing catalogue; native datalist avoids fragile custom dropdown event handling.
-  datalist.replaceChildren();
   colleges.forEach((college) => {
     const option = document.createElement("option");
     option.value = college.name;
@@ -71,11 +80,12 @@
     if (!value) {
       selectedCollege = null;
       sessionStorage.removeItem(KEY);
-      status.textContent = "Please enter or select your college.";
+      status.textContent = "Select a college or enter your institution name.";
+      updateContinue();
       return;
     }
     const exact = colleges.find((college) =>
-      college.name.toLocaleLowerCase() === value.toLocaleLowerCase() ||
+      String(college.name || "").toLocaleLowerCase() === value.toLocaleLowerCase() ||
       String(college.code || "").toLocaleLowerCase() === value.toLocaleLowerCase()
     );
     selectedCollege = exact
@@ -84,7 +94,7 @@
     sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
     status.textContent = exact
       ? "Selected: " + exact.name + (exact.code ? " · Code " + exact.code : "")
-      : "Using manually entered institution: " + value;
+      : "Institution entered: " + value;
     updateContinue();
   }
 
@@ -92,18 +102,18 @@
     proceed.disabled = !(selectedCollege && participation && category);
   }
 
-  function selectOne(button, selector) {
-    document.querySelectorAll(selector).forEach((item) => {
-      const active = item === button;
-      item.setAttribute("aria-pressed", String(active));
-      item.classList.toggle("is-selected", active);
+  function selectTile(button, selector) {
+    document.querySelectorAll(selector).forEach((tile) => {
+      const active = tile === button;
+      tile.setAttribute("aria-pressed", String(active));
+      tile.classList.toggle("is-selected", active);
     });
   }
 
   input.addEventListener("input", () => {
     selectedCollege = null;
     sessionStorage.removeItem(KEY);
-    status.textContent = "Choose a suggested college or finish entering the institution name.";
+    status.textContent = "Finish entering the name, then select a registration type.";
     updateContinue();
   });
   input.addEventListener("change", resolveCollege);
@@ -113,13 +123,13 @@
     button.addEventListener("click", () => {
       participation = button.dataset.participation;
       category = "";
-      selectOne(button, "[data-participation]");
-      document.querySelectorAll("[data-category]").forEach((item) => {
-        item.setAttribute("aria-pressed", "false");
-        item.classList.remove("is-selected");
+      selectTile(button, "[data-participation]");
+      document.querySelectorAll("[data-category]").forEach((tile) => {
+        tile.setAttribute("aria-pressed", "false");
+        tile.classList.remove("is-selected");
       });
       categoryStep.hidden = false;
-      hint.textContent = "Now select Student or Staff.";
+      hint.textContent = "Now choose Student or Staff.";
       updateContinue();
     });
   });
@@ -127,9 +137,9 @@
   document.querySelectorAll("[data-category]").forEach((button) => {
     button.addEventListener("click", () => {
       category = button.dataset.category;
-      selectOne(button, "[data-category]");
-      hint.textContent = "Selected: " + (participation === "team" ? "Team" : "Individual") +
-        " · " + (category === "staff" ? "Staff" : "Student") + ".";
+      selectTile(button, "[data-category]");
+      hint.textContent = (participation === "team" ? "Team" : "Individual") +
+        " · " + (category === "staff" ? "Staff" : "Student") + " selected.";
       updateContinue();
     });
   });
@@ -137,7 +147,7 @@
   proceed.addEventListener("click", () => {
     resolveCollege();
     if (!selectedCollege || !participation || !category) {
-      hint.textContent = "Enter a college and select both participation type and category.";
+      hint.textContent = "Please complete all three steps.";
       return;
     }
     if (participation === "individual" && category === "student") location.href = "/register";
@@ -147,22 +157,53 @@
   });
 
   if (new URLSearchParams(location.search).get("next") === "participants") {
-    hint.textContent = "Enter your college, then use Participants List in the header.";
+    hint.textContent = "Select your institution, then continue to the Participants List.";
     input.focus();
   }
 })();
 </script>
 <style>
-.choice-college{margin:22px 0}
-.choice-college label{display:block;margin-bottom:8px;font-weight:700}
-.choice-college input{width:100%;box-sizing:border-box}
-.section-heading{font:800 20px 'Barlow Condensed',sans-serif;margin:26px 0 12px;color:#fff}
-.registration-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.choice-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;text-align:left;cursor:pointer}
-.choice-option{border:1px solid #718096;border-radius:12px;padding:16px;background:#ffffff12;color:#fff;font-weight:700;width:100%}
-.choice-option.is-selected,.choice-option[aria-pressed="true"]{background:var(--lime);border-color:var(--lime);color:#101827}
-.choice-step[hidden]{display:none}
-#continueRegistration:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:560px){.registration-choice-grid{grid-template-columns:1fr}}
+#ipsgm-choice-page{width:min(100%,820px);margin:0 auto;padding:8px 0 34px;color:#0f172a}
+#ipsgm-choice-page .choice-intro{margin:0 0 24px}
+#ipsgm-choice-page .choice-eyebrow{display:inline-block;color:#1d4ed8;font-size:11px;font-weight:800;letter-spacing:1.5px}
+#ipsgm-choice-page .choice-intro h1{margin:8px 0;font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(38px,7vw,56px);line-height:1;color:#0f172a;letter-spacing:-.5px}
+#ipsgm-choice-page .choice-intro p{margin:0;color:#475569;font-size:14px;line-height:1.6}
+#ipsgm-choice-page .choice-panel{margin:14px 0;padding:20px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 5px 18px #0f172a08}
+#ipsgm-choice-page .step-label{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+#ipsgm-choice-page .step-label>span{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:11px;background:#dbeafe;color:#1d4ed8;font-size:13px;font-weight:900}
+#ipsgm-choice-page .step-label strong{display:block;font-size:16px;color:#0f172a}
+#ipsgm-choice-page .step-label small{display:block;margin-top:3px;color:#64748b;font-size:12px}
+#ipsgm-choice-page .college-panel label{display:block;margin:0 0 8px;color:#334155;font-size:13px;font-weight:800}
+#ipsgm-choice-page .college-panel label span{color:#dc2626}
+#ipsgm-choice-page .college-panel input{display:block;width:100%;height:50px;padding:0 14px;border:1px solid #94a3b8;border-radius:10px;background:#fff;color:#0f172a;font:500 15px 'DM Sans',sans-serif;outline:none}
+#ipsgm-choice-page .college-panel input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20}
+#ipsgm-choice-page .choice-feedback{min-height:18px;margin:8px 0 0;color:#64748b;font-size:12px;line-height:1.5}
+#ipsgm-choice-page .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#ipsgm-choice-page .choice-tile{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:13px;width:100%;min-width:0;min-height:86px;margin:0;padding:15px;text-align:left;border:1px solid #cbd5e1;border-radius:13px;background:#fff;color:#0f172a;box-shadow:none;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+#ipsgm-choice-page .choice-tile:hover{border-color:#60a5fa;background:#f8fbff}
+#ipsgm-choice-page .choice-tile:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+#ipsgm-choice-page .choice-tile.is-selected{border:2px solid #2563eb;background:#eff6ff;padding:14px;box-shadow:0 0 0 3px #2563eb12}
+#ipsgm-choice-page .tile-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:11px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:900;letter-spacing:.3px}
+#ipsgm-choice-page .tile-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+#ipsgm-choice-page .tile-copy strong{font-size:15px;font-weight:800;color:#0f172a}
+#ipsgm-choice-page .tile-copy small{font-size:12px;line-height:1.4;color:#64748b}
+#ipsgm-choice-page .tile-check{display:grid;place-items:center;flex:0 0 23px;height:23px;border:1px solid #cbd5e1;border-radius:50%;color:transparent;font-size:13px;font-weight:900}
+#ipsgm-choice-page .choice-tile.is-selected .tile-check{background:#2563eb;border-color:#2563eb;color:#fff}
+#ipsgm-choice-page .choice-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 0;padding:16px 2px}
+#ipsgm-choice-page .choice-footer p{margin:0;color:#475569;font-size:13px;line-height:1.5}
+#ipsgm-choice-page .choice-continue{display:inline-flex;align-items:center;justify-content:center;gap:12px;flex:0 0 auto;min-width:170px;min-height:48px;padding:0 20px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 5px 14px #2563eb25}
+#ipsgm-choice-page .choice-continue:disabled{background:#94a3b8;color:#f8fafc;box-shadow:none;cursor:not-allowed}
+#ipsgm-choice-page .choice-continue:not(:disabled):hover{background:#1d4ed8}
+#ipsgm-choice-page [hidden]{display:none!important}
+@media(max-width:600px){
+ #ipsgm-choice-page{padding:0 0 24px}
+ #ipsgm-choice-page .choice-intro{margin:0 2px 18px}
+ #ipsgm-choice-page .choice-panel{padding:16px;margin:11px 0;border-radius:13px}
+ #ipsgm-choice-page .choice-grid{grid-template-columns:1fr;gap:9px}
+ #ipsgm-choice-page .choice-tile{min-height:76px;padding:12px}
+ #ipsgm-choice-page .choice-tile.is-selected{padding:11px}
+ #ipsgm-choice-page .choice-footer{align-items:stretch;flex-direction:column;gap:10px}
+ #ipsgm-choice-page .choice-continue{width:100%}
+}
 </style>
 <%- include("partials/foot") %>

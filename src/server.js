@@ -433,7 +433,7 @@ app.post("/team-register", async (req, res, next) => {
         pin_no: String(pins[i] || "").trim().toUpperCase(),
         cfms_id: String([].concat(b[prefix + "Cfms"] || [])[i] || "").trim(),
         designation: String([].concat(b[prefix + "Designation"] || [])[i] || "").trim(),
-        mobile,
+        mobile: null,
       }));
     };
     const members = readRoster("member");
@@ -887,7 +887,7 @@ app.post("/register", async (req, res, next) => {
       full_name: b.fullName.trim(),
       date_of_birth: dob,
       gender,
-      mobile: null,
+      mobile,
       institution_name: b.institutionName.trim(),
       district: b.district.trim(),
       branch: b.branch.trim(),

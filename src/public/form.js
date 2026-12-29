@@ -349,9 +349,7 @@ document.querySelector("form").addEventListener("submit", (e) => {
     content.replaceChildren();
     addSection("Student details", [
       "Full name: " + val("fullName"),
-      "Date of birth: " + val("dateOfBirth"),
       "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
-      "Mobile: " + val("mobile"),
       "College: " + (institution.value.trim() || "—"),
       "Diploma branch: " + (branchName.value.trim() || "—"),
       "District: " + val("district"),
@@ -457,34 +455,6 @@ document.querySelector("form").addEventListener("submit", (e) => {
     hint.textContent = msg;
     hint.hidden = !msg;
   };
-
-  const mob = document.querySelector('input[name="mobile"]');
-  if (mob) {
-    mob.addEventListener("input", () => {
-      mob.value = mob.value.replace(/\D/g, "").slice(0, 10);
-      showMsg(
-        mob,
-        mob.value && !/^[6-9][0-9]{9}$/.test(mob.value)
-          ? "Enter a valid 10-digit mobile number starting with 6–9."
-          : ""
-      );
-    });
-  }
-
-  const dob = document.querySelector('input[name="dateOfBirth"]');
-  if (dob) {
-    dob.addEventListener("change", () => {
-      if (!dob.value) return showMsg(dob, "");
-      const d = new Date(dob.value + "T00:00:00Z");
-      const msg =
-        d <= new Date("2005-06-01T00:00:00Z")
-          ? "Not eligible: participant must be under 21 years as of 1 June 2026."
-          : d >= new Date("2026-06-01T00:00:00Z")
-            ? "Enter a valid date of birth."
-            : "";
-      showMsg(dob, msg);
-    });
-  }
 
   if (weightInput) {
     const checkWeight = () => {

@@ -146,7 +146,6 @@ const pin = document.querySelector("#pinNo");
 
 const institution = document.querySelector("#institutionName");
 const collegeCode = document.querySelector("#collegeCode");
-const district = document.querySelector("#district");
 const branchName = document.querySelector("#branchName");
 const branchCode = document.querySelector("#branchCode");
 
@@ -163,7 +162,6 @@ const collegePicker = searchableSelect({
     } else {
       institution.value = o.name;
       collegeCode.value = o.code;
-      district.value = o.district || "";
     }
   },
   onManualInput: (v) => {
@@ -230,7 +228,6 @@ function selectFromPin() {
     collegeInput.value = college.name;
     institution.value = college.name;
     collegeCode.value = college.code;
-    district.value = college.district || "";
   }
   if (branch && branchCode.value !== "OTHER") {
     branchInput.value = branch.name;
@@ -254,6 +251,7 @@ function validateStudentForm() {
   const form = document.querySelector("form");
   const dobInput = document.querySelector("#dateOfBirth");
   const mobileInput = document.querySelector("#mobile");
+  const yearInput = document.querySelector("#academicYear");
   if (dobInput && dobInput.value) {
     const cutoff = new Date("2026-12-28T00:00:00Z");
     const ageLimit = new Date(cutoff);
@@ -261,6 +259,7 @@ function validateStudentForm() {
     dobInput.setCustomValidity(new Date(dobInput.value + "T00:00:00Z") <= ageLimit ? "Students must be below 21 years of age on 28 December 2026." : "");
   }
   if (mobileInput) mobileInput.setCustomValidity(/^[0-9]{10}$/.test(mobileInput.value) ? "" : "Enter a valid 10-digit mobile number.");
+  if (yearInput) yearInput.setCustomValidity(/^[1-3]$/.test(yearInput.value) ? "" : "Enter 1, 2 or 3 for your academic year.");
   for (const el of form.querySelectorAll('input:not([type="checkbox"]), select')) {
     if (!el.checkValidity()) {
       el.reportValidity();
@@ -360,7 +359,7 @@ document.querySelector("form").addEventListener("submit", (e) => {
       "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
       "College: " + (institution.value.trim() || "—"),
       "Diploma branch: " + (branchName.value.trim() || "—"),
-      "District: " + val("district"),
+      "Academic year: " + val("academicYear"),
       "Polytechnic PIN: " + val("pinNo").toUpperCase(),
       "Body weight (kg): " + val("bodyWeightKg"),
       "Competition stage: Regional Level · 28 Dec 2026 – 2 Jan 2027",

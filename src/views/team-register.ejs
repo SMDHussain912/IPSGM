@@ -17,7 +17,7 @@
         <div class="team-category-note"><span>PARTICIPANT CATEGORY</span><strong>Student · Boys</strong></div>
         <label>Team name *<input name="teamName" required maxlength="120" value="<%= p.team_name || '' %>" placeholder="Enter team name"></label>
         <label>Gender
-          <select id="teamGender" disabled aria-disabled="true"><option value="BOYS" selected>Boys</option></select>
+          <input id="teamGender" type="text" value="Boys" readonly aria-readonly="true">
         </label>
         <label>Event *
           <select name="eventName" id="teamEvent" required><option value="">Choose category first</option></select>
@@ -102,9 +102,7 @@
  const staffMode=()=>false;
  function catalog(){return {events:studentEvents,rules:studentRules};}
  function setGenderOptions(){
-   gender.replaceChildren(new Option("Boys","BOYS"));
-   gender.value="BOYS";
-   gender.disabled=true;
+   gender.value="Boys";
    refreshEvents();
  }
  function validateTeamPins(showFormatError){

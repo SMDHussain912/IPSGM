@@ -168,15 +168,7 @@ const q = document.getElementById("searchParticipants");
 const collegeDisplay = document.getElementById("selectedCollegeDisplay");
 const exportType = document.getElementById("exportType");
 const exportBtn = document.getElementById("exportBtn");
-let selectedCollege = "";
-try {
-  const def = JSON.parse(sessionStorage.getItem("ipsgm_default_college") || "null");
-  if (def?.name) selectedCollege = String(def.name).trim();
-} catch {}
-if (!selectedCollege) {
-  location.replace("/register-choice?next=participants");
-  return;
-}
+const selectedCollege = <%- JSON.stringify(collegeSession.name) %>;
 collegeDisplay.value = selectedCollege;
 function filterRows() {
   const term = q.value.toLowerCase().trim(), col = selectedCollege.toLowerCase();

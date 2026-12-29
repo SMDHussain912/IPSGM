@@ -149,7 +149,7 @@
     });
   });
   proceed.addEventListener("click", () => {
-    if (!selectedCollege?.name || !participation) {
+    if (!selectedCollege?.name || !selectedCollege?.code || (!next && !participation)) {
       hint.textContent = "Choose your Polytechnic and participation type first.";
       return;
     }

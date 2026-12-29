@@ -398,9 +398,6 @@ document.querySelector("form").addEventListener("submit", (e) => {
         collegeInput.value = matched.name;
         institution.value = matched.name;
         collegeCode.value = matched.code || "OTHER";
-        if (matched.district && !district.value) {
-          district.value = matched.district;
-        }
       }
       if (institution.value === matched.name) {
         if (!collegeCode.value && matched.code) {

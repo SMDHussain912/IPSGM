@@ -7,8 +7,9 @@ CREATE TABLE IF NOT EXISTS public.registrations (
  gender VARCHAR(10) NOT NULL CHECK(gender = 'BOYS'),
  mobile VARCHAR(10) NOT NULL,
  institution_name VARCHAR(160) NOT NULL,
- district VARCHAR(100) NOT NULL,
+ district VARCHAR(100) NOT NULL DEFAULT '',
  branch VARCHAR(100) NOT NULL,
+ academic_year SMALLINT,
  pin_no VARCHAR(20) NOT NULL,
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL,
@@ -64,3 +65,6 @@ ALTER TABLE public.registrations ADD CONSTRAINT registrations_gender_check CHECK
 
 ALTER TABLE public.staff_registrations DROP CONSTRAINT IF EXISTS staff_registrations_gender_check;
 ALTER TABLE public.staff_registrations ADD CONSTRAINT staff_registrations_gender_check CHECK (gender = 'MEN');
+
+ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS academic_year SMALLINT;
+ALTER TABLE public.registrations ALTER COLUMN district SET DEFAULT '';

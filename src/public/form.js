@@ -252,6 +252,15 @@ function validateStudentForm() {
   collegePicker.commitIfTyped();
   branchPicker.commitIfTyped();
   const form = document.querySelector("form");
+  const dobInput = document.querySelector("#dateOfBirth");
+  const mobileInput = document.querySelector("#mobile");
+  if (dobInput && dobInput.value) {
+    const cutoff = new Date("2026-12-28T00:00:00Z");
+    const ageLimit = new Date(cutoff);
+    ageLimit.setUTCFullYear(ageLimit.getUTCFullYear() - 21);
+    dobInput.setCustomValidity(new Date(dobInput.value + "T00:00:00Z") <= ageLimit ? "Students must be below 21 years of age on 28 December 2026." : "");
+  }
+  if (mobileInput) mobileInput.setCustomValidity(/^[0-9]{10}$/.test(mobileInput.value) ? "" : "Enter a valid 10-digit mobile number.");
   for (const el of form.querySelectorAll('input:not([type="checkbox"]), select')) {
     if (!el.checkValidity()) {
       el.reportValidity();
@@ -349,6 +358,8 @@ document.querySelector("form").addEventListener("submit", (e) => {
     content.replaceChildren();
     addSection("Student details", [
       "Full name: " + val("fullName"),
+      "Date of birth: " + val("dateOfBirth"),
+      "Mobile number: " + val("mobile"),
       "Gender: " + (gender.options[gender.selectedIndex]?.text || val("gender")),
       "College: " + (institution.value.trim() || "—"),
       "Diploma branch: " + (branchName.value.trim() || "—"),

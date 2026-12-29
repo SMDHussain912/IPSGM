@@ -216,7 +216,7 @@ app.get("/participants/export", async (req, res, next) => {
       title: `IPSGM 2026–27 · Individual ${isStaff ? "Staff" : "Student"} Registrations` + (college ? ` (${college})` : " (All Colleges)"),
       headers: isStaff
         ? ["CFMS ID", "Full Name", "Gender", "Designation", "College", "District", "Events", "Fee"]
-        : ["PIN Number", "Full Name", "Gender", "College", "District", "Branch", "Body Weight (kg)", "Athletics", "Games", "Fee"],
+        : ["PIN Number", "Full Name", "Gender", "College", "Branch", "Academic Year", "Body Weight (kg)", "Athletics", "Games", "Fee"],
       mapRow: (r) => {
         const list = r.selected_events || [];
         const fee = isStaff ? 500 : 400;
@@ -226,7 +226,7 @@ app.get("/participants/export", async (req, res, next) => {
           fee,
           cells: isStaff
             ? [r.cfms_id, r.full_name, fmtGender(r.gender), r.designation, r.institution_name, r.district, list.join(", "), fee]
-            : [r.pin_no, r.full_name, fmtGender(r.gender), r.institution_name, r.district, r.branch, r.body_weight_kg ?? "", ath, gam, fee],
+            : [r.pin_no, r.full_name, fmtGender(r.gender), r.institution_name, r.branch, r.academic_year ?? "", r.body_weight_kg ?? "", ath, gam, fee],
         };
       },
     });
@@ -234,7 +234,7 @@ app.get("/participants/export", async (req, res, next) => {
     const teamSpec = (isStaffTeams) => ({
       title: `IPSGM 2026–27 · ${isStaffTeams ? "Staff" : "Student"} Team Registrations` + (college ? ` (${college})` : " (All Colleges)"),
       headers: [
-        "Reference", "Team Name", "Event", "Gender", "College", "District",
+        "Reference", "Team Name", "Event", "Gender", "College",
         "Captain Name", isStaffTeams ? "Captain CFMS ID" : "Captain PIN",
         "Playing Players", "Substitutes", "Fee",
       ],
@@ -249,7 +249,7 @@ app.get("/participants/export", async (req, res, next) => {
         return {
           fee,
           cells: [
-            r.reference, r.team_name, r.event_name, r.gender, r.institution_name, r.district,
+            r.reference, r.team_name, r.event_name, r.gender, r.institution_name,
             cap.full_name || "", isStaffTeams ? (cap.cfms_id || "") : (cap.pin_no || ""),
             (r.playing_members || []).map(fmtMember).join("; "),
             (r.substitutes || []).map(fmtMember).join("; "),

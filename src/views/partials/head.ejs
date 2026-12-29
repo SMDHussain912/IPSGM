@@ -15,6 +15,12 @@
         <header>
             <a href="/">IPSGM <small>INTER POLYTECHNIC SPORTS & GAMES MEET</small></a>
             <div class="header-right">
+                <% if (typeof collegeSession !== 'undefined' && collegeSession?.expiresAt) { %>
+                    <div class="session-timer" id="collegeSessionTimer" data-expires-at="<%= new Date(collegeSession.expiresAt).getTime() %>" role="timer" aria-live="off">
+                        <span class="session-timer-dot" aria-hidden="true"></span>
+                        <span class="session-timer-copy"><small>SESSION LEFT</small><strong id="collegeSessionCountdown">--:--:--</strong></span>
+                    </div>
+                <% } %>
                 <span>Andhra Polytechnic, Kakinada</span>
                 <% if (typeof hideHome === 'undefined' || !hideHome) { %>
                     <a class="nav-pill" href="/">Home</a>
@@ -34,5 +40,31 @@
             location.href = "/register-choice?next=participants";
           }
         });
+        </script>
+        <script>
+        (() => {
+          const timer = document.getElementById("collegeSessionTimer");
+          if (!timer) return;
+          const output = document.getElementById("collegeSessionCountdown");
+          const expiresAt = Number(timer.dataset.expiresAt);
+          let expired = false;
+          const tick = () => {
+            const remaining = Math.max(0, expiresAt - Date.now());
+            const seconds = Math.floor(remaining / 1000);
+            const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
+            const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+            const secs = String(seconds % 60).padStart(2, "0");
+            output.textContent = hours + ":" + minutes + ":" + secs;
+            timer.classList.toggle("is-warning", remaining <= 10 * 60 * 1000 && remaining > 60 * 1000);
+            timer.classList.toggle("is-critical", remaining <= 60 * 1000);
+            if (remaining <= 0 && !expired) {
+              expired = true;
+              output.textContent = "00:00:00";
+              window.location.replace("/register-choice?session=expired");
+            }
+          };
+          tick();
+          window.setInterval(tick, 1000);
+        })();
         </script>
         <main>

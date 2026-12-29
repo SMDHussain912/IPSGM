@@ -1,55 +1,38 @@
 <%- include("partials/head", { title: "Choose Registration | IPSGM" }) %>
 <section class="ipsgm-choice" id="ipsgm-choice-page">
-  <div class="choice-intro">
-    <span class="choice-eyebrow">IPSGM 2026–27 · REGISTRATION PORTAL</span>
+  <header class="choice-intro">
+    <span class="choice-eyebrow">IPSGM 2026–27 · STUDENT REGISTRATION</span>
     <h1>Choose Registration</h1>
-    <p>Start by selecting your polytechnic. Then choose the registration type and participant category.</p>
-  </div>
+    <p>Select your Polytechnic, then choose whether you are registering individually or as a team.</p>
+  </header>
 
-  <div class="choice-panel college-panel">
-    <div class="step-label"><span>01</span><div><strong>Your institution</strong><small>Search by college name or college code</small></div></div>
+  <section class="choice-panel college-panel" aria-labelledby="collegeStepTitle">
+    <div class="step-label"><span>01</span><div><strong id="collegeStepTitle">Your Polytechnic</strong><small>Search by college name or college code</small></div></div>
     <label for="defaultCollegeSearch">College / Institution <span aria-hidden="true">*</span></label>
-    <input id="defaultCollegeSearch" type="text" list="collegeSuggestions" placeholder="Start typing your college name..." autocomplete="off" required>
-    <datalist id="collegeSuggestions"></datalist>
-    <p class="choice-feedback" id="collegeStatus" aria-live="polite">Select a matching college or enter your institution name.</p>
-  </div>
+    <div class="college-picker" id="collegePicker">
+      <input id="defaultCollegeSearch" type="text" placeholder="Search college name or code..." autocomplete="off" aria-autocomplete="list" aria-controls="collegeOptions" aria-expanded="false" required>
+      <button class="college-toggle" id="collegeToggle" type="button" aria-label="Show college list" aria-expanded="false"><span aria-hidden="true">⌄</span></button>
+      <div class="college-options" id="collegeOptions" role="listbox" hidden></div>
+    </div>
+    <p class="choice-feedback" id="collegeStatus" aria-live="polite">Choose a college from the list. You can also enter another institution manually.</p>
+  </section>
 
-  <div class="choice-panel">
-    <div class="step-label"><span>02</span><div><strong>Participation type</strong><small>How are you registering?</small></div></div>
+  <section class="choice-panel">
+    <div class="step-label"><span>02</span><div><strong>Participation type</strong><small>How will you participate?</small></div></div>
     <div class="choice-grid" id="participationGrid">
       <button class="choice-tile" type="button" data-participation="individual" aria-pressed="false">
-        <span class="tile-icon" aria-hidden="true">01</span>
-        <span class="tile-copy"><strong>Individual</strong><small>One student or staff member</small></span>
-        <span class="tile-check" aria-hidden="true">✓</span>
+        <span class="tile-icon" aria-hidden="true">01</span><span class="tile-copy"><strong>Individual</strong><small>Register one student</small></span><span class="tile-check" aria-hidden="true">✓</span>
       </button>
       <button class="choice-tile" type="button" data-participation="team" aria-pressed="false">
-        <span class="tile-icon" aria-hidden="true">02</span>
-        <span class="tile-copy"><strong>Team</strong><small>Register a team and its roster</small></span>
-        <span class="tile-check" aria-hidden="true">✓</span>
+        <span class="tile-icon" aria-hidden="true">02</span><span class="tile-copy"><strong>Team</strong><small>Register a student team and roster</small></span><span class="tile-check" aria-hidden="true">✓</span>
       </button>
     </div>
-  </div>
+  </section>
 
-  <div class="choice-panel category-panel" id="categoryStep" hidden>
-    <div class="step-label"><span>03</span><div><strong>Participant category</strong><small>Who is being registered?</small></div></div>
-    <div class="choice-grid">
-      <button class="choice-tile" type="button" data-category="student" aria-pressed="false">
-        <span class="tile-icon" aria-hidden="true">ST</span>
-        <span class="tile-copy"><strong>Student</strong><small>Bonafide Polytechnic student</small></span>
-        <span class="tile-check" aria-hidden="true">✓</span>
-      </button>
-      <button class="choice-tile" type="button" data-category="staff" aria-pressed="false">
-        <span class="tile-icon" aria-hidden="true">SF</span>
-        <span class="tile-copy"><strong>Staff</strong><small>Eligible teaching or non-teaching staff</small></span>
-        <span class="tile-check" aria-hidden="true">✓</span>
-      </button>
-    </div>
-  </div>
-
-  <div class="choice-footer">
-    <p id="selectionHint" aria-live="polite">Complete the selections above to continue.</p>
+  <footer class="choice-footer">
+    <p id="selectionHint" aria-live="polite">Select your college and participation type to continue.</p>
     <button class="choice-continue" id="continueRegistration" type="button" disabled>Continue <span aria-hidden="true">→</span></button>
-  </div>
+  </footer>
 </section>
 
 <script src="/catalog.js"></script>
@@ -57,153 +40,182 @@
 (() => {
   "use strict";
   const KEY = "ipsgm_default_college";
+  const catalog = Array.isArray(window.IPSGM_CATALOG?.colleges) ? window.IPSGM_CATALOG.colleges : [];
   const input = document.getElementById("defaultCollegeSearch");
-  const datalist = document.getElementById("collegeSuggestions");
+  const picker = document.getElementById("collegePicker");
+  const list = document.getElementById("collegeOptions");
+  const toggle = document.getElementById("collegeToggle");
   const status = document.getElementById("collegeStatus");
-  const colleges = Array.isArray(window.IPSGM_CATALOG?.colleges) ? window.IPSGM_CATALOG.colleges : [];
-  const categoryStep = document.getElementById("categoryStep");
   const hint = document.getElementById("selectionHint");
   const proceed = document.getElementById("continueRegistration");
-  let participation = "";
-  let category = "";
   let selectedCollege = null;
+  let participation = "";
+  let visible = [];
+  let activeIndex = -1;
 
-  colleges.forEach((college) => {
-    const option = document.createElement("option");
-    option.value = college.name;
-    option.label = [college.code, college.district].filter(Boolean).join(" · ");
-    datalist.append(option);
-  });
-
-  function resolveCollege() {
-    const value = input.value.trim();
-    if (!value) {
-      selectedCollege = null;
-      sessionStorage.removeItem(KEY);
-      status.textContent = "Select a college or enter your institution name.";
-      updateContinue();
-      return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    if (saved?.name) {
+      input.value = saved.name;
+      selectedCollege = saved;
+      status.textContent = "Selected: " + saved.name + (saved.code && saved.code !== "OTHER" ? " · Code " + saved.code : "");
     }
-    const exact = colleges.find((college) =>
-      String(college.name || "").toLocaleLowerCase() === value.toLocaleLowerCase() ||
-      String(college.code || "").toLocaleLowerCase() === value.toLocaleLowerCase()
-    );
-    selectedCollege = exact
-      ? { name: exact.name, code: exact.code, district: exact.district || "" }
-      : { name: value, code: "OTHER", district: "", isOther: true };
-    sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
-    status.textContent = exact
-      ? "Selected: " + exact.name + (exact.code ? " · Code " + exact.code : "")
-      : "Institution entered: " + value;
-    updateContinue();
-  }
+  } catch {}
 
   function updateContinue() {
-    proceed.disabled = !(selectedCollege && participation && category);
+    proceed.disabled = !(selectedCollege?.name && participation);
   }
-
-  function selectTile(button, selector) {
-    document.querySelectorAll(selector).forEach((tile) => {
-      const active = tile === button;
-      tile.setAttribute("aria-pressed", String(active));
-      tile.classList.toggle("is-selected", active);
+  function closeList() {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-expanded", "false");
+    activeIndex = -1;
+  }
+  function choose(college) {
+    selectedCollege = { name: college.name, code: college.code || "OTHER", district: college.district || "" };
+    input.value = college.name;
+    sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
+    status.textContent = "Selected: " + college.name + (college.code ? " · Code " + college.code : "");
+    closeList();
+    updateContinue();
+  }
+  function renderOptions() {
+    const query = input.value.trim().toLocaleLowerCase();
+    visible = catalog.filter(c => (String(c.name || "").toLocaleLowerCase().includes(query) || String(c.code || "").toLocaleLowerCase().includes(query))).slice(0, 80);
+    list.replaceChildren();
+    visible.forEach((college, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "college-option";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+      const name = document.createElement("strong");
+      name.textContent = college.name;
+      const meta = document.createElement("small");
+      meta.textContent = [college.code ? "Code " + college.code : "", college.district || ""].filter(Boolean).join(" · ");
+      button.append(name, meta);
+      button.addEventListener("click", () => choose(college));
+      list.append(button);
     });
+    const useTyped = input.value.trim() && !catalog.some(c => c.name.toLowerCase() === query || String(c.code || "").toLowerCase() === query);
+    if (useTyped) {
+      const manual = document.createElement("button");
+      manual.type = "button";
+      manual.className = "college-option college-option-manual";
+      manual.setAttribute("role", "option");
+      const name = document.createElement("strong");
+      name.textContent = "Use “" + input.value.trim() + "”";
+      const meta = document.createElement("small");
+      meta.textContent = "Enter institution manually";
+      manual.append(name, meta);
+      manual.addEventListener("click", () => choose({ name: input.value.trim(), code: "OTHER" }));
+      list.append(manual);
+    }
+    if (!list.children.length) {
+      const empty = document.createElement("p");
+      empty.className = "college-empty";
+      empty.textContent = "No matching colleges. Keep typing to enter the institution manually.";
+      list.append(empty);
+    }
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-expanded", "true");
   }
-
   input.addEventListener("input", () => {
     selectedCollege = null;
     sessionStorage.removeItem(KEY);
-    status.textContent = "Finish entering the name, then select a registration type.";
+    status.textContent = "Choose a matching result or use the institution name you entered.";
+    renderOptions();
     updateContinue();
   });
-  input.addEventListener("change", resolveCollege);
-  input.addEventListener("blur", resolveCollege);
+  input.addEventListener("focus", renderOptions);
+  toggle.addEventListener("click", () => {
+    if (list.hidden) renderOptions(); else closeList();
+    input.focus();
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" && !list.hidden) {
+      event.preventDefault();
+      const options = [...list.querySelectorAll(".college-option")];
+      activeIndex = Math.min(activeIndex + 1, options.length - 1);
+      options.forEach((option, i) => option.classList.toggle("is-active", i === activeIndex));
+      options[activeIndex]?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const options = [...list.querySelectorAll(".college-option")];
+      if (!list.hidden && activeIndex >= 0) options[activeIndex]?.click();
+      else if (input.value.trim()) choose({ name: input.value.trim(), code: "OTHER" });
+    } else if (event.key === "Escape") closeList();
+  });
+  document.addEventListener("click", event => { if (!picker.contains(event.target)) closeList(); });
 
-  document.querySelectorAll("[data-participation]").forEach((button) => {
+  document.querySelectorAll("[data-participation]").forEach(button => {
     button.addEventListener("click", () => {
       participation = button.dataset.participation;
-      category = "";
-      selectTile(button, "[data-participation]");
-      document.querySelectorAll("[data-category]").forEach((tile) => {
-        tile.setAttribute("aria-pressed", "false");
-        tile.classList.remove("is-selected");
+      document.querySelectorAll("[data-participation]").forEach(tile => {
+        const active = tile === button;
+        tile.classList.toggle("is-selected", active);
+        tile.setAttribute("aria-pressed", String(active));
       });
-      categoryStep.hidden = false;
-      hint.textContent = "Now choose Student or Staff.";
+      hint.textContent = (participation === "team" ? "Team" : "Individual") + " registration selected.";
       updateContinue();
     });
   });
-
-  document.querySelectorAll("[data-category]").forEach((button) => {
-    button.addEventListener("click", () => {
-      category = button.dataset.category;
-      selectTile(button, "[data-category]");
-      hint.textContent = (participation === "team" ? "Team" : "Individual") +
-        " · " + (category === "staff" ? "Staff" : "Student") + " selected.";
-      updateContinue();
-    });
-  });
-
   proceed.addEventListener("click", () => {
-    resolveCollege();
-    if (!selectedCollege || !participation || !category) {
-      hint.textContent = "Please complete all three steps.";
+    if (!selectedCollege?.name || !participation) {
+      hint.textContent = "Choose your Polytechnic and participation type first.";
       return;
     }
-    if (participation === "individual" && category === "student") location.href = "/register";
-    else if (participation === "individual" && category === "staff") location.href = "/staff-register";
-    else if (participation === "team" && category === "student") location.href = "/team-register";
-    else if (participation === "team" && category === "staff") location.href = "/team-register?type=staff";
+    sessionStorage.setItem(KEY, JSON.stringify(selectedCollege));
+    location.href = participation === "team" ? "/team-register" : "/register";
   });
-
-  if (new URLSearchParams(location.search).get("next") === "participants") {
-    hint.textContent = "Select your institution, then continue to the Participants List.";
-    input.focus();
-  }
+  updateContinue();
 })();
 </script>
 <style>
-#ipsgm-choice-page{width:min(100%,820px);margin:0 auto;padding:8px 0 34px;color:#0f172a}
+#ipsgm-choice-page{box-sizing:border-box;width:min(100%,900px);margin:0 auto;padding:10px 0 36px;color:#0f172a}
+#ipsgm-choice-page *{box-sizing:border-box}
 #ipsgm-choice-page .choice-intro{margin:0 0 24px}
-#ipsgm-choice-page .choice-eyebrow{display:inline-block;color:#1d4ed8;font-size:11px;font-weight:800;letter-spacing:1.5px}
-#ipsgm-choice-page .choice-intro h1{margin:8px 0;font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(38px,7vw,56px);line-height:1;color:#0f172a;letter-spacing:-.5px}
-#ipsgm-choice-page .choice-intro p{margin:0;color:#475569;font-size:14px;line-height:1.6}
-#ipsgm-choice-page .choice-panel{margin:14px 0;padding:20px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 5px 18px #0f172a08}
-#ipsgm-choice-page .step-label{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-#ipsgm-choice-page .step-label>span{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:11px;background:#dbeafe;color:#1d4ed8;font-size:13px;font-weight:900}
+#ipsgm-choice-page .choice-eyebrow{display:inline-block;color:#1d4ed8;font-size:11px;font-weight:850;letter-spacing:1.5px}
+#ipsgm-choice-page .choice-intro h1{margin:9px 0;font-family:'Barlow Condensed',Impact,sans-serif;font-size:clamp(38px,7vw,58px);line-height:1;color:#0f172a}
+#ipsgm-choice-page .choice-intro p{max-width:620px;margin:0;color:#475569;font-size:14px;line-height:1.65}
+#ipsgm-choice-page .choice-panel{margin:14px 0;padding:clamp(16px,3vw,24px);background:#f8fafc;border:1px solid #cbd5e1;border-radius:17px;box-shadow:0 7px 22px #0f172a0a}
+#ipsgm-choice-page .step-label{display:flex;align-items:center;gap:12px;margin-bottom:17px}
+#ipsgm-choice-page .step-label>span{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:12px;background:#dbeafe;color:#1d4ed8;font-size:13px;font-weight:900}
 #ipsgm-choice-page .step-label strong{display:block;font-size:16px;color:#0f172a}
 #ipsgm-choice-page .step-label small{display:block;margin-top:3px;color:#64748b;font-size:12px}
-#ipsgm-choice-page .college-panel label{display:block;margin:0 0 8px;color:#334155;font-size:13px;font-weight:800}
-#ipsgm-choice-page .college-panel label span{color:#dc2626}
-#ipsgm-choice-page .college-panel input{display:block;width:100%;height:50px;padding:0 14px;border:1px solid #94a3b8;border-radius:10px;background:#fff;color:#0f172a;font:500 15px 'DM Sans',sans-serif;outline:none}
-#ipsgm-choice-page .college-panel input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20}
-#ipsgm-choice-page .choice-feedback{min-height:18px;margin:8px 0 0;color:#64748b;font-size:12px;line-height:1.5}
-#ipsgm-choice-page .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#ipsgm-choice-page .choice-tile{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:13px;width:100%;min-width:0;min-height:86px;margin:0;padding:15px;text-align:left;border:1px solid #cbd5e1;border-radius:13px;background:#fff;color:#0f172a;box-shadow:none;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+#ipsgm-choice-page .college-panel>label{display:block;margin:0 0 8px;color:#334155;font-size:13px;font-weight:800}
+#ipsgm-choice-page .college-panel>label span{color:#dc2626}
+#ipsgm-choice-page .college-picker{position:relative;display:flex;align-items:stretch;width:100%;min-width:0}
+#ipsgm-choice-page .college-picker>input{display:block;flex:1;min-width:0;width:100%;height:52px;padding:0 14px;border:1px solid #94a3b8;border-right:0;border-radius:11px 0 0 11px;background:#fff;color:#0f172a;font:500 15px 'DM Sans',sans-serif;outline:none}
+#ipsgm-choice-page .college-picker>input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20;z-index:1}
+#ipsgm-choice-page .college-toggle{display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;margin:0;padding:0;border:1px solid #94a3b8;border-radius:0 11px 11px 0;background:#eaf1fb;color:#1e40af;font-size:25px;line-height:1;cursor:pointer}
+#ipsgm-choice-page .college-toggle:hover{background:#dbeafe}
+#ipsgm-choice-page .college-options{position:absolute;z-index:30;top:calc(100% + 7px);left:0;right:0;max-height:300px;overflow:auto;padding:6px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;box-shadow:0 16px 40px #0f172a20}
+#ipsgm-choice-page .college-options[hidden]{display:none!important}
+#ipsgm-choice-page .college-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:48px;margin:0;padding:9px 11px;border:0;border-radius:8px;background:#fff;color:#0f172a;text-align:left;cursor:pointer}
+#ipsgm-choice-page .college-option:hover,#ipsgm-choice-page .college-option.is-active{background:#eff6ff}
+#ipsgm-choice-page .college-option strong{font-size:13px;font-weight:800}
+#ipsgm-choice-page .college-option small{color:#64748b;font-size:11px}
+#ipsgm-choice-page .college-option-manual{border-top:1px solid #e2e8f0;border-radius:0 0 8px 8px}
+#ipsgm-choice-page .college-empty{margin:0;padding:13px;color:#64748b;font-size:12px}
+#ipsgm-choice-page .choice-feedback{min-height:18px;margin:9px 0 0;color:#64748b;font-size:12px;line-height:1.5}
+#ipsgm-choice-page .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#ipsgm-choice-page .choice-tile{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:13px;width:100%;min-width:0;min-height:90px;margin:0;padding:15px;text-align:left;border:1px solid #cbd5e1;border-radius:13px;background:#fff;color:#0f172a;box-shadow:none;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
 #ipsgm-choice-page .choice-tile:hover{border-color:#60a5fa;background:#f8fbff}
 #ipsgm-choice-page .choice-tile:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 #ipsgm-choice-page .choice-tile.is-selected{border:2px solid #2563eb;background:#eff6ff;padding:14px;box-shadow:0 0 0 3px #2563eb12}
-#ipsgm-choice-page .tile-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:11px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:900;letter-spacing:.3px}
+#ipsgm-choice-page .tile-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:11px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:900}
 #ipsgm-choice-page .tile-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
 #ipsgm-choice-page .tile-copy strong{font-size:15px;font-weight:800;color:#0f172a}
 #ipsgm-choice-page .tile-copy small{font-size:12px;line-height:1.4;color:#64748b}
 #ipsgm-choice-page .tile-check{display:grid;place-items:center;flex:0 0 23px;height:23px;border:1px solid #cbd5e1;border-radius:50%;color:transparent;font-size:13px;font-weight:900}
 #ipsgm-choice-page .choice-tile.is-selected .tile-check{background:#2563eb;border-color:#2563eb;color:#fff}
-#ipsgm-choice-page .choice-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 0;padding:16px 2px}
+#ipsgm-choice-page .choice-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 0;padding:12px 2px}
 #ipsgm-choice-page .choice-footer p{margin:0;color:#475569;font-size:13px;line-height:1.5}
-#ipsgm-choice-page .choice-continue{display:inline-flex;align-items:center;justify-content:center;gap:12px;flex:0 0 auto;min-width:170px;min-height:48px;padding:0 20px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 5px 14px #2563eb25}
+#ipsgm-choice-page .choice-continue{display:inline-flex;align-items:center;justify-content:center;gap:12px;flex:0 0 auto;min-width:175px;min-height:50px;padding:0 20px;border:0;border-radius:11px;background:#2563eb;color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 5px 14px #2563eb25}
 #ipsgm-choice-page .choice-continue:disabled{background:#94a3b8;color:#f8fafc;box-shadow:none;cursor:not-allowed}
 #ipsgm-choice-page .choice-continue:not(:disabled):hover{background:#1d4ed8}
-#ipsgm-choice-page [hidden]{display:none!important}
-@media(max-width:600px){
- #ipsgm-choice-page{padding:0 0 24px}
- #ipsgm-choice-page .choice-intro{margin:0 2px 18px}
- #ipsgm-choice-page .choice-panel{padding:16px;margin:11px 0;border-radius:13px}
- #ipsgm-choice-page .choice-grid{grid-template-columns:1fr;gap:9px}
- #ipsgm-choice-page .choice-tile{min-height:76px;padding:12px}
- #ipsgm-choice-page .choice-tile.is-selected{padding:11px}
- #ipsgm-choice-page .choice-footer{align-items:stretch;flex-direction:column;gap:10px}
- #ipsgm-choice-page .choice-continue{width:100%}
-}
+@media(max-width:600px){#ipsgm-choice-page{padding:0 0 24px}#ipsgm-choice-page .choice-intro{margin:0 2px 18px}#ipsgm-choice-page .choice-panel{padding:16px;margin:11px 0;border-radius:14px}#ipsgm-choice-page .choice-grid{grid-template-columns:1fr;gap:9px}#ipsgm-choice-page .choice-tile{min-height:76px;padding:12px}#ipsgm-choice-page .choice-tile.is-selected{padding:11px}#ipsgm-choice-page .choice-footer{align-items:stretch;flex-direction:column;gap:10px}#ipsgm-choice-page .choice-continue{width:100%}}
 </style>
 <%- include("partials/foot") %>

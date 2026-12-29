@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS registrations (
  id BIGSERIAL PRIMARY KEY, reference VARCHAR(40) UNIQUE NOT NULL, full_name VARCHAR(100) NOT NULL,
  date_of_birth DATE NOT NULL, gender VARCHAR(10) NOT NULL CHECK(gender IN ('BOYS','GIRLS')),
  mobile VARCHAR(10) NOT NULL, institution_name VARCHAR(160) NOT NULL,
- district VARCHAR(100) NOT NULL, branch VARCHAR(100) NOT NULL, pin_no VARCHAR(20) NOT NULL,
+ district VARCHAR(100) NOT NULL DEFAULT '', branch VARCHAR(100) NOT NULL, academic_year SMALLINT, pin_no VARCHAR(20) NOT NULL,
  sports_categories TEXT[] NOT NULL,
  selected_events TEXT[] NOT NULL, body_weight_kg NUMERIC(5,2)
 );
@@ -47,3 +47,5 @@ ALTER TABLE staff_registrations DROP COLUMN IF EXISTS email;
 ALTER TABLE staff_registrations DROP COLUMN IF EXISTS fee_amount_paise;
 ALTER TABLE staff_registrations DROP COLUMN IF EXISTS created_at;
 CREATE INDEX IF NOT EXISTS staff_registrations_institution_idx ON staff_registrations(institution_name);
+
+ALTER TABLE registrations ADD COLUMN IF NOT EXISTS academic_year SMALLINT;

@@ -23,7 +23,7 @@
           <select name="eventName" id="teamEvent" required><option value="">Choose category first</option></select>
         </label>
         <div id="rosterSummary" class="roster-summary" aria-live="polite"><span class="summary-icon">◎</span><p>Select a category and event to see the official roster size.</p></div>
-        <label>Registration fee<input id="teamFeeDisplay" value="₹400 per student / ₹500 per staff" readonly aria-readonly="true"></label>
+        <label>Registration fee<input id="teamFeeDisplay" value="₹400 per student" readonly aria-readonly="true"></label>
       </div>
       <div class="team-panel">
         <p class="step-kicker">STEP 02</p><h2>Institution details</h2>
@@ -68,7 +68,6 @@
  const studentEvents=<%- JSON.stringify(teamEvents) %>;
  const studentRules=<%- JSON.stringify(teamRosterRules) %>;
  const savedType="TEAM";
- const savedGender=<%- JSON.stringify(p.gender || "") %>;
  const savedEvent=<%- JSON.stringify(p.event_name || "") %>;
  const savedMembers=<%- JSON.stringify(savedMembers) %>;
  const savedSubs=<%- JSON.stringify(savedSubs) %>;

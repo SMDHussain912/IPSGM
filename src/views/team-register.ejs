@@ -87,11 +87,11 @@
   const rule=catalog().rules[eventSelect.value];
   if(!previewValue("teamName")||!gender.value||!eventSelect.value||!previewValue("institutionName")||!collegeCode.value||!previewValue("district")||!rule){alert("Complete the team name, category, event and select your college first.");return;}
   if(!validateTeamPins(true)){alert("Fix the invalid or duplicate PIN numbers before previewing.");document.querySelector('#teamForm input[name$="Pin"]:invalid')?.focus();return;}
-  const missing=[...document.querySelectorAll("#teamMembers input[required],#teamSubstitutes input[required]")].some((input)=>!input.value.trim());
+  const missing=[...document.querySelectorAll("#teamMembers input[required],#teamMembers select[required],#teamSubstitutes input[required],#teamSubstitutes select[required]")].some((input)=>!input.value.trim());
   if(missing){alert("Complete all playing roster and substitute fields before previewing.");return;}
   previewContent.replaceChildren();
   addPreviewSection("Team details",["Team: "+previewValue("teamName"),"Category: "+("Student"),"Gender: "+"Boys","Event: "+eventSelect.value,"Registration fee: "+(document.getElementById("teamFeeDisplay")?.value||"—"),"Institution: "+previewValue("institutionName"),"District: "+previewValue("district")]);
-  const collect=(root,title)=>{const people=[...root.querySelectorAll("fieldset")].map((field)=>{const values=[...field.querySelectorAll("input")].map((input)=>input.value.trim());return field.querySelector("legend").textContent+": "+values.join(" · ");});addPreviewSection(title,people.length?people:["None"]);};
+  const collect=(root,title)=>{const people=[...root.querySelectorAll("fieldset")].map((field)=>{const values=[...field.querySelectorAll("input,select")].map((input)=>input.value.trim());return field.querySelector("legend").textContent+": "+values.join(" · ");});addPreviewSection(title,people.length?people:["None"]);};
   collect(membersRoot,"Playing roster");collect(subsRoot,"Substitutes");
   previewLayer.hidden=false;document.body.classList.add("team-preview-open");document.getElementById("closeTeamPreview").focus();
  }
@@ -140,15 +140,28 @@
   for(let i=0;i<count;i++){
    const field=document.createElement("fieldset");field.className="team-member";
    const legend=document.createElement("legend");legend.textContent=prefix==="member"?(i===0?"Player 1 · Captain":"Player "+(i+1)):"Substitute "+(i+1);field.append(legend);
-   const fields=[["Full name *",prefix+"Name","text",100],["Polytechnic PIN *",prefix+"Pin","text",13]];
+   const fields=[["Full name *",prefix+"Name","text",100],["Date of birth *",prefix+"Dob","date",10],["Mobile number *",prefix+"Mobile","tel",10],["Diploma branch *",prefix+"Branch","select",0],["Academic year *",prefix+"Year","select",0],["Polytechnic PIN *",prefix+"Pin","text",13]];
    for(const [label,name,inputType,max] of fields){
     const wrap=document.createElement("label");wrap.append(document.createTextNode(label));
-    const input=document.createElement("input");input.name=name;input.type=inputType;input.required=true;input.maxLength=max;
-    if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[6-9][0-9]{9}";input.placeholder="10-digit mobile";}
+    let input;
+    if(inputType==="select"){
+      input=document.createElement("select");
+      const choices=name.endsWith("Branch")?[["","Select branch"],["CIV","Civil Engineering"],["MEC","Mechanical Engineering"],["AUT","Automobile Engineering"],["EEE","Electrical & Electronics Engineering"],["ECE","Electronics & Communication Engineering"],["CME","Computer Engineering"],["CAI","Artificial Intelligence"]]:[["","Select year"],["1","1st Year"],["2","2nd Year"],["3","3rd Year"]];
+      choices.forEach(([value,text])=>input.add(new Option(text,value)));
+    }else{
+      input=document.createElement("input");input.type=inputType;
+      if(max)input.maxLength=max;
+    }
+    input.name=name;input.required=true;
+    if(name.endsWith("Dob")){input.max="2005-12-29";input.min="1900-01-01";}
+    if(name.endsWith("Mobile")){input.inputMode="numeric";input.pattern="[0-9]{10}";input.placeholder="10-digit mobile";}
+
     if(name.endsWith("Pin")){input.pattern="[0-9]{5}-?[A-Za-z]{1,3}-?[0-9]{3}";input.placeholder="24010-CM-001 / 26010CS001";input.autocomplete="off";input.addEventListener("input",()=>validateTeamPins(false));input.addEventListener("blur",()=>validateTeamPins(true));}
     if(name.endsWith("Cfms")){input.inputMode="numeric";input.pattern="[0-9]{8}";input.placeholder="8-digit CFMS ID";}
-    const key=name.endsWith("Name")?"full_name":name.endsWith("Pin")?"pin_no":name.endsWith("Cfms")?"cfms_id":name.endsWith("Designation")?"designation":"mobile";
-    input.value=saved[i]?.[key]||"";wrap.append(input);field.append(wrap);
+    const key=name.endsWith("Name")?"full_name":name.endsWith("Pin")?"pin_no":name.endsWith("Dob")?"date_of_birth":name.endsWith("Mobile")?"mobile":name.endsWith("Branch")?"branch":name.endsWith("Year")?"academic_year":name.endsWith("Cfms")?"cfms_id":name.endsWith("Designation")?"designation":"";
+    if(input.tagName==="SELECT")input.value=saved[i]?.[key]||"";
+    else input.value=saved[i]?.[key]||"";
+    wrap.append(input);field.append(wrap);
    }
    root.append(field);
   }

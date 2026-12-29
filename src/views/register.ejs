@@ -16,23 +16,11 @@
     </label>
 
     <label>
-      Date of birth *
-      <input type="date" name="dateOfBirth" required value="<%= p.date_of_birth || '' %>">
-      <small>Must be under 21 years as of 1 June 2026.</small>
-    </label>
-
-    <label>
       Gender *
       <select name="gender" id="gender" required>
         <option value="">Select</option>
         <option value="BOYS" <%= p.gender === 'BOYS' ? 'selected' : '' %>>Boys</option>
-        <option value="GIRLS" <%= p.gender === 'GIRLS' ? 'selected' : '' %>>Girls</option>
       </select>
-    </label>
-
-    <label>
-      Student mobile number *
-      <input name="mobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required value="<%= p.mobile || '' %>">
     </label>
 
     <div class="search-select" id="collegeSelect">
@@ -73,11 +61,11 @@
 
     <div class="wide">
       <b>Select Athletics and/or Games events *</b>
-      <p class="hint">Select at least 1 Athletics event or 1 Game. Boys: up to 3 Athletics &amp; 2 Games. Girls: up to 2 Athletics &amp; 2 Games.</p>
-      <h3>Athletics <small id="athleticsCount">Up to 3 (Boys) / 2 (Girls)</small></h3>
-      <div id="athleticsEvents" class="events">Choose gender first.</div>
+      <p class="hint">Select at least 1 Athletics event or 1 Game. Boys: up to 3 Athletics and 2 Games.</p>
+      <h3>Athletics <small id="athleticsCount">Up to 3</small></h3>
+      <div id="athleticsEvents" class="events">Select events below.</div>
       <h3>Games <small id="gamesCount">Up to 2</small></h3>
-      <div id="gamesEvents" class="events">Choose gender first.</div>
+      <div id="gamesEvents" class="events">Select events below.</div>
     </div>
 
     <label class="wide" id="weightWrap">

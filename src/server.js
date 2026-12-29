@@ -346,11 +346,7 @@ app.get("/participants/export", async (req, res, next) => {
     };
 
     if (exportType === "all") {
-      const fetchTable = (table) => {
-        let q = supabase.from(table).select("*").order("id", { ascending: false });
-        if (college) q = q.eq("institution_name", college);
-        return q;
-      };
+      const fetchTable = (table) => supabase.from(table).select("*").order("id", { ascending: false });
       const [
         { data: stuRows, error: e1 },
         { data: stfRows, error: e2 },
@@ -361,11 +357,14 @@ app.get("/participants/export", async (req, res, next) => {
         fetchTable("team_registrations"),
       ]);
       if (e1 || e2 || e3) throw e1 || e2 || e3;
-      const stuTeams = (tmRows || []).filter((t) => t.participation_type !== "STAFF_TEAM");
-      const stfTeams = (tmRows || []).filter((t) => t.participation_type === "STAFF_TEAM");
+      const collegeStudents = (stuRows || []).filter((row) => recordBelongsToCollege(row, "student", req.collegeSession.code, college));
+      const collegeStaff = (stfRows || []).filter((row) => recordBelongsToCollege(row, "staff", req.collegeSession.code, college));
+      const collegeTeams = (tmRows || []).filter((row) => recordBelongsToCollege(row, "team", req.collegeSession.code, college));
+      const stuTeams = collegeTeams.filter((t) => t.participation_type !== "STAFF_TEAM");
+      const stfTeams = collegeTeams.filter((t) => t.participation_type === "STAFF_TEAM");
       const sp1 = individualSpec(false), sp2 = individualSpec(true), sp3 = teamSpec(false), sp4 = teamSpec(true);
-      const s1 = buildSheetRows("Individual Student Registrations", sp1.headers, stuRows || [], sp1.mapRow);
-      const s2 = buildSheetRows("Individual Staff Registrations", sp2.headers, stfRows || [], sp2.mapRow);
+      const s1 = buildSheetRows("Individual Student Registrations", sp1.headers, collegeStudents, sp1.mapRow);
+      const s2 = buildSheetRows("Individual Staff Registrations", sp2.headers, collegeStaff, sp2.mapRow);
       const s3 = buildSheetRows("Student Team Registrations", sp3.headers, stuTeams, sp3.mapRow);
       const s4 = buildSheetRows("Staff Team Registrations", sp4.headers, stfTeams, sp4.mapRow);
       const totalCollegeFee = s1.totalFee + s2.totalFee + s3.totalFee + s4.totalFee;
@@ -389,11 +388,11 @@ app.get("/participants/export", async (req, res, next) => {
         .select("*")
         .eq("participation_type", isStaffTeams ? "STAFF_TEAM" : "TEAM")
         .order("id", { ascending: false });
-      if (college) query = query.eq("institution_name", college);
       const { data, error } = await query;
       if (error) throw error;
+      const rows = (data || []).filter((row) => recordBelongsToCollege(row, "team", req.collegeSession.code, college));
       const spec = teamSpec(isStaffTeams);
-      const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+      const { sheetRows } = buildSheetRows(spec.title, spec.headers, rows, spec.mapRow);
       return sendWorkbook(`ipsgm-${exportType}${slug}.xlsx`, sheetRows, isStaffTeams ? "Staff Teams" : "Student Teams");
     }
 
@@ -402,11 +401,11 @@ app.get("/participants/export", async (req, res, next) => {
       .from(isStaff ? "staff_registrations" : "registrations")
       .select("*")
       .order("id", { ascending: false });
-    if (college) query = query.eq("institution_name", college);
     const { data, error } = await query;
     if (error) throw error;
+    const rows = (data || []).filter((row) => recordBelongsToCollege(row, isStaff ? "staff" : "student", req.collegeSession.code, college));
     const spec = individualSpec(isStaff);
-    const { sheetRows } = buildSheetRows(spec.title, spec.headers, data || [], spec.mapRow);
+    const { sheetRows } = buildSheetRows(spec.title, spec.headers, rows, spec.mapRow);
     return sendWorkbook(`ipsgm-${isStaff ? "staff" : "students"}${slug}.xlsx`, sheetRows, isStaff ? "Staff" : "Students");
   } catch (err) {
     next(err);

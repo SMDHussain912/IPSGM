@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS public.staff_registrations (
  reference VARCHAR(40) UNIQUE NOT NULL,
  cfms_id CHAR(8) NOT NULL UNIQUE,
  full_name VARCHAR(100) NOT NULL,
- gender VARCHAR(8) NOT NULL CHECK(gender IN ('MEN','WOMEN')),
+ gender VARCHAR(8) NOT NULL CHECK(gender = 'MEN'),
  designation VARCHAR(100) NOT NULL,
  mobile VARCHAR(10),
  institution_name VARCHAR(160) NOT NULL,
@@ -54,3 +54,6 @@ ALTER TABLE public.registrations ALTER COLUMN mobile DROP NOT NULL;
 ALTER TABLE public.staff_registrations ALTER COLUMN mobile DROP NOT NULL;
 ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_gender_check;
 ALTER TABLE public.registrations ADD CONSTRAINT registrations_gender_check CHECK (gender = 'BOYS');
+
+ALTER TABLE public.staff_registrations DROP CONSTRAINT IF EXISTS staff_registrations_gender_check;
+ALTER TABLE public.staff_registrations ADD CONSTRAINT staff_registrations_gender_check CHECK (gender = 'MEN');
